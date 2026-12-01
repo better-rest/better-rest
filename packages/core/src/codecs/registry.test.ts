@@ -55,5 +55,13 @@ describe("createBodyCodecRegistry", () => {
 				"content-type": "application/json",
 			}),
 		).toEqual({ a: 1 });
+		const custom = createBodyCodecRegistry([
+			{ mediaTypes: ["application/custom"], serialize: String },
+		]);
+		expect(
+			await custom.deserialize(new Response("x"), "application/custom", {
+				"content-type": "application/custom",
+			}),
+		).toBeInstanceOf(Blob);
 	});
 });

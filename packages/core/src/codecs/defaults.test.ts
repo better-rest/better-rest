@@ -60,26 +60,36 @@ describe("defaults", () => {
 		expect((decoded as FormData).get("name")).toBe("Ada");
 	});
 
-	it("accepts text strings and binary values but rejects other body shapes", () => {
-		expect(codecs.serialize("Ada", { "content-type": "text/plain" })).toBe(
-			"Ada",
-		);
-		expect(() =>
-			codecs.serialize(1, { "content-type": "text/plain" }),
-		).toThrow();
-		for (const body of [
-			new Uint8Array([1]),
-			new Blob(["data"]),
-			new ReadableStream(),
-			(async function* () {})(),
-		]) {
-			expect(
-				codecs.serialize(body, { "content-type": "application/octet-stream" }),
-			).toBe(body);
+	it("sends any body value as text or binary but rejects other values", () => {
+		for (const mediaType of ["text/csv", "application/octet-stream"]) {
+			for (const body of [
+				"data",
+				new ArrayBuffer(1),
+				new DataView(new ArrayBuffer(1)),
+				new Uint8Array([1]),
+				new Blob(["data"]),
+				new ReadableStream(),
+				(async function* () {})(),
+			]) {
+				expect(codecs.serialize(body, { "content-type": mediaType })).toBe(
+					body,
+				);
+			}
+			expect(() =>
+				codecs.serialize(1, { "content-type": mediaType }),
+			).toThrow();
 		}
-		expect(() =>
-			codecs.serialize("data", { "content-type": "application/octet-stream" }),
-		).toThrow();
+	});
+
+	it("decodes text as a string and other media types as a Blob", async () => {
+		const decode = (mediaType: string) =>
+			codecs.deserialize(new Response("data"), mediaType, {
+				"content-type": mediaType,
+			});
+		expect(await decode("text/csv")).toBe("data");
+		const blob = await decode("application/unknown");
+		expect(blob).toBeInstanceOf(Blob);
+		expect(await (blob as Blob).text()).toBe("data");
 	});
 
 	it("throws BodySerializationError with the media type and value kinds", () => {
@@ -97,7 +107,6 @@ describe("defaults", () => {
 		expect(error).toBeInstanceOf(TypeError);
 		expect(error).toMatchObject({
 			mediaType: "image/png",
-			expected: ["Blob", "Uint8Array", "ReadableStream", "AsyncIterable"],
 			received: "Object",
 		});
 		expect(() => formDataCodec.serialize(null)).toThrow(

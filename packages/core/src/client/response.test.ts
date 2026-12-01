@@ -89,39 +89,13 @@ describe("client response decoding", () => {
 		).toMatchObject({ status: 204, body: undefined });
 	});
 
-	it.each([undefined, "application/unknown"])(
-		"handles absent or unknown response content types (%s)",
-		async (contentType) => {
-			const definition = route.get("/").response(type())["~restrpc"];
-			const response = new Response("hello", {
-				headers: contentType ? { "content-type": contentType } : {},
-			});
-			// Response adds a text/plain default for strings; explicitly remove it for the absent-header case.
-			if (!contentType) response.headers.delete("content-type");
-			const result = await readResponse(response, definition, true, codecs);
-			if (contentType) {
-				expect(result.body).toBeInstanceOf(Blob);
-				expect(await (result.body as Blob).text()).toBe("hello");
-			} else {
-				expect(result.body).toBeUndefined();
-			}
-		},
-	);
-
-	it("falls back to binary decoding when a custom codec has no deserializer", async () => {
+	it("decodes a response without a content type as having no body", async () => {
 		const definition = route.get("/").response(type())["~restrpc"];
-		expect(
-			await readResponse(
-				new Response("hello", {
-					headers: { "content-type": "application/custom" },
-				}),
-				definition,
-				true,
-				createBodyCodecRegistry([
-					bodyCodec("application/custom", { serialize: String }),
-				]),
-			),
-		).toHaveProperty("body", expect.any(Blob));
+		const response = new Response("hello");
+		// Response adds a text/plain default for strings.
+		response.headers.delete("content-type");
+		const result = await readResponse(response, definition, true, codecs);
+		expect(result.body).toBeUndefined();
 	});
 
 	it("rejects undecodable bodies and unknown statuses as errors", async () => {

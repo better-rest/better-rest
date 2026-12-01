@@ -103,30 +103,67 @@ export const formDataCodec: BuiltInBodyCodec<FormData, FormData> = builtIn(
 	},
 );
 
+// The text and binary formats have no structure of their own, so their codecs
+// send any body the runtime can send. The items of an async iterable are only
+// checked as they are sent.
+const serializeBodyValue = (
+	value: unknown,
+	headers?: Readonly<Record<string, string>>,
+): BodyValue => {
+	if (
+		typeof value === "string" ||
+		value instanceof ArrayBuffer ||
+		ArrayBuffer.isView(value) ||
+		value instanceof Blob ||
+		value instanceof FormData ||
+		value instanceof URLSearchParams ||
+		value instanceof ReadableStream ||
+		isAsyncIterable(value)
+	)
+		return value as BodyValue;
+	throw new BodySerializationError({
+		value,
+		expected: [
+			"string",
+			"ArrayBuffer",
+			"ArrayBufferView",
+			"Blob",
+			"FormData",
+			"URLSearchParams",
+			"ReadableStream",
+			"AsyncIterable",
+		],
+		headers,
+	});
+};
+
 /**
- * The built-in codec of `text/*` media types. It serializes strings and throws
- * a `BodySerializationError` for other values, and decodes bodies as UTF-8.
+ * The built-in codec of `text/*` media types. It serializes any `BodyValue`
+ * as is, such as a string, a `Blob` or a stream, and throws a
+ * `BodySerializationError` for other values. It decodes a body whole into a
+ * string, as UTF-8.
+ *
+ * @remarks The receiving side always gets a string, whatever was sent, but its
+ * type is the schema's output, or the handler's return type without a schema.
+ * A `Blob` a handler returns as `text/csv` is typed as a `Blob` on the client
+ * and arrives as a string. Strings are sent as UTF-8, while bytes, a `Blob` or
+ * a stream are sent as they are, so text in another encoding arrives garbled.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/http-behavior/encoding#built-in-codecs}
  */
-export const textCodec: BuiltInBodyCodec<string, string> = builtIn(/^text\//, {
-	serialize: (value, headers) => {
-		if (typeof value !== "string") {
-			throw new BodySerializationError({
-				value,
-				expected: ["string"],
-				headers,
-			});
-		}
-		return value;
+export const textCodec: BuiltInBodyCodec<BodyValue, string> = builtIn(
+	/^text\//,
+	{
+		serialize: serializeBodyValue,
+		deserialize: (body) => body.text(),
 	},
-	deserialize: (body) => body.text(),
-});
+);
 
 /**
  * The built-in codec of every media type no other codec lists. It serializes
- * a `Blob`, `Uint8Array`, `ReadableStream` or async iterable, streams as their
- * chunks arrive, and decodes a body whole into a `Blob`.
+ * any `BodyValue` as is, such as a string, bytes, a `Blob` or a stream,
+ * streams as their chunks arrive, and throws a `BodySerializationError` for
+ * other values. It decodes a body whole into a `Blob`.
  *
  * @remarks The receiving side always gets a `Blob`, whatever was sent, but its
  * type is the schema's output, or the handler's return type without a schema.
@@ -138,20 +175,7 @@ export const textCodec: BuiltInBodyCodec<string, string> = builtIn(/^text\//, {
  * @see {@link https://rest-rpc.vercel.app/docs/http-behavior/encoding#built-in-codecs}
  */
 export const binaryCodec: BuiltInBodyCodec<BodyValue, Blob> = builtIn(/.*/, {
-	serialize: (value, headers) => {
-		if (
-			value instanceof Blob ||
-			value instanceof Uint8Array ||
-			value instanceof ReadableStream ||
-			isAsyncIterable(value)
-		)
-			return value as BodyValue;
-		throw new BodySerializationError({
-			value,
-			expected: ["Blob", "Uint8Array", "ReadableStream", "AsyncIterable"],
-			headers,
-		});
-	},
+	serialize: serializeBodyValue,
 	deserialize: (body) => body.blob(),
 });
 

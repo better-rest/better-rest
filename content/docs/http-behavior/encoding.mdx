@@ -119,7 +119,8 @@ body.publishedAt; // typed as Date, but the string "2026-11-17T12:00:00.000Z"
 
 - Use schemas whose output is what JSON sends, such as `z.iso.datetime()`,
   or a [codec](#custom-codecs) that keeps the types.
-- Type binary bodies as `Blob`, which is what they arrive as.
+- Type text bodies as `string` and binary bodies as `Blob`, which is what
+  they arrive as, whatever was sent.
 - Bodies are read whole before the call resolves. To stream a large body, use
   a codec whose `deserialize` returns `body.body`.
   :::
@@ -225,9 +226,9 @@ const jsonCodec: BodyCodec;
 const urlEncodedCodec: BodyCodec;
 /** `multipart/form-data`, as `FormData`. */
 const formDataCodec: BodyCodec;
-/** `text/*`, as a string. */
+/** `text/*`. Sends any body Fetch can send, and receives a UTF-8 string. */
 const textCodec: BodyCodec;
-/** Every other media type. Sends bytes, a `Blob` or a stream, and receives a `Blob`. */
+/** Every other media type. Sends any body Fetch can send, and receives a `Blob`. */
 const binaryCodec: BodyCodec;
 ```
 

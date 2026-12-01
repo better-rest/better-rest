@@ -1,4 +1,4 @@
-import { bodyCodec, formDataCodec, textCodec } from "../index.ts";
+import { bodyCodec, formDataCodec, urlEncodedCodec } from "../index.ts";
 
 describe("built-in codecs", () => {
 	it("type their results, so custom codecs wrap them without assertions", () => {
@@ -10,6 +10,8 @@ describe("built-in codecs", () => {
 				return form;
 			},
 		});
-		expectTypeOf(textCodec.serialize("a")).toEqualTypeOf<string>();
+		expectTypeOf(
+			urlEncodedCodec.serialize(new URLSearchParams()),
+		).toEqualTypeOf<URLSearchParams>();
 	});
 });

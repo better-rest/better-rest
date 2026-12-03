@@ -1,5 +1,12 @@
 # @rest-rpc/tanstack-query
 
+## 0.9.0
+
+### Minor Changes
+
+- 2308a99: A route call takes one argument: its fetch options are passed as `fetchOptions` next to the request, as with `createClient()` and TanStack Query options, instead of as a second argument. A route without input takes `client.health({ fetchOptions: { cache: "no-store" } })` instead of `client.health(undefined, { cache: "no-store" })`. `InferClientRequest` and TanStack Query's `request` and mutation variables don't include `fetchOptions`, so they stay out of query keys. A util's `fetch()` takes the same one argument as the call.
+- 2308a99: A call's `headers` take headers the route doesn't define, with lowercase names, next to the defined ones, which keep their types. A route without request input takes a request with only `headers`, so `InferClientRequest` infers `{ headers?: ... }` for it instead of `undefined`. With TanStack Query, headers a call sends are part of its query key.
+
 ## 0.8.1
 
 No changes in this release.

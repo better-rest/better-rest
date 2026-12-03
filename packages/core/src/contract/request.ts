@@ -17,9 +17,7 @@ type RightMerge<TLeft, TRight> = Merge<Omit<TLeft, keyof TRight> & TRight>;
 export type InferSchema<
 	TSchema extends StandardSchemaV1,
 	TIO extends "input" | "output",
-> = TIO extends "input"
-	? StandardSchemaV1.InferInput<TSchema>
-	: StandardSchemaV1.InferOutput<TSchema>;
+> = NonNullable<TSchema["~standard"]["types"]>[TIO];
 
 // Inputs must satisfy every schema, while outputs are shallow-merged in order.
 type CombineSchemas<
@@ -28,19 +26,20 @@ type CombineSchemas<
 	TIO extends "input" | "output",
 > = TIO extends "input" ? TLeft & TRight : RightMerge<TLeft, TRight>;
 
+// Most segments have one schema, so it is checked before stacked ones.
 type InferSchemas<
 	TSchemas extends readonly StandardSchemaV1[],
 	TIO extends "input" | "output",
-> = TSchemas extends readonly [
-	infer TFirst extends StandardSchemaV1,
-	...infer TRest extends readonly StandardSchemaV1[],
-]
-	? TRest extends readonly []
-		? InferSchema<TFirst, TIO>
-		: CombineSchemas<InferSchema<TFirst, TIO>, InferSchemas<TRest, TIO>, TIO>
-	: TSchemas extends readonly (infer TSchema extends StandardSchemaV1)[]
-		? InferSchema<TSchema, TIO>
-		: never;
+> = TSchemas extends readonly [infer TOnly extends StandardSchemaV1]
+	? InferSchema<TOnly, TIO>
+	: TSchemas extends readonly [
+				infer TFirst extends StandardSchemaV1,
+				...infer TRest extends readonly StandardSchemaV1[],
+		  ]
+		? CombineSchemas<InferSchema<TFirst, TIO>, InferSchemas<TRest, TIO>, TIO>
+		: TSchemas extends readonly (infer TSchema extends StandardSchemaV1)[]
+			? InferSchema<TSchema, TIO>
+			: never;
 
 type RequestSegment = "query" | "params" | "headers";
 
@@ -80,35 +79,38 @@ type ParamsPath<E> = E extends { path: infer TPath extends string }
 		: undefined;
 
 // Dynamic path segments without a params schema are received as strings.
-type PathParamsRequest<E> = [PathParamNames<ParamsPath<E>>] extends [never]
-	? EmptyObject
-	: {
-			params: readonly [
-				StandardSchemaV1<{ [TName in PathParamNames<ParamsPath<E>>]: string }>,
-			];
-		};
+type ImplicitParamNames<E, TRequest> = TRequest extends { params: unknown }
+	? never
+	: PathParamNames<ParamsPath<E>>;
 
-type RequestWithPathParams<E> =
-	DefinedRequest<E> extends { params: readonly StandardSchemaV1[] }
-		? DefinedRequest<E>
-		: DefinedRequest<E> & PathParamsRequest<E>;
+type InferRequestWith<
+	TRequest,
+	TParamNames,
+	TIO extends "input" | "output",
+	TEmpty,
+> = [keyof TRequest | TParamNames] extends [never]
+	? TEmpty
+	: Merge<
+			InferRequestSegments<TRequest, TIO> &
+				([TParamNames] extends [never]
+					? unknown
+					: { params: { [TName in TParamNames & string]: string } }) &
+				(TRequest extends { body: infer TBody }
+					? InferRequestBody<TBody, TIO>
+					: unknown)
+		>;
 
 /** Infers each defined request segment, or `TEmpty` when none is defined. */
 type InferRequestFor<
 	E extends { request?: RouteRequestDefinition },
 	TIO extends "input" | "output",
 	TEmpty,
-> =
-	RequestWithPathParams<E> extends infer TRequest
-		? [Extract<keyof TRequest, RequestSegment | "body">] extends [never]
-			? TEmpty
-			: Merge<
-					InferRequestSegments<TRequest, TIO> &
-						(TRequest extends { body: infer TBody }
-							? InferRequestBody<TBody, TIO>
-							: unknown)
-				>
-		: never;
+> = InferRequestWith<
+	DefinedRequest<E>,
+	ImplicitParamNames<E, DefinedRequest<E>>,
+	TIO,
+	TEmpty
+>;
 
 type PartialKeys<T, TKey extends keyof T> = Merge<
 	Omit<T, TKey> & Partial<Pick<T, TKey>>

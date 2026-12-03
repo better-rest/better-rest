@@ -8,6 +8,7 @@ import {
 	type RouteDefinition,
 } from "@rest-rpc/core/contract";
 import type { RouteError } from "@rest-rpc/core";
+import { queryArrayKeys } from "@rest-rpc/core/standard-schema";
 import type { RuntimeRouteHandler } from "../builder/routeBuilder.types.ts";
 import { readRequestPathname, stripMountPath } from "./requestUrl.ts";
 
@@ -53,6 +54,8 @@ export type RuntimeImplementation = {
 	defaultStatus: number | undefined;
 	/** Creates each defined error by code, received by handlers and middleware as `errors`. */
 	errorFactories: Readonly<Record<string, (options?: unknown) => RouteError>>;
+	/** Query keys the query schemas accept arrays for, read from their Standard JSON Schema. */
+	queryArrayKeys: ReadonlySet<string>;
 };
 
 // `TContext` is the initial context the routes accept. By default they may
@@ -132,6 +135,7 @@ export function toRuntimeImplementation(
 		isStatic: isStatic === true,
 		defaultStatus: firstStatus === undefined ? undefined : Number(firstStatus),
 		errorFactories: createErrorFactories(route.errors),
+		queryArrayKeys: queryArrayKeys(route.request?.query),
 	};
 }
 

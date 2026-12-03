@@ -165,7 +165,10 @@ const createDispatch = <TRequest extends object, TTarget, TOut>(
 			request: {
 				params,
 				query: schemas?.query?.length
-					? parseQuery(readRequestSearch(reader.url(request)))
+					? parseQuery(
+							readRequestSearch(reader.url(request)),
+							implementation.queryArrayKeys,
+						)
 					: undefined,
 				headers,
 				body,

@@ -21,6 +21,19 @@ const operationOf = (
 	return Object.values(pathItem!)[0]!;
 };
 
+// An unchecked schema whose library converts it with Standard JSON Schema.
+const withJsonSchema = <T>(
+	convert: (options: { target: string }) => object,
+) => {
+	const schema = type<T>();
+	return {
+		"~standard": {
+			...schema["~standard"],
+			jsonSchema: { input: convert, output: convert },
+		},
+	};
+};
+
 describe("operation", () => {
 	it("documents defined response descriptions, headers and content types", () => {
 		const headers = type<{
@@ -346,7 +359,27 @@ describe("operation", () => {
 		]);
 	});
 
-	it("documents query arrays the way they are sent", () => {
+	it("documents query arrays without brackets when the server receives them without", () => {
+		const tags = { type: "array", items: { type: "string" } };
+		const list = route.get("/").query(
+			withJsonSchema<{ tags?: string[] }>(() => ({
+				type: "object",
+				properties: { tags },
+			})),
+		);
+		expect(operationOf(list).parameters).toEqual([
+			{
+				name: "tags",
+				in: "query",
+				required: false,
+				style: "form",
+				explode: true,
+				schema: tags,
+			},
+		]);
+	});
+
+	it("documents other query arrays the way the client sends them", () => {
 		const tags = { type: "array", items: { type: "string" } };
 		const list = route.get("/").query(type<{ tags?: string[] }>());
 		expect(
@@ -363,5 +396,42 @@ describe("operation", () => {
 				schema: tags,
 			},
 		]);
+	});
+
+	it("converts schemas that implement Standard JSON Schema for the document's version", () => {
+		const convert = vi.fn(() => ({
+			type: "object",
+			properties: { q: { type: "string" } },
+			required: ["q"],
+		}));
+		const search = route
+			.get("/")
+			.query(withJsonSchema<{ q: string }>(convert))
+			.response({ status: 204 });
+		const expected = [
+			{ name: "q", in: "query", required: true, schema: { type: "string" } },
+		];
+		expect(operationOf(search).parameters).toEqual(expected);
+		expect(convert).toHaveBeenLastCalledWith({ target: "draft-2020-12" });
+		expect(
+			operationOf(search, { schemaConverter: () => undefined }).parameters,
+		).toEqual(expected);
+		operationOf(search, { openapi: "3.0.3" });
+		expect(convert).toHaveBeenLastCalledWith({ target: "openapi-3.0" });
+	});
+
+	it("documents a schema its library can't convert as an empty schema", () => {
+		const create = route
+			.post("/")
+			.body(
+				withJsonSchema<{ title: string }>(() => {
+					throw new Error("Transforms cannot be represented in JSON Schema");
+				}),
+			)
+			.response({ status: 204 });
+		expect(operationOf(create).requestBody?.content).toEqual({
+			"application/json": { schema: {} },
+			"multipart/form-data": { schema: {} },
+		});
 	});
 });

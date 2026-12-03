@@ -5,13 +5,10 @@ description: Generate an OpenAPI document from your routes.
 
 ```ts
 import { createOpenApiDocument } from "@rest-rpc/server";
-import * as z from "zod";
 
 const document = createOpenApiDocument(router, {
 	info: { title: "Blog API", version: "1.0.0" },
 	servers: [{ url: "https://api.example.com" }],
-	schemaConverter: (schema, mode) =>
-		z.toJSONSchema(schema as z.ZodType, { io: mode }),
 });
 ```
 
@@ -38,15 +35,20 @@ body, responses and errors.
   request body without one is `application/json` and `multipart/form-data`.
 - `content-type`, `accept` and `authorization` aren't listed as header
   parameters. Describe credentials with `security`.
-- Query arrays are documented as `name[]`, the way the client sends them.
+- Query arrays are `name[]`, or repeated `name` keys when
+  [the server receives them without `[]`](/docs/http-behavior/encoding#params-query-and-headers).
 
 ## Schemas
 
-Standard Schema has no JSON Schema conversion, so pass a `schemaConverter`.
-Without it, or when it returns `undefined`, a schema is documented as `{}`.
+Schemas that implement [Standard JSON Schema](https://standardschema.dev/json-schema)
+are converted by their library. For others, pass a `schemaConverter`. A schema
+it returns `undefined` for falls back to its library, and a schema neither
+converts is documented as `{}`.
 
 - Request schemas convert in `"input"` mode and response schemas in
   `"output"` mode.
+- Libraries convert to JSON Schema 2020-12, or to the `openapi-3.0` target
+  when `openapi` is a 3.0 version.
 - Whatever the converted schema carries ends up in the document, so Zod's
   `.describe()` and `.meta()` describe parameters and bodies.
 
@@ -142,7 +144,7 @@ const document = createOpenApiDocument(router, {
 
 ```ts
 type CreateOpenApiDocumentOptions = {
-	/** Converts schemas to JSON Schema. */
+	/** Converts schemas that don't implement Standard JSON Schema. */
 	schemaConverter?: (
 		schema: StandardSchemaV1,
 		mode: "input" | "output",

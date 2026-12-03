@@ -247,13 +247,10 @@ export const router = { posts: { create, get } };
 // @filename: tools.ts
 // ---cut-end---
 import { createToolsFromRoutes } from "@rest-rpc/server";
-import * as z from "zod";
 import { router } from "./router.ts";
 
 // posts_create and posts_get, to register on an MCP server or an agent SDK.
-export const tools = createToolsFromRoutes(router, {
-	schemaConverter: (schema, io) => z.toJSONSchema(schema as z.ZodType, { io }),
-});
+export const tools = createToolsFromRoutes(router);
 ```
 
 </Tab>

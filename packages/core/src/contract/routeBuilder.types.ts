@@ -73,33 +73,39 @@ export type BuilderFor<
 
 export type DefinitionFor<TState extends BuilderState> =
 	TState["method"] extends HttpMethod
-		? Merge<
-				{
-					readonly method: TState["method"];
-					readonly path: TState["path"];
-				} & (keyof TState["request"] extends never
-					? { request?: never }
-					: { request: Merge<TState["request"]> }) & {
-						responses: {
-							[TStatus in keyof TState["responses"]]: Merge<
-								TState["responses"][TStatus]
-							>;
-						};
-					} & (keyof TState["errors"] extends never
-						? EmptyObject
-						: { errors: TState["errors"] }) &
-					(TState["meta"] extends RouteMeta
-						? { readonly meta: TState["meta"] }
-						: EmptyObject) & {
-						readonly metaShape?: TState["metaShape"];
-					} & (TState["prefix"] extends AbsolutePath
-						? { readonly prefix: TState["prefix"] }
-						: EmptyObject) &
-					(TState["openApi"] extends true
-						? { readonly openApi: OpenApiRouteOptions }
-						: EmptyObject)
-			>
+		? DefinitionWithMethod<TState, TState["method"]>
 		: { readonly path: undefined };
+
+/** The definition of a route with method `TMethod`, which a root builder's route defaults to `POST`. */
+export type DefinitionWithMethod<
+	TState extends BuilderState,
+	TMethod extends HttpMethod,
+> = Merge<
+	{
+		readonly method: TMethod;
+		readonly path: TState["path"];
+	} & (keyof TState["request"] extends never
+		? { request?: never }
+		: { request: Merge<TState["request"]> }) & {
+			responses: {
+				[TStatus in keyof TState["responses"]]: Merge<
+					TState["responses"][TStatus]
+				>;
+			};
+		} & (keyof TState["errors"] extends never
+			? EmptyObject
+			: { errors: TState["errors"] }) &
+		(TState["meta"] extends RouteMeta
+			? { readonly meta: TState["meta"] }
+			: EmptyObject) & {
+			readonly metaShape?: TState["metaShape"];
+		} & (TState["prefix"] extends AbsolutePath
+			? { readonly prefix: TState["prefix"] }
+			: EmptyObject) &
+		(TState["openApi"] extends true
+			? { readonly openApi: OpenApiRouteOptions }
+			: EmptyObject)
+>;
 
 type HttpMethodName = "get" | "post" | "put" | "patch" | "delete";
 

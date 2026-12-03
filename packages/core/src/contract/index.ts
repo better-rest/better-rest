@@ -11,6 +11,7 @@ export type {
 	BuilderKind,
 	BuilderState,
 	DefinitionFor,
+	DefinitionWithMethod,
 	NextState,
 	IsNonSuccessStatus,
 	OmittedMethods,

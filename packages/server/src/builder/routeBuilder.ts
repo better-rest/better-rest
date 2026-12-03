@@ -5,7 +5,8 @@ import {
 	type BuilderKind,
 	type BuilderState,
 	type DefinitionFor,
-	type NextState,
+	type DefinitionWithMethod,
+	type HttpMethod,
 	type OmittedMethods,
 	type RootBuilderState,
 	type RouteDefinition,
@@ -34,9 +35,9 @@ import type {
 	ValidStaticResult,
 } from "./routeBuilder.types.ts";
 // The route a handler or middleware receives. The root defaults to POST.
-type HandlerRoute<TState extends BuilderState> = Extract<
-	DefinitionFor<NextState<TState, EmptyObject>>,
-	RouteDefinition
+type HandlerRoute<TState extends BuilderState> = DefinitionWithMethod<
+	TState,
+	TState["method"] extends HttpMethod ? TState["method"] : "POST"
 >;
 
 type RouteErrorsOf<TValue> = TValue extends { errors: infer TErrors }

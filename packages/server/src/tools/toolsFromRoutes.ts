@@ -97,11 +97,6 @@ export type ToolCallOptions<TContext extends object = EmptyObject> =
 	ContextOption<TContext> & {
 		/** Aborts the call. */
 		signal?: AbortSignal;
-		/**
-		 * Request headers provided by the host, such as `authorization`, which
-		 * replace headers of the same name in the arguments.
-		 */
-		headers?: Record<string, string>;
 	};
 
 /**
@@ -304,7 +299,6 @@ const createCall =
 			...(query !== undefined && { query }),
 			headers: {
 				...(isObject(headers) && headers),
-				...options.headers,
 				...(body !== undefined && { "content-type": "application/json" }),
 			},
 			...(body !== undefined && { body }),

@@ -1,5 +1,12 @@
 # @rest-rpc/core
 
+## 0.9.1
+
+### Patch Changes
+
+- ecd9d02: Builder methods that a route's state rules out are no longer hidden from the type. Calling one is a type error that names the reason, such as .body() on a GET route, a second method, .prefix() after the method, .meta() without $meta(), or .static() on a route that reads the request or runs middleware. Methods after .handler() are still unavailable.
+- 610f8a4: Schemas that implement Standard JSON Schema, such as Zod 4.2+ and ArkType schemas, convert to JSON Schema without a `schemaConverter` in `createOpenApiDocument()` and `createToolsFromRoutes()`. A converter is only needed for other libraries, and a schema it returns `undefined` for falls back to its library's conversion instead of `{}`. When a query schema implements Standard JSON Schema, a key whose property is an array is received as an array without `[]` too, so `?tags=news&tags=release` and `?tags=news` work, and OpenAPI documents those keys as repeated `tags` keys instead of `tags[]`.
+
 ## 0.9.0
 
 ### Minor Changes

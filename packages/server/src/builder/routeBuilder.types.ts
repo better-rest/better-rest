@@ -134,12 +134,6 @@ type InvalidStreamEnvelope<TEnvelope> = TEnvelope extends unknown
 		: never
 	: never;
 
-type ValidStreamEnvelopes<TEnvelope> = [
-	InvalidStreamEnvelope<TEnvelope>,
-] extends [never]
-	? unknown
-	: never;
-
 type NonSuccessStatus<TEnvelope> = TEnvelope extends {
 	status: infer TStatus extends number;
 }
@@ -148,17 +142,22 @@ type NonSuccessStatus<TEnvelope> = TEnvelope extends {
 		: never
 	: never;
 
-// Errors are thrown, so inferred statuses are successful.
-type SuccessStatuses<TEnvelope> = [NonSuccessStatus<TEnvelope>] extends [never]
-	? unknown
-	: never;
-
 // A handler that only throws returns `never`: a route without a successful
 // response.
-export type ValidImplicitResult<TResult> = [Awaited<TResult>] extends [never]
+export type ValidImplicitResult<TResult> =
+	Awaited<TResult> extends infer TAwaited
+		? [TAwaited] extends [never]
+			? unknown
+			: ValidEnvelopes<EnvelopeOf<TAwaited>>
+		: never;
+
+// Inferred responses cannot be streamed as `text/event-stream` without a
+// stream body, and errors are thrown, so their statuses are successful.
+type ValidEnvelopes<TEnvelope> = [
+	InvalidStreamEnvelope<TEnvelope> | NonSuccessStatus<TEnvelope>,
+] extends [never]
 	? unknown
-	: ValidStreamEnvelopes<EnvelopeOf<Awaited<TResult>>> &
-			SuccessStatuses<EnvelopeOf<Awaited<TResult>>>;
+	: never;
 
 // A returned `Response` is sent as is, so a route that may return one
 // describes any response, like a route defined with `raw()`.

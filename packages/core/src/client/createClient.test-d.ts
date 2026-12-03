@@ -4,7 +4,7 @@ import { routeError } from "../contract/routeError.ts";
 import { sse } from "../contract/sse.ts";
 import { createClient } from "./createClient.ts";
 import { clientInterceptor } from "./interceptor.ts";
-import type { InferClientRequest } from "./request.ts";
+import type { FetchOptions, InferClientRequest } from "./request.ts";
 import type {
 	InferClientError,
 	InferClientResponse,
@@ -16,7 +16,7 @@ describe("createClient types", () => {
 	it("allows empty requests and optional or guaranteed segmented headers", () => {
 		const empty = createClient(route.get("/").response({ status: 204 }));
 		empty();
-		empty(undefined, {});
+		empty({ fetchOptions: {} });
 		const contract = route
 			.get("/")
 			.headers(type<{ token: string; optional?: string }>())
@@ -36,12 +36,13 @@ describe("createClient types", () => {
 		const optionalPromise = createClient(contract, {
 			headers: { token: Promise.resolve<string | undefined>(undefined) },
 		});
-		expectTypeOf(literal)
-			.parameter(0)
-			.toEqualTypeOf<
-				| { headers?: { token?: string; optional?: string } & ExtraHeaders }
-				| undefined
-			>();
+		expectTypeOf(literal).parameter(0).toEqualTypeOf<
+			| {
+					headers?: { token?: string; optional?: string } & ExtraHeaders;
+					fetchOptions?: FetchOptions;
+			  }
+			| undefined
+		>();
 		literal();
 		expectTypeOf(asyncProvider)
 			.parameter(0)
@@ -89,6 +90,7 @@ describe("createClient types", () => {
 		expectTypeOf(client.length).parameter(0).toEqualTypeOf<{
 			body: string;
 			headers?: ExtraHeaders;
+			fetchOptions?: FetchOptions;
 		}>();
 		expectTypeOf(client.length).returns.resolves.toEqualTypeOf<{
 			status: 200;

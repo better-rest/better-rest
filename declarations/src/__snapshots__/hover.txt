@@ -151,7 +151,8 @@ const client: {
             headers?: ({
                 "x-tenant"?: string | undefined;
             } & ExtraHeaders) | undefined;
-        }, options?: FetchOptions | undefined) => ClientPromise<{
+            fetchOptions?: FetchOptions | undefined;
+        }) => ClientPromise<{
             status: 200;
             body: Post;
             headers: Record<string, string>;
@@ -164,13 +165,14 @@ const client: {
                 title: string;
             };
             headers?: ExtraHeaders | undefined;
-        }, options?: FetchOptions | undefined) => ClientPromise<...>;
+            fetchOptions?: FetchOptions | undefined;
+        }) => ClientPromise<...>;
         inferred: (request?: {
             ...;
-        } | undefined, options?: FetchOptions | undefined) => ClientPromise<...>;
+        } | undefined) => ClientPromise<...>;
         events: (request?: {
             ...;
-        } | undefined, options?: FetchOptions | undefined) => ClientPromise<...>;
+        } | undefined) => ClientPromise<...>;
     };
 }
 
@@ -184,7 +186,8 @@ const getPost: (request: {
     headers?: ({
         "x-tenant"?: string | undefined;
     } & ExtraHeaders) | undefined;
-}, options?: FetchOptions | undefined) => ClientPromise<{
+    fetchOptions?: FetchOptions | undefined;
+}) => ClientPromise<{
     status: 200;
     body: Post;
     headers: Record<string, string>;
@@ -198,7 +201,8 @@ const createPost: (request: {
         title: string;
     };
     headers?: ExtraHeaders | undefined;
-}, options?: FetchOptions | undefined) => ClientPromise<{
+    fetchOptions?: FetchOptions | undefined;
+}) => ClientPromise<{
     status: 201;
     body: Post;
     headers: Record<string, string>;
@@ -363,7 +367,8 @@ const queryUtils: TanstackQueryTreeFor<{
             headers?: ({
                 "x-tenant"?: string | undefined;
             } & ExtraHeaders) | undefined;
-        }, options?: FetchOptions | undefined) => ClientPromise<{
+            fetchOptions?: FetchOptions | undefined;
+        }) => ClientPromise<{
             status: 200;
             body: Post;
             headers: Record<string, string>;
@@ -376,13 +381,14 @@ const queryUtils: TanstackQueryTreeFor<{
                 title: string;
             };
             headers?: ExtraHeaders | undefined;
-        }, options?: FetchOptions | undefined) => ClientPromise<...>;
+            fetchOptions?: FetchOptions | undefined;
+        }) => ClientPromise<...>;
         inferred: (request?: {
             ...;
-        } | undefined, options?: FetchOptions | undefined) => ClientPromise<...>;
+        } | undefined) => ClientPromise<...>;
         events: (request?: {
             ...;
-        } | undefined, options?: FetchOptions | undefined) => ClientPromise<...>;
+        } | undefined) => ClientPromise<...>;
     };
 }>
 
@@ -457,7 +463,8 @@ const fetchPost: (request: {
     headers?: ({
         "x-tenant"?: string | undefined;
     } & ExtraHeaders) | undefined;
-}, options?: FetchOptions | undefined) => ClientPromise<{
+    fetchOptions?: FetchOptions | undefined;
+}) => ClientPromise<{
     status: 200;
     body: Post;
     headers: Record<string, string>;

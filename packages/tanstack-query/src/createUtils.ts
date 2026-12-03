@@ -10,8 +10,12 @@ import type {
 	TanstackQueryUtilsFor,
 } from "./createUtils.types.ts";
 
-// The per-call options of the client's route functions.
+// The fetch options of a call.
 type FetchOptions = Record<string, unknown>;
+
+// A route function of the client, which takes the request and its
+// `fetchOptions` as one input.
+type ClientRoute = (input?: object) => Promise<unknown>;
 
 type OptionsWithFetchOptions = Record<string, unknown> & {
 	fetchOptions?: FetchOptions;
@@ -22,7 +26,7 @@ type OptionsWithFetchOptions = Record<string, unknown> & {
 	request?: unknown;
 };
 type TanstackQueryUtilFunctions = {
-	fetch: (request?: unknown, fetchOptions?: FetchOptions) => Promise<unknown>;
+	fetch: ClientRoute;
 	mutationOptions: (
 		options?: OptionsWithFetchOptions,
 	) => Record<string, unknown>;
@@ -57,12 +61,14 @@ type FetchData = (
 
 const createUtilsForRoute = ({
 	routePath,
-	fetchData,
+	call,
 }: {
 	// The prefix and the route's keys in the client tree.
 	routePath: readonly unknown[];
-	fetchData: FetchData;
+	call: ClientRoute;
 }): TanstackQueryUtilFunctions => {
+	const fetchData: FetchData = (request, fetchOptions) =>
+		call({ ...(request as object | undefined), fetchOptions });
 	const queryKeyFor = (kind: QueryKeyKind, request: unknown): QueryKey => {
 		const key = [...routePath, ...kindSegments[kind]];
 		return request === undefined || request === skipToken
@@ -71,7 +77,7 @@ const createUtilsForRoute = ({
 	};
 
 	return {
-		fetch: fetchData,
+		fetch: call,
 		mutationOptions: (options) => {
 			const { fetchOptions, ...mutationOptions } = options ?? {};
 			return {
@@ -163,7 +169,7 @@ const createUtilsForRoute = ({
 
 const mapClientRoutes = (node: unknown, path: readonly unknown[]): unknown =>
 	typeof node === "function"
-		? createUtilsForRoute({ routePath: path, fetchData: node as FetchData })
+		? createUtilsForRoute({ routePath: path, call: node as ClientRoute })
 		: {
 				...Object.fromEntries(
 					Object.entries(node as Record<string, unknown>).map(

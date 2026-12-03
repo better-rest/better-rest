@@ -58,8 +58,8 @@ export type ClientFor<
  * Options used to create a typed fetch client.
  *
  * @remarks Literal keys in `headers` make matching defined
- * headers optional at individual call sites. Per-call Fetch options override
- * defaults from `fetchOptions`.
+ * headers optional at individual call sites. A call's `fetchOptions` override
+ * the defaults from `fetchOptions`.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/client/fetch-client#client-options}
  */
@@ -92,8 +92,8 @@ export type CreateClientOptions<
 	 */
 	fetch?: FetchLike;
 	/**
-	 * Fetch options merged into every request. Per-call options override them,
-	 * and `signal` can only be passed per call.
+	 * Fetch options merged into every request. A call's `fetchOptions` override
+	 * them, and `signal` can only be passed per call.
 	 */
 	fetchOptions?: ClientFetchOptions;
 	/**
@@ -167,7 +167,7 @@ export function createClient<
 		};
 		return async (...args: FetchArgs) =>
 			readResponse(
-				await executeRequest(resolvedRoute, args, requestOptions),
+				await executeRequest(resolvedRoute, args[0], requestOptions),
 				resolvedRoute,
 				validate,
 				codecs,

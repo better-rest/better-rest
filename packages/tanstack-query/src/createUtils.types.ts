@@ -22,8 +22,21 @@ export type TanstackQueryClient =
 	| ClientRoute
 	| { readonly [key: string]: TanstackQueryClient };
 
-// `undefined` when the request may be omitted.
-type RouteRequestValue<F extends ClientRoute> = Parameters<F>[0];
+// The input of a call, with `undefined` when it may be omitted.
+type RouteInput<F extends ClientRoute> = Parameters<F>[0];
+
+// The request of a call: its input without `fetchOptions`, which are not part
+// of query keys or mutation variables. `undefined` when it may be omitted.
+type RouteRequestValue<F extends ClientRoute> =
+	RouteInput<F> extends infer TInput
+		? TInput extends object
+			? {
+					[
+						TKey in keyof TInput as TKey extends "fetchOptions" ? never : TKey
+					]: TInput[TKey];
+				}
+			: TInput
+		: never;
 
 // The request without `undefined`, or `never` for routes without request input.
 type DefinedRequest<F extends ClientRoute> = Exclude<
@@ -65,8 +78,11 @@ type StreamedQueryDataFor<F extends ClientRoute> = [
 	? never
 	: Array<RouteStreamChunk<F>>;
 
-// The per-call options of the client's route functions.
-type RouteFetchOptions<F extends ClientRoute> = NonNullable<Parameters<F>[1]>;
+// The fetch options of a call.
+type RouteFetchOptions<F extends ClientRoute> =
+	NonNullable<RouteInput<F>> extends { fetchOptions?: infer TFetchOptions }
+		? NonNullable<TFetchOptions>
+		: never;
 
 type QueryFetchOptions<F extends ClientRoute> = Omit<
 	RouteFetchOptions<F>,

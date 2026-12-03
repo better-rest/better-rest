@@ -19,15 +19,15 @@ const router: {
             readonly method: "GET";
             readonly path: "/posts/:id";
             request: {
-                query: readonly [StandardSchemaV1<{
-                    expand: boolean;
-                }, {
-                    expand: boolean;
-                }>];
                 headers: readonly [StandardSchemaV1<{
                     "x-tenant": string;
                 }, {
                     "x-tenant": string;
+                }>];
+                query: readonly [StandardSchemaV1<{
+                    expand: boolean;
+                }, {
+                    expand: boolean;
                 }>];
             };
             responses: {
@@ -46,11 +46,7 @@ const router: {
                 }>;
             };
             readonly metaShape?: DefaultMeta | undefined;
-        }, {
-            ...;
-        }, {
-            ...;
-        }, ResponseEnvelope<...>>;
+        }, ..., ..., ResponseEnvelope<...>>;
         create: HandledRoute<...>;
         inferred: HandledRoute<...>;
         events: HandledRoute<...>;
@@ -75,8 +71,8 @@ const context: {
 
 const errors: {
     POST_NOT_FOUND: (options: {
-        message?: string | undefined;
-        cookies?: readonly string[] | undefined;
+        message?: string;
+        cookies?: readonly string[];
         cause?: unknown;
         data: {
             id: string;
@@ -101,15 +97,15 @@ const contract: {
             readonly method: "GET";
             readonly path: "/posts/:id";
             request: {
-                query: readonly [StandardSchemaV1<{
-                    expand: boolean;
-                }, {
-                    expand: boolean;
-                }>];
                 headers: readonly [StandardSchemaV1<{
                     "x-tenant": string;
                 }, {
                     "x-tenant": string;
+                }>];
+                query: readonly [StandardSchemaV1<{
+                    expand: boolean;
+                }, {
+                    expand: boolean;
                 }>];
             };
             responses: {
@@ -128,11 +124,7 @@ const contract: {
                 }>;
             };
             readonly metaShape?: DefaultMeta | undefined;
-        }, {
-            ...;
-        }, {
-            ...;
-        }, ResponseEnvelope<...>>;
+        }, ..., ..., ResponseEnvelope<...>>;
         create: HandledRoute<...>;
         inferred: HandledRoute<...>;
         events: HandledRoute<...>;
@@ -142,16 +134,16 @@ const contract: {
 const client: {
     posts: {
         get: (request: {
-            query: {
-                expand: boolean;
-            };
             params: {
                 id: string;
             };
+            fetchOptions?: FetchOptions;
             headers?: ({
                 "x-tenant"?: string | undefined;
             } & ExtraHeaders) | undefined;
-            fetchOptions?: FetchOptions | undefined;
+            query: {
+                expand: boolean;
+            };
         }) => ClientPromise<{
             status: 200;
             body: Post;
@@ -164,29 +156,30 @@ const client: {
             body: {
                 title: string;
             };
-            headers?: ExtraHeaders | undefined;
-            fetchOptions?: FetchOptions | undefined;
-        }) => ClientPromise<...>;
-        inferred: (request?: {
-            ...;
-        } | undefined) => ClientPromise<...>;
-        events: (request?: {
-            ...;
-        } | undefined) => ClientPromise<...>;
+            headers?: ExtraHeaders;
+            fetchOptions?: FetchOptions;
+        }) => ClientPromise<{
+            status: 201;
+            body: Post;
+            headers: Record<...>;
+            cookies: readonly string[];
+        } | ..., Error>;
+        inferred: ...;
+        events: ...;
     };
 }
 
 const getPost: (request: {
-    query: {
-        expand: boolean;
-    };
     params: {
         id: string;
     };
+    fetchOptions?: FetchOptions;
     headers?: ({
         "x-tenant"?: string | undefined;
     } & ExtraHeaders) | undefined;
-    fetchOptions?: FetchOptions | undefined;
+    query: {
+        expand: boolean;
+    };
 }) => ClientPromise<{
     status: 200;
     body: Post;
@@ -200,8 +193,8 @@ const createPost: (request: {
     body: {
         title: string;
     };
-    headers?: ExtraHeaders | undefined;
-    fetchOptions?: FetchOptions | undefined;
+    headers?: ExtraHeaders;
+    fetchOptions?: FetchOptions;
 }) => ClientPromise<{
     status: 201;
     body: Post;
@@ -222,8 +215,10 @@ const useClient: () => Promise<{
         cookies: readonly string[];
     };
     inferred: {
-        status: number;
-        body: unknown;
+        status: 200;
+        body: {
+            readonly ok: true;
+        };
         headers: Record<string, string>;
         cookies: readonly string[];
     };
@@ -241,7 +236,7 @@ const useClient: () => Promise<{
     data: {
         status: 200;
         body: Post;
-        headers: Record<string, string>;
+        headers: Record<...>;
         cookies: readonly string[];
     } | undefined;
 }>
@@ -254,8 +249,10 @@ const post: {
 }
 
 const inferred: {
-    status: number;
-    body: unknown;
+    status: 200;
+    body: {
+        readonly ok: true;
+    };
     headers: Record<string, string>;
     cookies: readonly string[];
 }
@@ -281,15 +278,15 @@ const data: {
 } | undefined
 
 type ClientRequest = {
-    query: {
-        expand: boolean;
-    };
     params: {
         id: string;
     };
     headers?: ({
         "x-tenant"?: string | undefined;
     } & ExtraHeaders) | undefined;
+    query: {
+        expand: boolean;
+    };
 }
 
 type ClientResponse = {
@@ -304,30 +301,23 @@ type ClientError = RouteError<"POST_NOT_FOUND", {
 }, 404, Record<string, string>>
 
 type ServerRequest = {
-    headers: {
-        "x-tenant": string;
-    };
-    query: {
-        expand: boolean;
-    };
     params: {
         id: string;
     };
     signal: AbortSignal;
     route: {
-        readonly metaShape?: DefaultMeta | undefined;
         readonly method: "GET";
         readonly path: "/posts/:id";
         request: {
-            query: readonly [StandardSchemaV1<{
-                expand: boolean;
-            }, {
-                expand: boolean;
-            }>];
             headers: readonly [StandardSchemaV1<{
                 "x-tenant": string;
             }, {
                 "x-tenant": string;
+            }>];
+            query: readonly [StandardSchemaV1<{
+                expand: boolean;
+            }, {
+                expand: boolean;
             }>];
         };
         responses: {
@@ -345,29 +335,25 @@ type ServerRequest = {
                 }>;
             }>;
         };
+        readonly metaShape?: DefaultMeta | undefined;
     };
-    context: {
-        ...;
-    };
-    errors: {
-        ...;
-    };
-    respond: RouteRespond<...>;
+    ... 4 more ...;
+    query: ...;
 }
 
 const queryUtils: TanstackQueryTreeFor<{
     posts: {
         get: (request: {
-            query: {
-                expand: boolean;
-            };
             params: {
                 id: string;
             };
+            fetchOptions?: FetchOptions;
             headers?: ({
                 "x-tenant"?: string | undefined;
             } & ExtraHeaders) | undefined;
-            fetchOptions?: FetchOptions | undefined;
+            query: {
+                expand: boolean;
+            };
         }) => ClientPromise<{
             status: 200;
             body: Post;
@@ -380,15 +366,16 @@ const queryUtils: TanstackQueryTreeFor<{
             body: {
                 title: string;
             };
-            headers?: ExtraHeaders | undefined;
-            fetchOptions?: FetchOptions | undefined;
-        }) => ClientPromise<...>;
-        inferred: (request?: {
-            ...;
-        } | undefined) => ClientPromise<...>;
-        events: (request?: {
-            ...;
-        } | undefined) => ClientPromise<...>;
+            headers?: ExtraHeaders;
+            fetchOptions?: FetchOptions;
+        }) => ClientPromise<{
+            status: 201;
+            body: Post;
+            headers: Record<...>;
+            cookies: readonly string[];
+        } | ..., Error>;
+        inferred: ...;
+        events: ...;
     };
 }>
 
@@ -411,12 +398,7 @@ const queryOptions: QueryObserverOptions<{
     cookies: readonly string[];
 }, readonly unknown[], never> & {
     queryKey: readonly unknown[] & {
-        [dataTagSymbol]: {
-            status: 200;
-            body: Post;
-            headers: Record<string, string>;
-            cookies: readonly string[];
-        };
+        [dataTagSymbol]: ...;
         [dataTagErrorSymbol]: Error | RouteError<...>;
     };
     queryFn: QueryFunction<...>;
@@ -436,7 +418,7 @@ const mutationOptions: MutationOptions<{
     body: {
         title: string;
     };
-    headers?: ExtraHeaders | undefined;
+    headers?: ExtraHeaders;
 }, unknown> & {
     mutationKey: MutationKey;
 }
@@ -454,16 +436,16 @@ const queryKey: readonly unknown[] & {
 }
 
 const fetchPost: (request: {
-    query: {
-        expand: boolean;
-    };
     params: {
         id: string;
     };
+    fetchOptions?: FetchOptions;
     headers?: ({
         "x-tenant"?: string | undefined;
     } & ExtraHeaders) | undefined;
-    fetchOptions?: FetchOptions | undefined;
+    query: {
+        expand: boolean;
+    };
 }) => ClientPromise<{
     status: 200;
     body: Post;

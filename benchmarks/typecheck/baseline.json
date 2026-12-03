@@ -3,56 +3,56 @@
 		"routes": 600,
 		"types": 75530,
 		"instantiations": 917026,
-		"memory": 81629,
-		"checkTime": 0.623
+		"memory": 62987,
+		"checkTime": 0.492
 	},
 	"crud": {
 		"routes": 200,
-		"types": 58409,
-		"instantiations": 582610,
-		"memory": 62044,
-		"checkTime": 0.432
+		"types": 58411,
+		"instantiations": 577851,
+		"memory": 46370,
+		"checkTime": 0.339
 	},
 	"client": {
 		"routes": 200,
-		"types": 68572,
-		"instantiations": 761723,
-		"memory": 73106,
-		"checkTime": 0.563
+		"types": 68574,
+		"instantiations": 761684,
+		"memory": 55082,
+		"checkTime": 0.439
 	},
 	"tanstack": {
 		"routes": 200,
-		"types": 93506,
-		"instantiations": 1073052,
-		"memory": 109863,
-		"checkTime": 0.847
+		"types": 93880,
+		"instantiations": 1080050,
+		"memory": 83410,
+		"checkTime": 0.66
 	},
 	"middleware": {
 		"routes": 160,
-		"types": 54684,
-		"instantiations": 753287,
-		"memory": 56870,
-		"checkTime": 0.518
+		"types": 54686,
+		"instantiations": 751800,
+		"memory": 43054,
+		"checkTime": 0.384
 	},
 	"contract": {
 		"routes": 160,
-		"types": 57567,
-		"instantiations": 634625,
-		"memory": 59622,
-		"checkTime": 0.557
+		"types": 57566,
+		"instantiations": 634583,
+		"memory": 44540,
+		"checkTime": 0.388
 	},
 	"streams": {
 		"routes": 120,
-		"types": 29402,
-		"instantiations": 275942,
-		"memory": 31279,
-		"checkTime": 0.228
+		"types": 29404,
+		"instantiations": 275902,
+		"memory": 23334,
+		"checkTime": 0.186
 	},
 	"helpers": {
 		"routes": 120,
-		"types": 50315,
-		"instantiations": 500794,
-		"memory": 52161,
-		"checkTime": 0.352
+		"types": 49358,
+		"instantiations": 489515,
+		"memory": 38244,
+		"checkTime": 0.289
 	}
 }

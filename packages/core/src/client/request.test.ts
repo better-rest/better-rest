@@ -13,10 +13,16 @@ describe("request", () => {
 				new Response(null, { status: 204 }),
 		);
 		const options = { origin: "http://localhost", codecs, fetch };
-		await executeRequest({ method: "GET", path: "/" }, [], options);
+		await executeRequest({ method: "GET", path: "/" }, undefined, options);
+		// `next` stands for a runtime's own option, which `RequestInit` lacks.
+		const fetchOptions = {
+			signal: controller.signal,
+			cache: "no-store" as const,
+			next: 60,
+		};
 		await executeRequest(
 			{ method: "GET", path: "/" },
-			[undefined, { signal: controller.signal, cache: "no-store", next: 60 }],
+			{ fetchOptions },
 			{ ...options, fetchOptions: { credentials: "include" } },
 		);
 		expect(fetch.mock.calls[0]).toHaveLength(1);
@@ -63,21 +69,16 @@ describe("request", () => {
 				path: "/users",
 				request: { body: [] },
 			},
-			[
-				{ body: { name: "Ada" }, headers: { "x-token": "request" } },
-				{
-					additionalHeaders: {
-						"x-token": "additional",
-						"X-Extra": 2,
-					},
-					cache: "no-store",
-				},
-			],
+			{
+				body: { name: "Ada" },
+				headers: { "x-token": "request", "X-Extra": 2 },
+				fetchOptions: { cache: "no-store" },
+			},
 			{
 				origin: "https://example.test",
 				codecs,
 				fetch,
-				globalHeaders: {
+				headers: {
 					"X-Token": async () => "global",
 					"x-version": Promise.resolve("2026-09"),
 					omitted: () => undefined,
@@ -100,29 +101,24 @@ describe("request", () => {
 		expect(await request.text()).toBe('{"name":"Ada"}');
 	});
 
-	it("chooses the body format from the call's, additional or global content type", async () => {
+	it("chooses the body format from the call's or the client's content type", async () => {
 		const fetch = vi.fn(
 			async (_request: Request) => new Response(null, { status: 204 }),
 		);
-		const post = (call: object, additional: object = {}) =>
+		const post = (call: object) =>
 			executeRequest(
 				{ method: "POST", path: "/", request: { body: [] } },
-				[{ body: "Ada", ...call }, { additionalHeaders: additional }],
+				{ body: "Ada", ...call },
 				{
 					origin: "http://localhost",
 					codecs,
 					fetch,
-					globalHeaders: { "Content-Type": "text/plain" },
+					headers: { "Content-Type": "text/plain" },
 				},
 			);
 		await post({});
-		await post({}, { "content-type": "text/csv" });
-		await post(
-			{ headers: { "content-type": "application/json" } },
-			{
-				"content-type": "text/csv",
-			},
-		);
+		await post({ headers: { "content-type": "text/csv" } });
+		await post({ headers: { "content-type": "application/json" } });
 		const sent = await Promise.all(
 			fetch.mock.calls.map(async ([request]) => [
 				request.headers.get("content-type"),
@@ -146,10 +142,10 @@ describe("request", () => {
 				path: "/upload",
 				request: { body: [] },
 			},
-			[
-				{ body: new FormData() },
-				{ additionalHeaders: { "content-type": "multipart/form-data" } },
-			],
+			{
+				body: new FormData(),
+				headers: { "content-type": "multipart/form-data" },
+			},
 			{ origin: "http://localhost", codecs, fetch },
 		);
 		// Fetch sets the multipart content type with its boundary.
@@ -176,12 +172,10 @@ describe("request", () => {
 		});
 		await executeRequest(
 			{ method: "POST", path: "/", request: { body: [] } },
-			[
-				{
-					headers: { "content-type": "text/plain", "x-format": "call" },
-					body: "Ada",
-				},
-			],
+			{
+				headers: { "content-type": "text/plain", "x-format": "call" },
+				body: "Ada",
+			},
 			{
 				origin: "http://localhost",
 				codecs: createBodyCodecRegistry([text]),
@@ -200,11 +194,15 @@ describe("request", () => {
 	it("rejects a missing path param instead of sending it as undefined", async () => {
 		const fetch = vi.fn(async () => new Response(null, { status: 204 }));
 		await expect(
-			executeRequest({ method: "GET", path: "/users/:id" }, [{ params: {} }], {
-				origin: "http://localhost",
-				codecs,
-				fetch,
-			}),
+			executeRequest(
+				{ method: "GET", path: "/users/:id" },
+				{ params: {} },
+				{
+					origin: "http://localhost",
+					codecs,
+					fetch,
+				},
+			),
 		).rejects.toThrow();
 		expect(fetch).not.toHaveBeenCalled();
 	});

@@ -6,7 +6,7 @@ describe("client request inference", () => {
 		const empty = route.get("/").response({ status: 204 });
 		type Args = FetchArgs<(typeof empty)["~restrpc"]>;
 		expectTypeOf<[]>().toExtend<Args>();
-		expectTypeOf<[undefined, { cache: "no-store" }]>().toExtend<Args>();
+		expectTypeOf<[{ fetchOptions: { cache: "no-store" } }]>().toExtend<Args>();
 		expectTypeOf<[{ body: string }]>().not.toExtend<Args>();
 	});
 });

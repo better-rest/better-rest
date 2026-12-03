@@ -87,10 +87,10 @@ describe("createClient", () => {
 		const controller = new AbortController();
 		expect(
 			(
-				await client.users.rename(
-					{ body: "Ada" },
-					{ signal: controller.signal },
-				)
+				await client.users.rename({
+					body: "Ada",
+					fetchOptions: { signal: controller.signal },
+				})
 			).body,
 		).toBe("Ada");
 		expect(calls).toEqual([

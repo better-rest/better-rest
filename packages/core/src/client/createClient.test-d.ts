@@ -4,42 +4,45 @@ import { routeError } from "../contract/routeError.ts";
 import { sse } from "../contract/sse.ts";
 import { createClient } from "./createClient.ts";
 import { clientInterceptor } from "./interceptor.ts";
-import type { InferClientRequest } from "./request.ts";
+import type { FetchOptions, InferClientRequest } from "./request.ts";
 import type {
 	InferClientError,
 	InferClientResponse,
 	InferClientStreamData,
 } from "./response.ts";
+import type { ExtraHeaders } from "../contract/request.ts";
 
 describe("createClient types", () => {
 	it("allows empty requests and optional or guaranteed segmented headers", () => {
 		const empty = createClient(route.get("/").response({ status: 204 }));
 		empty();
-		empty(undefined, {});
+		empty({ fetchOptions: {} });
 		const contract = route
 			.get("/")
 			.headers(type<{ token: string; optional?: string }>())
 			.response({ status: 204 });
 		const literal = createClient(contract, {
-			globalHeaders: { token: "value" },
+			headers: { token: "value" },
 		});
 		const asyncProvider = createClient(contract, {
-			globalHeaders: { token: async () => "value" },
+			headers: { token: async () => "value" },
 		});
 		const optionalProvider = createClient(contract, {
-			globalHeaders: { token: (): string | undefined => undefined },
+			headers: { token: (): string | undefined => undefined },
 		});
 		const promised = createClient(contract, {
-			globalHeaders: { token: Promise.resolve("value") },
+			headers: { token: Promise.resolve("value") },
 		});
 		const optionalPromise = createClient(contract, {
-			globalHeaders: { token: Promise.resolve<string | undefined>(undefined) },
+			headers: { token: Promise.resolve<string | undefined>(undefined) },
 		});
-		expectTypeOf(literal)
-			.parameter(0)
-			.toEqualTypeOf<
-				{ headers?: { token?: string; optional?: string } } | undefined
-			>();
+		expectTypeOf(literal).parameter(0).toEqualTypeOf<
+			| {
+					headers?: { token?: string; optional?: string } & ExtraHeaders;
+					fetchOptions?: FetchOptions;
+			  }
+			| undefined
+		>();
 		literal();
 		expectTypeOf(asyncProvider)
 			.parameter(0)
@@ -61,6 +64,22 @@ describe("createClient types", () => {
 		optional({});
 	});
 
+	it("sends headers the route doesn't define with the defined ones", () => {
+		const get = route
+			.get("/")
+			.headers(type<{ authorization: string; "x-tenant"?: string }>())
+			.response({ status: 204 });
+		const client = createClient({ get, health: route.get("/health") });
+		client.get({ headers: { authorization: "token", "x-trace-id": 1 } });
+		client.health({ headers: { "x-trace-id": "trace" } });
+		// @ts-expect-error A defined header is still required.
+		client.get({ headers: { "x-trace-id": "trace" } });
+		// @ts-expect-error A defined header keeps its type.
+		client.get({ headers: { authorization: 1 } });
+		// @ts-expect-error Header names are lowercase, as the server receives them.
+		client.get({ headers: { authorization: "token", "X-Trace-Id": "trace" } });
+	});
+
 	it("uses schema inputs for arguments and schema outputs for results", () => {
 		const contract = {
 			length: route
@@ -70,6 +89,8 @@ describe("createClient types", () => {
 		const client = createClient(contract);
 		expectTypeOf(client.length).parameter(0).toEqualTypeOf<{
 			body: string;
+			headers?: ExtraHeaders;
+			fetchOptions?: FetchOptions;
 		}>();
 		expectTypeOf(client.length).returns.resolves.toEqualTypeOf<{
 			status: 200;
@@ -101,10 +122,10 @@ describe("createClient types", () => {
 			.error(routeError("NOT_FOUND", { status: 404 }))
 			.response(type<{ name: string }>());
 		const events = route.get("/events").response(sse(type<number>()));
-		const globalHeaders = { authorization: "token" };
-		const client = createClient({ get, events }, { globalHeaders });
+		const clientHeaders = { authorization: "token" };
+		const client = createClient({ get, events }, { headers: clientHeaders });
 		expectTypeOf<InferClientRequest<typeof client.get>>().toEqualTypeOf<
-			InferClientRequest<typeof get, typeof globalHeaders>
+			InferClientRequest<typeof get, typeof clientHeaders>
 		>();
 		expectTypeOf<InferClientRequest<typeof client.events>>().toEqualTypeOf<
 			InferClientRequest<typeof events>

@@ -112,6 +112,8 @@ describe("host context", () => {
 		void call(injected);
 		// @ts-expect-error The route requires user.
 		void call(withUser);
-		void call(withUser, undefined, { context: { user: "1" } });
+		// @ts-expect-error The route requires user.
+		void call(withUser, {});
+		void call(withUser, { context: { user: "1" } });
 	});
 });

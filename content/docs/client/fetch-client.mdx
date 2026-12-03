@@ -47,26 +47,38 @@ Anything else rejects. See [Errors](/docs/errors#handle-errors-on-the-client)
 for handling them typed, and [Server-Sent Events](/docs/server-sent-events#read-events)
 for streams.
 
-## Per-Call Options
+### Headers
 
-The second argument takes [Fetch options](https://developer.mozilla.org/en-US/docs/Web/API/RequestInit)
-and headers the route doesn't define:
+A call's `headers` take the route's defined headers and any other header with
+a lowercase name:
 
 ```ts
-const response = await client.posts.get(
-	{ params: { id: "post_1" } },
-	{
-		cache: "no-store",
-		signal: controller.signal,
-		additionalHeaders: { "x-trace-id": traceId },
-	},
-);
+await client.posts.get({
+	params: { id: "post_1" },
+	headers: { "accept-language": "fi" },
+});
 
-await client.health(undefined, { cache: "no-store" }); // a route without input
+await client.health({ headers: { "x-trace-id": traceId } }); // a route without input
 ```
 
-When a header is set in several places, the route's headers win over
-`additionalHeaders`, which win over `globalHeaders`.
+Defined headers keep their types, and a call's headers win over the client's
+`headers`.
+
+## Fetch Options
+
+A call's `fetchOptions` take [Fetch options](https://developer.mozilla.org/en-US/docs/Web/API/RequestInit),
+except the method, body and headers, which come from the route and the request:
+
+```ts
+const response = await client.posts.get({
+	params: { id: "post_1" },
+	fetchOptions: { cache: "no-store", signal: controller.signal },
+});
+
+await client.health({ fetchOptions: { cache: "no-store" } }); // a route without input
+```
+
+They override the client's `fetchOptions`.
 
 ## Client Options
 
@@ -83,11 +95,11 @@ type CreateClientOptions = {
 	 * Headers added to every request: values, promises, or functions called
 	 * for each request. Route headers they always set become optional in calls.
 	 */
-	globalHeaders?: ClientHeaders;
+	headers?: ClientHeaders;
 	/** Functions around each request. See Interceptors. */
 	interceptors?: readonly ClientInterceptor[];
 	/** Fetch options for every request. Per-call options override them. */
-	fetchOptions?: Omit<FetchOptions, "signal" | "additionalHeaders">;
+	fetchOptions?: Omit<FetchOptions, "signal">;
 	/** Sends each request. Defaults to the global `fetch`. */
 	fetch?: (request: Request, init?: RequestInit) => Promise<Response>;
 	/** Codecs for other body formats, the same as the server's. */
@@ -102,7 +114,8 @@ type CreateClientOptions = {
 ```ts
 const client = createClient(getContract(), {
 	origin: "https://api.example.com",
-	globalHeaders: {
+	headers: {
+		"x-client": "web",
 		authorization: () => `Bearer ${readToken()}`,
 	},
 	fetchOptions: { credentials: "include" },
@@ -188,8 +201,8 @@ type GetPostResponse = InferClientResponse<typeof client.posts.get>;
 ```
 
 ```ts
-/** What a call takes, or `undefined` for a route without input. */
-type InferClientRequest<Route, GlobalHeaders>;
+/** What a call takes. A route without input takes only headers. */
+type InferClientRequest<Route, ClientHeaders>;
 /** Every response a call resolves with. */
 type InferClientResponse<Route>;
 /** The route's defined errors. */
@@ -202,5 +215,5 @@ type ClientFor<Router>;
 
 - Each takes a client route, a route, or a whole tree, which returns a tree of
   types: `InferClientResponse<typeof client>["posts"]["get"]`.
-- For a route rather than a client, pass `typeof globalHeaders` as
-  `InferClientRequest`'s second argument to make the headers it sets optional.
+- For a route rather than a client, pass the type of the client's `headers` as
+  `InferClientRequest`'s second argument to make the headers they set optional.

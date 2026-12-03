@@ -140,25 +140,23 @@ describe("createToolsFromRoutes", () => {
 		});
 	});
 
-	it("passes context, and host headers over the model's", async () => {
+	it("passes the host's context and signal", async () => {
 		const [me] = createToolsFromRoutes({
 			me: route
 				.$context<{ user: string }>()
 				.get("/me")
-				.headers(type<{ authorization: string }>())
-				.handler(({ context, headers }) => ({
+				.handler(({ context, signal }) => ({
 					user: context.user,
-					authorization: headers.authorization,
+					aborted: signal.aborted,
 				})),
 		});
+		const controller = new AbortController();
+		controller.abort();
 		const result = await me!.call(
-			{ headers: { authorization: "from the model" } },
-			{ context: { user: "ada" }, headers: { authorization: "Bearer token" } },
+			{},
+			{ context: { user: "ada" }, signal: controller.signal },
 		);
-		expect(result.structuredContent).toEqual({
-			user: "ada",
-			authorization: "Bearer token",
-		});
+		expect(result.structuredContent).toEqual({ user: "ada", aborted: true });
 	});
 
 	it("throws when two routes have the same tool name", () => {

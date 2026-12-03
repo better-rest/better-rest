@@ -571,7 +571,7 @@ const logging = clientInterceptor(async ({ request, next }) => {
 export const client = createClient(getContract(), {
 	origin: "https://api.example.com",
 	mountPath: "/api",
-	globalHeaders: {
+	headers: {
 		authorization: () => `Bearer ${localStorage.getItem("token")}`,
 	},
 	interceptors: [logging],
@@ -740,7 +740,9 @@ const document = createOpenApiDocument(router, {
 ## MCP Tools
 
 `createToolsFromRoutes()` turns routes into tools for an MCP server or an agent
-SDK. Each call runs the route with its validation and middleware.
+SDK. Each call runs the route with its validation and middleware, so routes
+are authorized as over HTTP when the MCP request's credentials are passed as
+`context`.
 
 See [MCP Tools](https://rest-rpc.vercel.app/docs/tooling/mcp-tools)
 
@@ -784,7 +786,7 @@ const mcp = createMcpHandler(() => {
 				inputSchema: fromJsonSchema<Record<string, unknown>>(inputSchema),
 				...(outputSchema && { outputSchema: fromJsonSchema(outputSchema) }),
 			},
-			(args) => call(args),
+			(args, { mcpReq }) => call(args, { signal: mcpReq.signal }),
 		);
 	}
 	return server;

@@ -114,14 +114,20 @@ type PartialKeys<T, TKey extends keyof T> = Merge<
 	Omit<T, TKey> & Partial<Pick<T, TKey>>
 >;
 
-// Headers that `globalHeaders` provide are optional.
-type WithGlobalHeaders<T, TOptionalKeys extends PropertyKey> = T extends {
+/** Headers a call sends that its route doesn't define, with lowercase names. */
+export type ExtraHeaders = { [name: Lowercase<string>]: unknown };
+
+// A call may send headers its route doesn't define, and defined headers that
+// the client's `headers` always provide are optional. The extra headers are
+// added after `PartialKeys`, whose `Omit` would drop the defined names into
+// the index signature.
+type WithCallHeaders<T, TOptionalKeys extends PropertyKey> = T extends {
 	headers: infer H;
 }
 	? Omit<T, "headers"> & {
-			headers: PartialKeys<H, Extract<keyof H, TOptionalKeys>>;
+			headers: PartialKeys<H, Extract<keyof H, TOptionalKeys>> & ExtraHeaders;
 		}
-	: T;
+	: Merge<T & { headers?: ExtraHeaders }>;
 
 // A query or headers segment without required fields may be omitted, since
 // the server always receives at least `{}`.
@@ -133,17 +139,15 @@ type OmittableSegments<T> = {
 		: never;
 }[keyof T];
 
-/** The request a client sends, or `undefined` for routes without request input. */
+/** The request a client sends. Routes without request input take only headers. */
 export type ClientRequestForDefinition<
 	E extends RouteDefinition,
 	TOptionalKeys extends PropertyKey = never,
 > =
-	InferRequestFor<E, "input", undefined> extends infer TRequest
-		? TRequest extends object
-			? WithGlobalHeaders<TRequest, TOptionalKeys> extends infer T
-				? PartialKeys<T, OmittableSegments<T>>
-				: never
-			: TRequest
+	InferRequestFor<E, "input", {}> extends infer TRequest
+		? WithCallHeaders<TRequest, TOptionalKeys> extends infer T
+			? PartialKeys<T, OmittableSegments<T>>
+			: never
 		: never;
 
 export type ServerRequest<E extends { request?: RouteRequestDefinition }> =

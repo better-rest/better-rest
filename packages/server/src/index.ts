@@ -78,7 +78,7 @@ export {
 	onError,
 	type Interceptor,
 } from "./fetch/interceptor.ts";
-export { call, type CallOptions } from "./pipeline/call.ts";
+export { call, type CallInput } from "./pipeline/call.ts";
 export {
 	binaryCodec,
 	bodyCodec,

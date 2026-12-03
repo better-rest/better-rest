@@ -97,11 +97,6 @@ export type ToolCallOptions<TContext extends object = EmptyObject> =
 	ContextOption<TContext> & {
 		/** Aborts the call. */
 		signal?: AbortSignal;
-		/**
-		 * Request headers provided by the host, such as `authorization`, which
-		 * replace headers of the same name in the arguments.
-		 */
-		headers?: Record<string, string>;
 	};
 
 /**
@@ -304,20 +299,16 @@ const createCall =
 			...(query !== undefined && { query }),
 			headers: {
 				...(isObject(headers) && headers),
-				...options.headers,
 				...(body !== undefined && { "content-type": "application/json" }),
 			},
 			...(body !== undefined && { body }),
 		};
 		try {
-			const result = await call(
-				route,
-				request as never,
-				{
-					context: options.context,
-					signal: options.signal,
-				} as never,
-			);
+			const result = await call(route, {
+				...request,
+				context: options.context,
+				signal: options.signal,
+			} as never);
 			return toToolResult(result.body);
 		} catch (error) {
 			// As over HTTP, the model doesn't receive what isn't a `RouteError`.

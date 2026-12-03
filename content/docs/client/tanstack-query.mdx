@@ -40,9 +40,12 @@ create.mutate({ body: { title: "Hello", body: "First post" } });
 ```
 
 - The query's data is the whole response, so `select` reads its `body`.
-- Options take any TanStack Query option, plus `fetchOptions` for the
-  client's [per-call options](/docs/client/fetch-client#per-call-options).
-  TanStack Query passes the `signal` itself.
+- Options take any TanStack Query option, plus the call's input split in
+  two: `request`, which the query key is built from, and
+  [`fetchOptions`](/docs/client/fetch-client#fetch-options). A call
+  `client.posts.get({ params, fetchOptions })` becomes
+  `queryOptions({ request: { params }, fetchOptions })`. TanStack Query passes
+  the `signal` itself.
 - Pass `skipToken` as `request` to disable a query, typed.
 - `error` is typed like [`safe()`](/docs/errors#with-safe)'s, so narrow it
   with `isDefinedError()`.
@@ -105,7 +108,10 @@ queryClient.setQueryData(postKey, (current) =>
 );
 ```
 
-- A key is the route's path in the tree, then the request.
+- A key is the route's path in the tree, then the request, headers included.
+  Set a header that changes with every request, such as a trace id, in an
+  [interceptor](/docs/client/fetch-client#interceptors) instead, so each
+  request doesn't get a new key.
 - Without a request, they return the key of every query of that kind for the
   route.
 - Pass `queryKey` in the options to use your own key instead.
@@ -125,7 +131,7 @@ key with `prefix`, so different values don't share cache entries:
 const createQueryUtils = (locale: string) =>
 	createTanstackQueryUtils(
 		createClient(getContract(), {
-			globalHeaders: { "accept-language": locale },
+			headers: { "accept-language": locale },
 		}),
 		{ prefix: ["locale", locale] },
 	);

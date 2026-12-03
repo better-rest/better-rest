@@ -103,17 +103,17 @@ const mcp = createMcpHandler(({ requestInfo }) => {
 			},
 			(args, { mcpReq }) =>
 				call(args, {
+					context: { headers: new Headers(requestInfo?.headers) },
 					signal: mcpReq.signal,
-					headers: {
-						authorization: requestInfo?.headers.get("authorization") ?? "",
-					},
 				}),
 		);
 	}
 	return server;
 });
 
-const app = createApp(router);
+const app = createApp(router, {
+	context: (request) => ({ headers: request.headers }),
+});
 
 export default {
 	fetch: (request: Request) =>
@@ -127,11 +127,42 @@ export default {
 type ToolCallOptions = {
 	/** The initial context the routes require, as with `createApp`. */
 	context?: object;
-	/** Headers from the host, such as `authorization`. They replace the model's. */
-	headers?: Record<string, string>;
+	/** Aborts the call, such as when the MCP client cancels it. */
 	signal?: AbortSignal;
 };
 ```
+
+## Authentication
+
+A tool call runs the route's middleware with the context it's given, so the
+middleware that authorizes HTTP requests authorizes tool calls too. The example
+above passes the MCP request's headers as the context a
+[`$context<{ headers: Headers }>()`](/docs/middleware#context) route reads its
+`authorization` from.
+
+A credential in a route's headers schema would instead become a tool argument,
+asking the model for a value the MCP request already carries. Reading it from
+context leaves it out of the tool's input schema.
+
+Middleware rejects calls the caller isn't allowed to make. To also leave those
+tools out of what the caller lists, filter them while registering, with `user`
+authenticated from the MCP request:
+
+```ts
+for (const { definition, call, route } of tools) {
+	if (!user && route.meta?.access !== "public") continue;
+	// register the tool as above
+}
+```
+
+Each part of serving tools belongs to one layer:
+
+| Part                                                                            | Handled by       |
+| ------------------------------------------------------------------------------- | ---------------- |
+| Tool definitions, running the route with its validation and middleware, results | rest-rpc         |
+| Transport, sessions and OAuth discovery                                         | The MCP SDK      |
+| Authenticating the caller, which tools it lists, the context of each call       | Your MCP handler |
+| Calling the model and the tool loop                                             | An agent SDK     |
 
 ## Use in an Agent SDK
 

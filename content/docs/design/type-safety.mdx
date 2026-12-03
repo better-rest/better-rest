@@ -30,7 +30,7 @@ body.titel; // type error: did you mean title?
 - A call takes each schema's input, and a handler receives its output, so
   coercions and defaults are typed on both sides.
 - Segments the server always receives, such as an optional query, can be
-  left out of a call. A header the client's `globalHeaders` always send
+  left out of a call. A header the client's `headers` always send
   becomes optional too.
 - A response with several defined statuses is a union, narrowed by `status`.
 

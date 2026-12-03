@@ -17,6 +17,7 @@ import {
 	type QueryFunction,
 	type QueryKey,
 } from "@tanstack/query-core";
+import type { ExtraHeaders } from "@rest-rpc/core/contract";
 import { createTanstackQueryUtils } from "./index.ts";
 
 const get = route
@@ -38,7 +39,10 @@ describe("createTanstackQueryUtils types", () => {
 		const options = queryUtils.get.mutationOptions({
 			onSuccess: (data, variables) => {
 				expectTypeOf(data).toEqualTypeOf<InferClientResponse<typeof get>>();
-				expectTypeOf(variables).toEqualTypeOf<{ params: { id: string } }>();
+				expectTypeOf(variables).toEqualTypeOf<{
+					params: { id: string };
+					headers?: ExtraHeaders;
+				}>();
 			},
 			onError: (error) => {
 				expectTypeOf(error).toEqualTypeOf<
@@ -51,20 +55,20 @@ describe("createTanstackQueryUtils types", () => {
 		});
 		expectTypeOf<
 			Parameters<NonNullable<typeof options.mutationFn>>[0]
-		>().toEqualTypeOf<{ params: { id: string } }>();
+		>().toEqualTypeOf<{ params: { id: string }; headers?: ExtraHeaders }>();
 		expectTypeOf<
 			Awaited<ReturnType<NonNullable<typeof options.mutationFn>>>
 		>().toEqualTypeOf<InferClientResponse<typeof get>>();
 	});
 
-	it("uses guaranteed global headers in query requests and mutation variables", () => {
+	it("uses headers the client guarantees in query requests and mutation variables", () => {
 		const secured = route
 			.get("/")
 			.headers(type<{ token: string; optional?: string }>())
 			.response(type<string>());
 		const securedUtils = createTanstackQueryUtils(
 			createClient(secured, {
-				globalHeaders: { token: async () => "token" },
+				headers: { token: async () => "token" },
 			}),
 		);
 		securedUtils.queryOptions({ request: {} });
@@ -75,12 +79,13 @@ describe("createTanstackQueryUtils types", () => {
 				>
 			>[0]
 		>().toEqualTypeOf<
-			{ headers?: { token?: string; optional?: string } } | undefined
+			| { headers?: { token?: string; optional?: string } & ExtraHeaders }
+			| undefined
 		>();
 		securedUtils.queryOptions();
 		const uncertainUtils = createTanstackQueryUtils(
 			createClient(secured, {
-				globalHeaders: { token: (): string | undefined => undefined },
+				headers: { token: (): string | undefined => undefined },
 			}),
 		);
 		// @ts-expect-error An optional provider does not satisfy the token requirement.
@@ -193,10 +198,10 @@ describe("createTanstackQueryUtils types", () => {
 					ReturnType<typeof queryUtils.empty.mutationOptions>["mutationFn"]
 				>
 			>[0]
-		>().toEqualTypeOf<InferClientRequest<typeof empty>>();
+		>().toEqualTypeOf<InferClientRequest<typeof empty> | undefined>();
 		queryUtils.empty.queryKey();
-		// @ts-expect-error Routes without input take no request.
-		queryUtils.empty.queryKey({});
+		// @ts-expect-error Routes without input take only headers.
+		queryUtils.empty.queryKey({ params: {} });
 		queryUtils.get.queryKey();
 		expectTypeOf(
 			new QueryClient().getQueryData(

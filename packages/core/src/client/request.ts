@@ -14,21 +14,17 @@ import {
 	type InterceptedRoute,
 } from "./interceptor.ts";
 import type { ClientRequestForDefinition } from "../contract/request.ts";
+import type { Merge } from "../utils/typeUtils.ts";
 
 /**
- * Fetch options accepted by a route call, plus headers added outside the
- * defined route input.
+ * Fetch options of a route call, passed as its `fetchOptions`. The route and
+ * the request set the method, body and headers.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/client/fetch-client#per-call-options}
+ * @see {@link https://rest-rpc.vercel.app/docs/client/fetch-client#fetch-options}
  */
-export type FetchOptions = Omit<RequestInit, "method" | "body" | "headers"> & {
-	additionalHeaders?: Record<string, unknown>;
-};
+export type FetchOptions = Omit<RequestInit, "method" | "body" | "headers">;
 
-export type ClientFetchOptions = Omit<
-	FetchOptions,
-	"signal" | "additionalHeaders"
->;
+export type ClientFetchOptions = Omit<FetchOptions, "signal">;
 
 /**
  * The function the client sends each request with: `fetch`, or any function
@@ -64,22 +60,24 @@ type ResolvedHeaderValue<T> = T extends (...args: never[]) => infer TResult
 	? Awaited<TResult>
 	: Awaited<T>;
 
-type GlobalHeaderKeys<TGlobalHeaders extends ClientHeaders> = {
-	[TKey in LiteralKeys<TGlobalHeaders>]: undefined extends ResolvedHeaderValue<
-		TGlobalHeaders[TKey]
+type ClientHeaderKeys<TClientHeaders extends ClientHeaders> = {
+	[TKey in LiteralKeys<TClientHeaders>]: undefined extends ResolvedHeaderValue<
+		TClientHeaders[TKey]
 	>
 		? never
 		: TKey;
-}[LiteralKeys<TGlobalHeaders>];
+}[LiteralKeys<TClientHeaders>];
 
 /**
  * Infers the request passed to a client route call.
  *
- * @remarks Routes without request input infer `undefined`, which the route
- * call accepts. Pass a client route function, such as
- * `typeof client.users.get`, whose headers that `globalHeaders` provides are
- * already optional. When passing a route instead, pass the type of the
- * client's `globalHeaders` as the second argument to make those headers
+ * @remarks The headers take the route's defined headers and any other
+ * header with a lowercase name, and a route without request input takes only
+ * those. A call's `fetchOptions` are not part of the request. Pass a client
+ * route function, such as
+ * `typeof client.users.get`, whose headers that the client's `headers`
+ * provide are already optional. When passing a route instead, pass the type of
+ * the client's `headers` as the second argument to make those headers
  * optional. Pass a client or route tree to infer a matching tree of request
  * types.
  *
@@ -87,43 +85,35 @@ type GlobalHeaderKeys<TGlobalHeaders extends ClientHeaders> = {
  */
 export type InferClientRequest<
 	T extends ClientTypeSource,
-	TGlobalHeaders extends ClientHeaders = Record<never, string>,
+	TClientHeaders extends ClientHeaders = Record<never, string>,
 > = T extends (...args: infer TArgs) => Promise<unknown>
 	? // An omittable request is optional in the call, which adds `undefined`.
-		[Exclude<TArgs[0], undefined>] extends [never]
-		? undefined
-		: Exclude<TArgs[0], undefined>
+		WithoutFetchOptions<Exclude<TArgs[0], undefined>>
 	: T extends { readonly "~restrpc": infer TRoute extends RouteDefinition }
-		? ClientRequestForDefinition<TRoute, GlobalHeaderKeys<TGlobalHeaders>>
+		? ClientRequestForDefinition<TRoute, ClientHeaderKeys<TClientHeaders>>
 		: {
 				[K in keyof T]: T[K] extends ClientTypeSource
-					? InferClientRequest<T[K], TGlobalHeaders>
+					? InferClientRequest<T[K], TClientHeaders>
 					: never;
 			};
 
-// A request without required fields may be omitted, unless options are required.
-export type RequestArgs<
-	TRequest,
-	TOptionsArgs extends readonly unknown[],
-> = undefined extends TRequest
-	? OmittableRequestArgs<TRequest, TOptionsArgs>
-	: {} extends TRequest
-		? OmittableRequestArgs<TRequest, TOptionsArgs>
-		: [request: TRequest, ...TOptionsArgs];
+// A request without required fields may be omitted.
+type RequestArgs<TRequest> = {} extends TRequest
+	? [request?: TRequest]
+	: [request: TRequest];
 
-type OmittableRequestArgs<
-	TRequest,
-	TOptionsArgs extends readonly unknown[],
-> = TOptionsArgs extends readonly [unknown]
-	? [request: TRequest | undefined, ...TOptionsArgs]
-	: [request?: TRequest, ...TOptionsArgs];
+// The input of a client route call: the request and its fetch options.
+type CallInput<TRequest> = Merge<TRequest & { fetchOptions?: FetchOptions }>;
+
+type WithoutFetchOptions<T> = {
+	[TKey in keyof T as TKey extends "fetchOptions" ? never : TKey]: T[TKey];
+};
 
 export type FetchArgs<
 	E extends RouteDefinition = RouteDefinition,
-	TGlobalHeaders extends ClientHeaders = Record<never, string>,
+	TClientHeaders extends ClientHeaders = Record<never, string>,
 > = RequestArgs<
-	ClientRequestForDefinition<E, GlobalHeaderKeys<TGlobalHeaders>>,
-	[options?: FetchOptions]
+	CallInput<ClientRequestForDefinition<E, ClientHeaderKeys<TClientHeaders>>>
 >;
 
 type GroupedRequestInput = {
@@ -131,6 +121,7 @@ type GroupedRequestInput = {
 	query?: unknown;
 	params?: Record<string, unknown>;
 	headers?: Record<string, unknown>;
+	fetchOptions?: FetchOptions;
 };
 
 // Only the fields read while building a request, so tests can pass minimal routes.
@@ -235,7 +226,7 @@ export type ExecuteRequestOptions = {
 	codecs: BodyCodecRegistry;
 	fetch?: FetchLike;
 	fetchOptions?: ClientFetchOptions;
-	globalHeaders?: ClientHeaders;
+	headers?: ClientHeaders;
 	interceptors?: readonly ClientInterceptor[];
 };
 
@@ -272,29 +263,21 @@ const toRequest = (url: string, init: RequestInit, origin?: string) => {
 
 export const executeRequest = async (
 	route: ClientRequestRoute,
-	args: readonly unknown[],
+	input: GroupedRequestInput | undefined,
 	options: ExecuteRequestOptions,
 ): Promise<Response> => {
-	const requestArgs = args[0] as GroupedRequestInput | undefined;
-	const fetchOptions = args[1] as FetchOptions | undefined;
+	const fetchOptions = input?.fetchOptions;
 	const {
 		url,
 		body,
 		headers: requestHeaders,
-	} = constructBaseRequest(
-		options.origin,
-		options.mountPath,
-		route,
-		requestArgs,
-	);
+	} = constructBaseRequest(options.origin, options.mountPath, route, input);
 
-	const globalHeaders = await resolveHeaders(options.globalHeaders ?? {});
-	const additionalHeaders = stringifyHeaders(fetchOptions?.additionalHeaders);
+	const clientHeaders = await resolveHeaders(options.headers ?? {});
 	// The call's headers override the client's, `content-type` included, so the
 	// codec sees every header but those interceptors add.
 	const outgoingHeaders: Record<string, string> = {
-		...normalizeHeaders(globalHeaders),
-		...normalizeHeaders(additionalHeaders),
+		...normalizeHeaders(clientHeaders),
 		...requestHeaders,
 	};
 	const contentType = outgoingHeaders["content-type"];
@@ -315,11 +298,7 @@ export const executeRequest = async (
 			: undefined;
 	// Options a `Request` does not keep, such as a runtime's own, reach fetch
 	// only as its second argument. The signal is already on the `Request`.
-	const {
-		additionalHeaders: _additionalHeaders,
-		signal,
-		...callFetchOptions
-	} = fetchOptions ?? {};
+	const { signal, ...callFetchOptions } = fetchOptions ?? {};
 	const sendOptions = { ...options.fetchOptions, ...callFetchOptions };
 	const headers = outgoingHeaders;
 	// A body's content type replaces the stated one, also when Fetch sets it

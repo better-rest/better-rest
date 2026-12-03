@@ -1,5 +1,16 @@
 # @rest-rpc/server
 
+## 0.9.0
+
+### Minor Changes
+
+- 2308a99: `call()` takes one input: the request, with the route's initial `context` and a `signal` next to it, instead of an options argument after the request. A route that requires context and has no input takes `call(route, { context })` instead of `call(route, undefined, { context })`, and leaving the context out is a missing `context` property instead of a missing argument. `CallOptions` is replaced by `CallInput`.
+- 2308a99: A tool call's options no longer take `headers`. They replaced headers the model sent, for credentials a route declares in its headers schema, which still asked the model for them. Pass what the MCP request carries, such as its headers, as `context` instead, so the routes' middleware authorizes tool calls as it does HTTP requests and credentials stay out of the tool's arguments.
+
+### Patch Changes
+
+- 00de494: Declare `next`, `App.fetch` and the operations of built-in codecs as function-typed properties instead of methods, so destructuring them or passing them on, as in `({ next })` and `fetch: app.fetch`, no longer triggers lint rules such as `unbound-method`.
+
 ## 0.8.1
 
 ### Patch Changes

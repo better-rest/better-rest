@@ -1,5 +1,19 @@
 # @rest-rpc/core
 
+## 0.9.0
+
+### Minor Changes
+
+- 2308a99: A route call takes one argument: its fetch options are passed as `fetchOptions` next to the request, as with `createClient()` and TanStack Query options, instead of as a second argument. A route without input takes `client.health({ fetchOptions: { cache: "no-store" } })` instead of `client.health(undefined, { cache: "no-store" })`. `InferClientRequest` and TanStack Query's `request` and mutation variables don't include `fetchOptions`, so they stay out of query keys. A util's `fetch()` takes the same one argument as the call.
+- 2308a99: `createClient()`'s `globalHeaders` option is renamed to `headers`. It works as before: each header is a value, a promise of one, or a function called for each request, and route headers it always sets are optional at call sites.
+- 2308a99: A call's `headers` take headers the route doesn't define, with lowercase names, next to the defined ones, which keep their types. A route without request input takes a request with only `headers`, so `InferClientRequest` infers `{ headers?: ... }` for it instead of `undefined`. With TanStack Query, headers a call sends are part of its query key.
+- 2308a99: A route call's second argument takes only Fetch options. The `additionalHeaders` option is removed, and `FetchOptions` is `RequestInit` without `method`, `body` and `headers`.
+- 1774704: `textCodec` and `binaryCodec` send any body Fetch can send, and async iterables, instead of throwing a `BodySerializationError`. A `Blob`, bytes or a stream can be sent as `text/csv` or `text/html`, and a string or an `ArrayBuffer` as `image/svg+xml` or `application/octet-stream`. The receiving side still gets a string for `text/*` and a `Blob` for other media types, whatever was sent. `textCodec.serialize()` is now typed as returning a `BodyValue` instead of a `string`.
+
+### Patch Changes
+
+- 00de494: Declare `next`, `App.fetch` and the operations of built-in codecs as function-typed properties instead of methods, so destructuring them or passing them on, as in `({ next })` and `fetch: app.fetch`, no longer triggers lint rules such as `unbound-method`.
+
 ## 0.8.1
 
 No changes in this release.

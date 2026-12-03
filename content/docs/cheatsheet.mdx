@@ -72,7 +72,14 @@ Requests are validated before the handler runs, with any Standard Schema such
 as Zod, Valibot or ArkType. An invalid request gets a `400`. Params, query and
 headers arrive as strings, so their schemas coerce.
 
-See [Validation](/docs/http-behavior/validation)
+A handler receives the validated `params`, `query`, `headers` and `body`, the
+`context`, the `route` with its metadata, the defined `errors`, `respond()` for
+statuses, headers and cookies, and a `signal` that aborts when the client
+disconnects. The native `Request` isn't passed; put it in the context when a
+route needs it.
+
+See [Validation](/docs/http-behavior/validation) and
+[Handler Arguments](/docs/route-builder#handler-arguments)
 
 ```ts
 import { route } from "@rest-rpc/server";
@@ -234,9 +241,10 @@ const get = route
 
 ## Middleware, Context and Metadata
 
-Middleware runs around the handler and passes it values through `context`.
-The server provides initial context, and metadata tells shared middleware
-about each route.
+Middleware runs around the handler and passes it values through `context`. It
+receives the same arguments as the handler, plus `next`, typed by what the
+route declares before it. The server provides initial context, and metadata
+tells shared middleware about each route.
 
 See [Middleware and Context](/docs/middleware)
 

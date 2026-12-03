@@ -10,6 +10,7 @@ import type {
 	InferClientResponse,
 	InferClientStreamData,
 } from "./response.ts";
+import type { ExtraHeaders } from "../contract/request.ts";
 
 describe("createClient types", () => {
 	it("allows empty requests and optional or guaranteed segmented headers", () => {
@@ -38,7 +39,8 @@ describe("createClient types", () => {
 		expectTypeOf(literal)
 			.parameter(0)
 			.toEqualTypeOf<
-				{ headers?: { token?: string; optional?: string } } | undefined
+				| { headers?: { token?: string; optional?: string } & ExtraHeaders }
+				| undefined
 			>();
 		literal();
 		expectTypeOf(asyncProvider)
@@ -61,6 +63,22 @@ describe("createClient types", () => {
 		optional({});
 	});
 
+	it("sends headers the route doesn't define with the defined ones", () => {
+		const get = route
+			.get("/")
+			.headers(type<{ authorization: string; "x-tenant"?: string }>())
+			.response({ status: 204 });
+		const client = createClient({ get, health: route.get("/health") });
+		client.get({ headers: { authorization: "token", "x-trace-id": 1 } });
+		client.health({ headers: { "x-trace-id": "trace" } });
+		// @ts-expect-error A defined header is still required.
+		client.get({ headers: { "x-trace-id": "trace" } });
+		// @ts-expect-error A defined header keeps its type.
+		client.get({ headers: { authorization: 1 } });
+		// @ts-expect-error Header names are lowercase, as the server receives them.
+		client.get({ headers: { authorization: "token", "X-Trace-Id": "trace" } });
+	});
+
 	it("uses schema inputs for arguments and schema outputs for results", () => {
 		const contract = {
 			length: route
@@ -70,6 +88,7 @@ describe("createClient types", () => {
 		const client = createClient(contract);
 		expectTypeOf(client.length).parameter(0).toEqualTypeOf<{
 			body: string;
+			headers?: ExtraHeaders;
 		}>();
 		expectTypeOf(client.length).returns.resolves.toEqualTypeOf<{
 			status: 200;

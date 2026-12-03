@@ -1,7 +1,7 @@
 import { route } from "./routeBuilder.ts";
 import { type } from "../standard-schema/type.ts";
 import type { InferClientRequest } from "../client/request.ts";
-import type { ServerRequest } from "./request.ts";
+import type { ExtraHeaders, ServerRequest } from "./request.ts";
 
 describe("request inference", () => {
 	it("intersects stacked inputs and right-merges transformed outputs", () => {
@@ -35,6 +35,7 @@ describe("request inference", () => {
 		const value = route.get("/users/:id/posts/:slug");
 		expectTypeOf<InferClientRequest<typeof value>>().toEqualTypeOf<{
 			params: { id: string; slug: string };
+			headers?: ExtraHeaders;
 		}>();
 		expectTypeOf<ServerRequest<(typeof value)["~restrpc"]>>().toEqualTypeOf<{
 			params: { id: string; slug: string };
@@ -44,6 +45,7 @@ describe("request inference", () => {
 		expectTypeOf<InferClientRequest<typeof withQuery>>().toEqualTypeOf<{
 			params: { id: string };
 			query: { page: string };
+			headers?: ExtraHeaders;
 		}>();
 
 		const explicit = route
@@ -54,9 +56,9 @@ describe("request inference", () => {
 		}>();
 
 		const staticPath = route.get("/users");
-		expectTypeOf<
-			InferClientRequest<typeof staticPath>
-		>().toEqualTypeOf<undefined>();
+		expectTypeOf<InferClientRequest<typeof staticPath>>().toEqualTypeOf<{
+			headers?: ExtraHeaders;
+		}>();
 	});
 
 	it("lets clients omit segments the server always receives", () => {
@@ -66,7 +68,7 @@ describe("request inference", () => {
 			.headers(type<{ "x-trace"?: string }>());
 		expectTypeOf<InferClientRequest<typeof optional>>().toEqualTypeOf<{
 			query?: { page?: number };
-			headers?: { "x-trace"?: string };
+			headers?: { "x-trace"?: string } & ExtraHeaders;
 		}>();
 		expectTypeOf<ServerRequest<(typeof optional)["~restrpc"]>>().toEqualTypeOf<{
 			query: { page?: number };
@@ -77,10 +79,12 @@ describe("request inference", () => {
 		const fields = route.post("/").body(type<{ note?: string }>());
 		expectTypeOf<InferClientRequest<typeof fields>>().toEqualTypeOf<{
 			body: { note?: string };
+			headers?: ExtraHeaders;
 		}>();
 		const omittable = route.post("/").body(type<string | undefined>());
 		expectTypeOf<InferClientRequest<typeof omittable>>().toEqualTypeOf<{
 			body?: string | undefined;
+			headers?: ExtraHeaders;
 		}>();
 		expectTypeOf<
 			ServerRequest<(typeof omittable)["~restrpc"]>
@@ -95,7 +99,7 @@ describe("request inference", () => {
 			.headers(type<{ "content-type": "text/csv" }>())
 			.body(type<string>());
 		expectTypeOf<InferClientRequest<typeof csv>>().toEqualTypeOf<{
-			headers: { "content-type": "text/csv" };
+			headers: { "content-type": "text/csv" } & ExtraHeaders;
 			body: string;
 		}>();
 		expectTypeOf<ServerRequest<(typeof csv)["~restrpc"]>>().toEqualTypeOf<{
@@ -106,7 +110,9 @@ describe("request inference", () => {
 
 	it("distinguishes segmented and empty requests", () => {
 		const empty = route.get("/");
-		expectTypeOf<InferClientRequest<typeof empty>>().toEqualTypeOf<undefined>();
+		expectTypeOf<InferClientRequest<typeof empty>>().toEqualTypeOf<{
+			headers?: ExtraHeaders;
+		}>();
 		expectTypeOf<ServerRequest<(typeof empty)["~restrpc"]>>().toEqualTypeOf<
 			Record<never, never>
 		>();
@@ -117,26 +123,30 @@ describe("request inference", () => {
 			.get("/")
 			.headers(type<{ token: string; optional?: string }>());
 		expectTypeOf<InferClientRequest<typeof value>>().toEqualTypeOf<{
-			headers: { token: string; optional?: string };
+			headers: { token: string; optional?: string } & ExtraHeaders;
 		}>();
 		const optional = route.get("/").headers(type<{ token?: string }>());
 		expectTypeOf<InferClientRequest<typeof optional>>().toEqualTypeOf<{
-			headers?: { token?: string };
+			headers?: { token?: string } & ExtraHeaders;
 		}>();
 	});
 
-	it("makes headers guaranteed by global headers optional", () => {
+	it("makes headers guaranteed by the client's headers optional", () => {
 		const value = route
 			.get("/")
 			.headers(type<{ token: string; optional?: string }>());
 		const clientHeaders = { token: async () => "token" };
 		expectTypeOf<
 			InferClientRequest<typeof value, typeof clientHeaders>
-		>().toEqualTypeOf<{ headers?: { token?: string; optional?: string } }>();
+		>().toEqualTypeOf<{
+			headers?: { token?: string; optional?: string } & ExtraHeaders;
+		}>();
 		const uncertainHeaders = { token: (): string | undefined => undefined };
 		expectTypeOf<
 			InferClientRequest<typeof value, typeof uncertainHeaders>
-		>().toEqualTypeOf<{ headers: { token: string; optional?: string } }>();
+		>().toEqualTypeOf<{
+			headers: { token: string; optional?: string } & ExtraHeaders;
+		}>();
 		const tree = { users: { value } };
 		expectTypeOf<
 			InferClientRequest<typeof tree, typeof clientHeaders>["users"]["value"]
@@ -154,17 +164,20 @@ describe("request inference", () => {
 	it("infers params only from :name segments", () => {
 		expectTypeOf<
 			InferClientRequest<ReturnType<typeof route.get<"/users/:id/{tab}">>>
-		>().toEqualTypeOf<{ params: { id: string } }>();
+		>().toEqualTypeOf<{ params: { id: string }; headers?: ExtraHeaders }>();
 	});
 
 	it("infers params from prefixes", () => {
 		const tenant = route.prefix("/tenants/:tenant");
 		expectTypeOf<
 			InferClientRequest<ReturnType<typeof tenant.get<"/posts/:id">>>
-		>().toEqualTypeOf<{ params: { tenant: string; id: string } }>();
+		>().toEqualTypeOf<{
+			params: { tenant: string; id: string };
+			headers?: ExtraHeaders;
+		}>();
 		// A path derived from tree keys keeps the prefix params.
 		expectTypeOf<
 			InferClientRequest<ReturnType<typeof tenant.get<undefined>>>
-		>().toEqualTypeOf<{ params: { tenant: string } }>();
+		>().toEqualTypeOf<{ params: { tenant: string }; headers?: ExtraHeaders }>();
 	});
 });

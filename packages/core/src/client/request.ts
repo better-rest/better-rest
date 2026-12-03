@@ -70,8 +70,9 @@ type ClientHeaderKeys<TClientHeaders extends ClientHeaders> = {
 /**
  * Infers the request passed to a client route call.
  *
- * @remarks Routes without request input infer `undefined`, which the route
- * call accepts. Pass a client route function, such as
+ * @remarks The headers take the route's defined headers and any other
+ * header with a lowercase name, and a route without request input takes only
+ * those. Pass a client route function, such as
  * `typeof client.users.get`, whose headers that the client's `headers`
  * provide are already optional. When passing a route instead, pass the type of
  * the client's `headers` as the second argument to make those headers

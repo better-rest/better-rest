@@ -148,9 +148,9 @@ const client: {
             params: {
                 id: string;
             };
-            headers?: {
+            headers?: ({
                 "x-tenant"?: string | undefined;
-            } | undefined;
+            } & ExtraHeaders) | undefined;
         }, options?: FetchOptions | undefined) => ClientPromise<{
             status: 200;
             body: Post;
@@ -163,16 +163,14 @@ const client: {
             body: {
                 title: string;
             };
-        }, options?: FetchOptions | undefined) => ClientPromise<{
-            status: 201;
-            body: Post;
-            headers: Record<...>;
-            cookies: readonly string[];
-        } | {
+            headers?: ExtraHeaders | undefined;
+        }, options?: FetchOptions | undefined) => ClientPromise<...>;
+        inferred: (request?: {
             ...;
-        }, Error>;
-        inferred: (request?: undefined, options?: FetchOptions | undefined) => ClientPromise<...>;
-        events: (request?: undefined, options?: FetchOptions | undefined) => ClientPromise<...>;
+        } | undefined, options?: FetchOptions | undefined) => ClientPromise<...>;
+        events: (request?: {
+            ...;
+        } | undefined, options?: FetchOptions | undefined) => ClientPromise<...>;
     };
 }
 
@@ -183,9 +181,9 @@ const getPost: (request: {
     params: {
         id: string;
     };
-    headers?: {
+    headers?: ({
         "x-tenant"?: string | undefined;
-    } | undefined;
+    } & ExtraHeaders) | undefined;
 }, options?: FetchOptions | undefined) => ClientPromise<{
     status: 200;
     body: Post;
@@ -199,6 +197,7 @@ const createPost: (request: {
     body: {
         title: string;
     };
+    headers?: ExtraHeaders | undefined;
 }, options?: FetchOptions | undefined) => ClientPromise<{
     status: 201;
     body: Post;
@@ -284,9 +283,9 @@ type ClientRequest = {
     params: {
         id: string;
     };
-    headers?: {
+    headers?: ({
         "x-tenant"?: string | undefined;
-    } | undefined;
+    } & ExtraHeaders) | undefined;
 }
 
 type ClientResponse = {
@@ -361,9 +360,9 @@ const queryUtils: TanstackQueryTreeFor<{
             params: {
                 id: string;
             };
-            headers?: {
+            headers?: ({
                 "x-tenant"?: string | undefined;
-            } | undefined;
+            } & ExtraHeaders) | undefined;
         }, options?: FetchOptions | undefined) => ClientPromise<{
             status: 200;
             body: Post;
@@ -376,16 +375,14 @@ const queryUtils: TanstackQueryTreeFor<{
             body: {
                 title: string;
             };
-        }, options?: FetchOptions | undefined) => ClientPromise<{
-            status: 201;
-            body: Post;
-            headers: Record<...>;
-            cookies: readonly string[];
-        } | {
+            headers?: ExtraHeaders | undefined;
+        }, options?: FetchOptions | undefined) => ClientPromise<...>;
+        inferred: (request?: {
             ...;
-        }, Error>;
-        inferred: (request?: undefined, options?: FetchOptions | undefined) => ClientPromise<...>;
-        events: (request?: undefined, options?: FetchOptions | undefined) => ClientPromise<...>;
+        } | undefined, options?: FetchOptions | undefined) => ClientPromise<...>;
+        events: (request?: {
+            ...;
+        } | undefined, options?: FetchOptions | undefined) => ClientPromise<...>;
     };
 }>
 
@@ -433,6 +430,7 @@ const mutationOptions: MutationOptions<{
     body: {
         title: string;
     };
+    headers?: ExtraHeaders | undefined;
 }, unknown> & {
     mutationKey: MutationKey;
 }
@@ -456,9 +454,9 @@ const fetchPost: (request: {
     params: {
         id: string;
     };
-    headers?: {
+    headers?: ({
         "x-tenant"?: string | undefined;
-    } | undefined;
+    } & ExtraHeaders) | undefined;
 }, options?: FetchOptions | undefined) => ClientPromise<{
     status: 200;
     body: Post;

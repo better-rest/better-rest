@@ -45,7 +45,7 @@ export {
 	type PathParamNames,
 } from "./path.ts";
 export type { RawResponses } from "./raw.ts";
-export type { ServerRequest } from "./request.ts";
+export type { ExtraHeaders, ServerRequest } from "./request.ts";
 export { contentTypesOf, type LowercaseHeadersOptionCheck } from "./headers.ts";
 export type {
 	ResponseDefinition,

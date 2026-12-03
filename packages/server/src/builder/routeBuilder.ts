@@ -172,13 +172,15 @@ export class ServerRouteBuilder<
 		middleware: (
 			request: MiddlewareRequest<HandlerRoute<TState>, TContext>,
 		) => TResult,
-	): BuilderFor<
-		ServerRouteBuilderKind<
-			TInitial,
-			ContextAfterInline<TContext, Awaited<TResult>>
-		>,
-		WithoutStatic<TState>
-	>;
+	): [TResult] extends [unknown]
+		? BuilderFor<
+				ServerRouteBuilderKind<
+					TInitial,
+					ContextAfterInline<TContext, Awaited<TResult>>
+				>,
+				WithoutStatic<TState>
+			>
+		: never;
 	/** Wraps downstream execution with middleware defined with `route.middleware()` that reads context the route lacks, which becomes initial context the host provides. @see {@link https://rest-rpc.vercel.app/docs/middleware#reuse-middleware} */
 	use<TMiddleware extends AnyReusableMiddleware>(
 		middleware: TMiddleware &
@@ -190,13 +192,15 @@ export class ServerRouteBuilder<
 					>,
 				) => unknown
 			>,
-	): BuilderFor<
-		ServerRouteBuilderKind<
-			InitialAfterReusable<TInitial, TContext, TMiddleware>,
-			ContextAfterReusable<TContext, TMiddleware>
-		>,
-		WithoutStatic<TState>
-	>;
+	): [TMiddleware] extends [unknown]
+		? BuilderFor<
+				ServerRouteBuilderKind<
+					InitialAfterReusable<TInitial, TContext, TMiddleware>,
+					ContextAfterReusable<TContext, TMiddleware>
+				>,
+				WithoutStatic<TState>
+			>
+		: never;
 	use(middleware: (request: never) => unknown): never {
 		const state: ServerRouteBuilderState = this["~restrpc"];
 		return this.clone({

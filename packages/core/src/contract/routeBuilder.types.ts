@@ -40,19 +40,15 @@ export type RootBuilderState = {
 	omit: never;
 };
 
-/** Leaving the root without choosing a method selects `POST`, matching the runtime default. */
+/** The state with `TChanges` applied. */
 export type NextState<
 	TState extends BuilderState,
 	TChanges extends Partial<BuilderState>,
-> = {
-	[TKey in keyof BuilderState]: TKey extends keyof TChanges
-		? TChanges[TKey]
-		: TKey extends "method"
-			? TState["method"] extends HttpMethod
-				? TState["method"]
-				: "POST"
-			: TState[TKey];
-};
+> = Omit<TState, keyof TChanges> & TChanges;
+
+/** The method after a route step: leaving the root selects `POST`, matching the runtime default. */
+export type DefaultMethod<TState extends BuilderState> =
+	TState["method"] extends HttpMethod ? TState["method"] : "POST";
 
 /** The builder methods a state leaves out. `.meta()` needs a declared metadata shape. */
 export type OmittedMethods<TState extends BuilderState> =
@@ -131,6 +127,7 @@ export type WithPrefix<
 > = NextState<
 	TState,
 	{
+		method: DefaultMethod<TState>;
 		prefix: JoinPrefix<TState["prefix"], TPrefix>;
 		omit: TState["omit"] | StaticWithPath<TPrefix>;
 	}
@@ -177,6 +174,7 @@ export type WithRequest<
 > = NextState<
 	TState,
 	{
+		method: DefaultMethod<TState>;
 		omit: TState["omit"] | "static";
 		request: AppendRequest<TState["request"], TKey, TSchema>;
 	}
@@ -185,6 +183,7 @@ export type WithRequest<
 export type WithBody<TState extends BuilderState, TSchema> = NextState<
 	TState,
 	{
+		method: DefaultMethod<TState>;
 		omit: TState["omit"] | "get" | "static";
 		request: Omit<TState["request"], "body"> & {
 			body: TState["request"] extends {
@@ -202,6 +201,7 @@ export type WithMeta<
 > = NextState<
 	TState,
 	{
+		method: DefaultMethod<TState>;
 		meta: TState["meta"] extends RouteMeta
 			? Merge<Omit<TState["meta"], keyof TMeta> & TMeta>
 			: TMeta;
@@ -237,6 +237,7 @@ export type WithResponse<
 > = NextState<
 	TState,
 	{
+		method: DefaultMethod<TState>;
 		responses: TState["responses"] &
 			Record<StatusFor<TOptions>, TBody & ResponseHeadersOption<TOptions>>;
 	}
@@ -244,7 +245,10 @@ export type WithResponse<
 
 export type WithRawResponse<TState extends BuilderState> = NextState<
 	TState,
-	{ responses: RawResponses }
+	{
+		method: DefaultMethod<TState>;
+		responses: RawResponses;
+	}
 >;
 
 /** Rejects `raw()` on a route that already defines responses. */
@@ -289,6 +293,7 @@ export type WithError<
 > = NextState<
 	TState,
 	{
+		method: DefaultMethod<TState>;
 		errors: Merge<
 			Omit<TState["errors"], TDefinition["code"]> &
 				Record<TDefinition["code"], TDefinition>

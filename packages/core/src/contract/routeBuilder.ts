@@ -28,6 +28,7 @@ import type {
 	BuilderState,
 	DefinitionFor,
 	NewStatusCheck,
+	DefaultMethod,
 	NextState,
 	RawResponseCheck,
 	RootBuilderState,
@@ -285,7 +286,10 @@ export class RouteBuilder<
 	/** Adds OpenAPI metadata, merged with earlier details. @see {@link https://rest-rpc.vercel.app/docs/tooling/openapi#describe-routes} */
 	openAPI(
 		openApi: OpenApiRouteOptions,
-	): BuilderFor<TKind, NextState<TState, { openApi: true }>> {
+	): BuilderFor<
+		TKind,
+		NextState<TState, { method: DefaultMethod<TState>; openApi: true }>
+	> {
 		const state = defaultRouteState(this["~restrpc"]);
 		return this.clone({
 			...state,

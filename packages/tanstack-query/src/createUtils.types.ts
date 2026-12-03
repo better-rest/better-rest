@@ -45,7 +45,13 @@ type DefinedRequest<F extends ClientRoute> = Exclude<
 	undefined
 >;
 
-type RouteDataFor<F extends ClientRoute> = Awaited<ReturnType<F>>;
+// Client calls resolve with a response, never a promise, so the data is read
+// from the returned promise without `Awaited`.
+type RouteDataFor<F extends ClientRoute> = F extends (
+	...args: never
+) => Promise<infer TData>
+	? TData
+	: never;
 
 // The conditional keeps editors from displaying this alias instead of the resolved union.
 type RouteErrorFor<F extends ClientRoute> =

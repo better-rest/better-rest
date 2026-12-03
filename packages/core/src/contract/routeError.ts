@@ -197,15 +197,13 @@ export type RouteErrorClassFor<
 	TOptions extends RouteErrorDefinitionOptions | undefined,
 > = RouteErrorClass<
 	TCode,
-	Merge<
-		{
-			status: TOptions extends { status: infer TStatus extends number }
-				? TStatus
-				: 400;
-		} & Pick<
-			NonNullable<TOptions>,
-			Extract<keyof NonNullable<TOptions>, "data" | "headers">
-		>
+	{
+		status: TOptions extends { status: infer TStatus extends number }
+			? TStatus
+			: 400;
+	} & Pick<
+		NonNullable<TOptions>,
+		Extract<keyof NonNullable<TOptions>, "data" | "headers">
 	>
 >;
 

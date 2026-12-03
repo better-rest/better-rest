@@ -11,8 +11,10 @@ export type {
 	BuilderKind,
 	BuilderState,
 	DefinitionFor,
+	DefinitionWithMethod,
 	NextState,
 	IsNonSuccessStatus,
+	AvailableCheck,
 	OmittedMethods,
 	RootBuilderState,
 	WithBody,
@@ -51,6 +53,8 @@ export type {
 	ResponseDefinition,
 	ResponseHeadersSchema,
 	ServerResponse,
+	ServerResponseBody,
+	ServerResponseHeaders,
 } from "./response.ts";
 export {
 	contractRouteEntries,

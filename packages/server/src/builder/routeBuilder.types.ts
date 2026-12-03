@@ -6,7 +6,8 @@ import type {
 	RawResponses,
 	RouteDefinition,
 	ServerRequest,
-	ServerResponse,
+	ServerResponseBody,
+	ServerResponseHeaders,
 } from "@rest-rpc/core/contract";
 import type { StandardSchemaV1 } from "@rest-rpc/core/standard-schema";
 import type {
@@ -134,12 +135,6 @@ type InvalidStreamEnvelope<TEnvelope> = TEnvelope extends unknown
 		: never
 	: never;
 
-type ValidStreamEnvelopes<TEnvelope> = [
-	InvalidStreamEnvelope<TEnvelope>,
-] extends [never]
-	? unknown
-	: never;
-
 type NonSuccessStatus<TEnvelope> = TEnvelope extends {
 	status: infer TStatus extends number;
 }
@@ -148,27 +143,31 @@ type NonSuccessStatus<TEnvelope> = TEnvelope extends {
 		: never
 	: never;
 
-// Errors are thrown, so inferred statuses are successful.
-type SuccessStatuses<TEnvelope> = [NonSuccessStatus<TEnvelope>] extends [never]
+// A handler that only throws returns `never`: a route without a successful
+// response.
+export type ValidImplicitResult<TResult> =
+	Awaited<TResult> extends infer TAwaited
+		? [TAwaited] extends [never]
+			? unknown
+			: ValidEnvelopes<EnvelopeOf<TAwaited>>
+		: never;
+
+// Inferred responses cannot be streamed as `text/event-stream` without a
+// stream body, and errors are thrown, so their statuses are successful.
+type ValidEnvelopes<TEnvelope> = [
+	InvalidStreamEnvelope<TEnvelope> | NonSuccessStatus<TEnvelope>,
+] extends [never]
 	? unknown
 	: never;
 
-// A handler that only throws returns `never`: a route without a successful
-// response.
-export type ValidImplicitResult<TResult> = [Awaited<TResult>] extends [never]
-	? unknown
-	: ValidStreamEnvelopes<EnvelopeOf<Awaited<TResult>>> &
-			SuccessStatuses<EnvelopeOf<Awaited<TResult>>>;
-
 // A returned `Response` is sent as is, so a route that may return one
-// describes any response, like a route defined with `raw()`.
-export type InferredRoute<TRoute, TResult> = Merge<
-	Omit<TRoute, "responses"> & {
-		responses: [Extract<Awaited<TResult>, Response>] extends [never]
-			? InferredResponses<EnvelopeOf<Awaited<TResult>>>
-			: RawResponses;
-	}
->;
+// describes any response, like a route defined with `raw()`. The completed
+// route flattens it.
+export type InferredRoute<TRoute, TResult> = Omit<TRoute, "responses"> & {
+	responses: [Extract<Awaited<TResult>, Response>] extends [never]
+		? InferredResponses<EnvelopeOf<Awaited<TResult>>>
+		: RawResponses;
+};
 
 export type RuntimeRouteHandler = (
 	request: unknown,
@@ -186,12 +185,6 @@ type WithSseItems<T> =
 		? AsyncIterable<TItem | SseServerEvent<TItem>>
 		: T;
 
-type WithSseServerEvents<T> = T extends {
-	body: AsyncIterable<unknown>;
-}
-	? Omit<T, "body"> & { body: WithSseItems<T["body"]> }
-	: T;
-
 type DefinedStatus<TRoute extends RouteDefinition> = Extract<
 	keyof TRoute["responses"],
 	number
@@ -203,36 +196,34 @@ type DefaultStatus<TRoute extends RouteDefinition> =
 		? Extract<DefinedStatus<TRoute>, 200>
 		: DefinedStatus<TRoute>;
 
-type RespondFor<TRoute extends RouteDefinition, TResponse> = TResponse extends {
-	status: infer TStatus extends number;
-}
-	? ResponseEnvelope<
-			TResponse extends { body: infer TBody } ? TBody : undefined,
-			Omit<TResponse, "status" | "body"> &
-				(TStatus extends DefaultStatus<TRoute>
-					? { status?: TStatus }
-					: { status: TStatus })
-		>
-	: never;
-
-// Handlers may return the body of a route's only defined response directly,
-// unless that response has several media types to select from.
-type PlainResponseBody<TRoute extends RouteDefinition> =
-	ServerResponse<TRoute> extends infer TResponse
-		? IsUnion<TResponse> extends true
-			? never
-			: TResponse extends { body: infer TBody }
-				? WithSseItems<TBody>
-				: undefined | void
+// The `respond()` results a handler may return, one for each defined status.
+type RespondResults<TRoute extends RouteDefinition> = {
+	[TStatus in keyof TRoute["responses"]]: TStatus extends number
+		? ResponseEnvelope<
+				WithSseItems<ServerResponseBody<TRoute["responses"][TStatus]>>,
+				ServerResponseHeaders<TRoute["responses"][TStatus]> &
+					(TStatus extends DefaultStatus<TRoute>
+						? { status?: TStatus }
+						: { status: TStatus })
+			>
 		: never;
+}[keyof TRoute["responses"]];
+
+// Handlers may return the body of a route's only defined response directly.
+type PlainResponseBody<TRoute extends RouteDefinition> =
+	IsUnion<DefinedStatus<TRoute>> extends true
+		? never
+		: TRoute["responses"][DefinedStatus<TRoute>] extends infer TResponse
+			? TResponse extends { body: unknown } | { sse: unknown }
+				? WithSseItems<ServerResponseBody<TResponse>>
+				: undefined | void
+			: never;
 
 // Routes defined with `raw()` describe every status, and return a `Response`.
 type HandlerResult<TRoute extends RouteDefinition> = MaybePromise<
 	number extends DefinedStatus<TRoute>
 		? Response
-		:
-				| RespondFor<TRoute, WithSseServerEvents<ServerResponse<TRoute>>>
-				| PlainResponseBody<TRoute>
+		: RespondResults<TRoute> | PlainResponseBody<TRoute>
 >;
 
 /**

@@ -5,8 +5,9 @@ import {
 	type BuilderKind,
 	type BuilderState,
 	type DefinitionFor,
-	type NextState,
-	type OmittedMethods,
+	type DefinitionWithMethod,
+	type HttpMethod,
+	type AvailableCheck,
 	type RootBuilderState,
 	type RouteDefinition,
 	type ServerRequest,
@@ -34,9 +35,9 @@ import type {
 	ValidStaticResult,
 } from "./routeBuilder.types.ts";
 // The route a handler or middleware receives. The root defaults to POST.
-type HandlerRoute<TState extends BuilderState> = Extract<
-	DefinitionFor<NextState<TState, EmptyObject>>,
-	RouteDefinition
+type HandlerRoute<TState extends BuilderState> = DefinitionWithMethod<
+	TState,
+	TState["method"] extends HttpMethod ? TState["method"] : "POST"
 >;
 
 type RouteErrorsOf<TValue> = TValue extends { errors: infer TErrors }
@@ -119,10 +120,7 @@ export interface ServerRouteBuilderKind<
 	TContext extends object = TInitial,
 > extends BuilderKind {
 	readonly builder: this["state"] extends infer TState extends BuilderState
-		? Omit<
-				ServerRouteBuilder<TState, TInitial, TContext>,
-				OmittedMethods<TState>
-			>
+		? ServerRouteBuilder<TState, TInitial, TContext>
 		: never;
 }
 
@@ -158,6 +156,7 @@ export class ServerRouteBuilder<
 
 	/** Completes the route with a response that is the same for every request, serialized once instead of per request. Routes with request segments, path params or middleware cannot be static. @see {@link https://rest-rpc.vercel.app/docs/route-builder#static-responses} */
 	static<const TResult extends AllowedHandlerResult<HandlerRoute<TState>>>(
+		this: AvailableCheck<TState, "static"> & this,
 		value: TResult & ValidStaticResult<HandlerRoute<TState>, TResult>,
 	): HandledRoute<HandlerRoute<TState>, TInitial, TContext, TResult> {
 		return this.clone({

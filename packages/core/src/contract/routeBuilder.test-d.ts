@@ -54,15 +54,20 @@ describe("routeBuilder types", () => {
 		}>();
 	});
 
-	it("removes builder operations incompatible with the selected state", () => {
+	it("rejects builder operations incompatible with the selected state", () => {
 		expectTypeOf(route).not.toHaveProperty("input");
 		expectTypeOf(route).not.toHaveProperty("output");
 		expectTypeOf(route).not.toHaveProperty("streamOutput");
-		expectTypeOf(route.get()).not.toHaveProperty("post");
-		expectTypeOf(route.get()).not.toHaveProperty("body");
-		expectTypeOf(route.body(type<string>())).not.toHaveProperty("get");
-		expectTypeOf(route.body(type<string>())).toHaveProperty("post");
-		expectTypeOf(route.post()).toHaveProperty("body");
+		// @ts-expect-error A route has one method.
+		route.get().post();
+		// @ts-expect-error GET routes have no body.
+		route.get().body(type<string>());
+		// @ts-expect-error GET routes have no body.
+		route.body(type<string>()).get();
+		// @ts-expect-error The prefix comes before the method.
+		route.get().prefix("/api");
+		route.body(type<string>()).post();
+		route.post().body(type<string>());
 	});
 
 	it("merges repeated meta and OpenAPI details", () => {
@@ -82,7 +87,8 @@ describe("routeBuilder types", () => {
 	});
 
 	it("offers meta once a shape is declared and checks values against it", () => {
-		expectTypeOf(route).not.toHaveProperty("meta");
+		// @ts-expect-error `.meta()` needs a declared shape.
+		route.meta({});
 		const value = route
 			.$meta<{ auth: boolean; scope: string }>()
 			.get()

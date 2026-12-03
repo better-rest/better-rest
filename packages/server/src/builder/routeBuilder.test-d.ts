@@ -648,6 +648,19 @@ describe("middleware responses", () => {
 			});
 	});
 
+	it("rejects static values on routes that read the request or run middleware", () => {
+		route.get("/").static("ok");
+		// @ts-expect-error The route reads its query.
+		route.get("/").query(type<{ q: string }>()).static("ok");
+		// @ts-expect-error The route reads a path param.
+		route.get("/:id").static("ok");
+		// @ts-expect-error The route runs middleware.
+		route
+			.get("/")
+			.use(({ next }) => next())
+			.static("ok");
+	});
+
 	it("types static values like handler results", () => {
 		const handled = route.get("/").handler(() => ({ ok: true }));
 		const staticRoute = route.get("/").static({ ok: true });

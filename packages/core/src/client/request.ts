@@ -14,7 +14,6 @@ import {
 	type InterceptedRoute,
 } from "./interceptor.ts";
 import type { ClientRequestForDefinition } from "../contract/request.ts";
-import type { Merge } from "../utils/typeUtils.ts";
 
 /**
  * Fetch options of a route call, passed as its `fetchOptions`. The route and
@@ -103,8 +102,6 @@ type RequestArgs<TRequest> = {} extends TRequest
 	: [request: TRequest];
 
 // The input of a client route call: the request and its fetch options.
-type CallInput<TRequest> = Merge<TRequest & { fetchOptions?: FetchOptions }>;
-
 type WithoutFetchOptions<T> = {
 	[TKey in keyof T as TKey extends "fetchOptions" ? never : TKey]: T[TKey];
 };
@@ -113,7 +110,11 @@ export type FetchArgs<
 	E extends RouteDefinition = RouteDefinition,
 	TClientHeaders extends ClientHeaders = Record<never, string>,
 > = RequestArgs<
-	CallInput<ClientRequestForDefinition<E, ClientHeaderKeys<TClientHeaders>>>
+	ClientRequestForDefinition<
+		E,
+		ClientHeaderKeys<TClientHeaders>,
+		{ fetchOptions?: FetchOptions }
+	>
 >;
 
 type GroupedRequestInput = {

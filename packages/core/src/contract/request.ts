@@ -123,34 +123,69 @@ export type ExtraHeaders = { [name: Lowercase<string>]: unknown };
 // the client's `headers` always provide are optional. The extra headers are
 // added after `PartialKeys`, whose `Omit` would drop the defined names into
 // the index signature.
-type WithCallHeaders<T, TOptionalKeys extends PropertyKey> = T extends {
-	headers: infer H;
-}
-	? Omit<T, "headers"> & {
-			headers: PartialKeys<H, Extract<keyof H, TOptionalKeys>> & ExtraHeaders;
-		}
-	: Merge<T & { headers?: ExtraHeaders }>;
+type CallHeaders<THeaders, TOptionalKeys extends PropertyKey> = [
+	Extract<keyof THeaders, TOptionalKeys>,
+] extends [never]
+	? THeaders & ExtraHeaders
+	: PartialKeys<THeaders, Extract<keyof THeaders, TOptionalKeys>> &
+			ExtraHeaders;
+
+type CallSegment<
+	TRequest,
+	TKey extends keyof TRequest,
+	TOptionalKeys extends PropertyKey,
+> = TKey extends "headers"
+	? CallHeaders<TRequest[TKey], TOptionalKeys>
+	: TRequest[TKey];
 
 // A query or headers segment without required fields may be omitted, since
 // the server always receives at least `{}`.
-type OmittableSegments<T> = {
-	[TKey in keyof T]: TKey extends "query" | "headers"
-		? {} extends T[TKey]
-			? TKey
-			: never
-		: never;
-}[keyof T];
+type IsOmittable<
+	TRequest,
+	TKey extends keyof TRequest,
+	TOptionalKeys extends PropertyKey,
+> = TKey extends "query" | "headers"
+	? {} extends CallSegment<TRequest, TKey, TOptionalKeys>
+		? true
+		: false
+	: false;
 
-/** The request a client sends. Routes without request input take only headers. */
+/**
+ * The request a client sends, with `TFields` added. Routes without request
+ * input take only headers.
+ */
 export type ClientRequestForDefinition<
 	E extends RouteDefinition,
 	TOptionalKeys extends PropertyKey = never,
-> =
-	InferRequestFor<E, "input", {}> extends infer TRequest
-		? WithCallHeaders<TRequest, TOptionalKeys> extends infer T
-			? PartialKeys<T, OmittableSegments<T>>
-			: never
-		: never;
+	TFields = unknown,
+> = CallRequest<InferRequestFor<E, "input", {}>, TOptionalKeys, TFields>;
+
+type CallRequest<TRequest, TOptionalKeys extends PropertyKey, TFields> = Merge<
+	{
+		[
+			TKey in keyof TRequest as IsOmittable<
+				TRequest,
+				TKey,
+				TOptionalKeys
+			> extends true
+				? never
+				: TKey
+		]: CallSegment<TRequest, TKey, TOptionalKeys>;
+	} & {
+		[
+			TKey in keyof TRequest as IsOmittable<
+				TRequest,
+				TKey,
+				TOptionalKeys
+			> extends true
+				? TKey
+				: never
+		]?: CallSegment<TRequest, TKey, TOptionalKeys>;
+	} & ("headers" extends keyof TRequest
+			? unknown
+			: { headers?: ExtraHeaders }) &
+		TFields
+>;
 
 export type ServerRequest<E extends { request?: RouteRequestDefinition }> =
 	InferRequestFor<E, "output", EmptyObject>;

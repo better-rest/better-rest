@@ -37,7 +37,7 @@ import type {
 	WithHttpMethod,
 	WithMeta,
 	WithMetaShape,
-	OmittedMethods,
+	AvailableCheck,
 	WithPrefix,
 	WithRequest,
 	WithRawResponse,
@@ -160,7 +160,7 @@ const addError = (
 
 export interface RouteBuilderKind extends BuilderKind {
 	readonly builder: this["state"] extends infer TState extends BuilderState
-		? Omit<RouteBuilder<TState>, OmittedMethods<TState>>
+		? RouteBuilder<TState>
 		: never;
 }
 
@@ -186,6 +186,7 @@ export class RouteBuilder<
 
 	/** Prepends a path prefix to the route path, before a method is selected. @see {@link https://rest-rpc.vercel.app/docs/route-builder#stacking-calls} */
 	prefix<const TPrefix extends AbsolutePath>(
+		this: AvailableCheck<TState, "prefix"> & this,
 		prefix: TPrefix & NoTrailingSlashCheck<TPrefix>,
 	): BuilderFor<TKind, WithPrefix<TState, TPrefix>> {
 		const state = defaultRouteState(this["~restrpc"]);
@@ -194,6 +195,7 @@ export class RouteBuilder<
 
 	/** Defines a GET route. @see {@link https://rest-rpc.vercel.app/docs/route-builder} */
 	get<const TPath extends AbsolutePath | undefined = undefined>(
+		this: AvailableCheck<TState, "get"> & this,
 		path?: TPath,
 	): BuilderFor<TKind, WithHttpMethod<TState, "GET", TPath>> {
 		return this.clone(httpState(this["~restrpc"], "GET", path));
@@ -201,6 +203,7 @@ export class RouteBuilder<
 
 	/** Defines a POST route. @see {@link https://rest-rpc.vercel.app/docs/route-builder} */
 	post<const TPath extends AbsolutePath | undefined = undefined>(
+		this: AvailableCheck<TState, "post"> & this,
 		path?: TPath,
 	): BuilderFor<TKind, WithHttpMethod<TState, "POST", TPath>> {
 		return this.clone(httpState(this["~restrpc"], "POST", path));
@@ -208,6 +211,7 @@ export class RouteBuilder<
 
 	/** Defines a PUT route. @see {@link https://rest-rpc.vercel.app/docs/route-builder} */
 	put<const TPath extends AbsolutePath | undefined = undefined>(
+		this: AvailableCheck<TState, "put"> & this,
 		path?: TPath,
 	): BuilderFor<TKind, WithHttpMethod<TState, "PUT", TPath>> {
 		return this.clone(httpState(this["~restrpc"], "PUT", path));
@@ -215,6 +219,7 @@ export class RouteBuilder<
 
 	/** Defines a PATCH route. @see {@link https://rest-rpc.vercel.app/docs/route-builder} */
 	patch<const TPath extends AbsolutePath | undefined = undefined>(
+		this: AvailableCheck<TState, "patch"> & this,
 		path?: TPath,
 	): BuilderFor<TKind, WithHttpMethod<TState, "PATCH", TPath>> {
 		return this.clone(httpState(this["~restrpc"], "PATCH", path));
@@ -222,6 +227,7 @@ export class RouteBuilder<
 
 	/** Defines a DELETE route. @see {@link https://rest-rpc.vercel.app/docs/route-builder} */
 	delete<const TPath extends AbsolutePath | undefined = undefined>(
+		this: AvailableCheck<TState, "delete"> & this,
 		path?: TPath,
 	): BuilderFor<TKind, WithHttpMethod<TState, "DELETE", TPath>> {
 		return this.clone(httpState(this["~restrpc"], "DELETE", path));
@@ -229,6 +235,7 @@ export class RouteBuilder<
 
 	/** Defines the request body. The route accepts the content types its headers declare in `content-type`, or JSON and `multipart/form-data` without one. @see {@link https://rest-rpc.vercel.app/docs/route-builder#request} */
 	body<const TSchema extends StandardSchemaV1>(
+		this: AvailableCheck<TState, "body"> & this,
 		schema: TSchema,
 	): BuilderFor<TKind, WithBody<TState, TSchema>> {
 		return this.clone(
@@ -272,6 +279,7 @@ export class RouteBuilder<
 
 	/** Adds metadata matching the declared shape, shallow-merged with earlier metadata. @see {@link https://rest-rpc.vercel.app/docs/middleware#metadata} */
 	meta<const TMeta extends Partial<TState["metaShape"]>>(
+		this: AvailableCheck<TState, "meta"> & this,
 		meta: TMeta,
 	): [TMeta] extends [unknown]
 		? BuilderFor<TKind, WithMeta<TState, TMeta>>

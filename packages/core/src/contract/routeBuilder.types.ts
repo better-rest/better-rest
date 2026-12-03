@@ -55,6 +55,33 @@ export type OmittedMethods<TState extends BuilderState> =
 	| TState["omit"]
 	| (keyof TState["metaShape"] extends never ? "meta" : never);
 
+/**
+ * Rejects calling a builder method that the state rules out, with the reason.
+ * The methods stay on the type, so the error names what is wrong.
+ */
+export type AvailableCheck<
+	TState extends BuilderState,
+	TMethod extends string,
+> =
+	TMethod extends OmittedMethods<TState>
+		? { "~error": UnavailableReason<TState, TMethod> }
+		: unknown;
+
+type UnavailableReason<
+	TState extends BuilderState,
+	TMethod extends string,
+> = TMethod extends "meta"
+	? "Declare the metadata shape with $meta() before adding metadata."
+	: TMethod extends "static"
+		? "Routes with request input, path params or middleware cannot be static."
+		: TMethod extends "prefix"
+			? "Add the prefix before the method, whose path includes it."
+			: TMethod extends "body"
+				? "GET routes cannot define a body."
+				: "post" extends TState["omit"]
+					? "The route already has a method."
+					: "GET routes cannot define a body.";
+
 /** Maps a builder state to a builder type, so packages extending the builder get their own type back. */
 export interface BuilderKind {
 	// `unknown` so applying a kind does not intersect the state with `BuilderState`.

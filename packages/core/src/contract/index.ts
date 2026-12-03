@@ -14,6 +14,7 @@ export type {
 	DefinitionWithMethod,
 	NextState,
 	IsNonSuccessStatus,
+	AvailableCheck,
 	OmittedMethods,
 	RootBuilderState,
 	WithBody,

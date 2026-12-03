@@ -51,15 +51,15 @@ route.get("/").handler(
   only the defined statuses.
 - A route declared with `raw()` must return a `Response`.
 
-### The Builder Only Offers What Fits
+### The Builder Rejects What Does Not Fit
 
-Each call narrows what the next can be, so an invalid route can't be written:
+Each call narrows what the next can be, so an invalid route is a type error:
 
-- After `.get()`, there's no `.body()` and no second method.
-- `.prefix()` exists only before a method is chosen.
+- After `.get()`, calling `.body()` or a second method is a type error.
+- `.prefix()` can be called only before a method is chosen.
 - A status or error code can't be defined twice, and success statuses are
   `200` to `299`.
-- `.static()` exists only on routes that read nothing from the request and run
+- `.static()` can be called only on routes that read nothing from the request and run
   no middleware.
 
 ### Requirements Reach the Caller

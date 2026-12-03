@@ -161,14 +161,13 @@ type ValidEnvelopes<TEnvelope> = [
 	: never;
 
 // A returned `Response` is sent as is, so a route that may return one
-// describes any response, like a route defined with `raw()`.
-export type InferredRoute<TRoute, TResult> = Merge<
-	Omit<TRoute, "responses"> & {
-		responses: [Extract<Awaited<TResult>, Response>] extends [never]
-			? InferredResponses<EnvelopeOf<Awaited<TResult>>>
-			: RawResponses;
-	}
->;
+// describes any response, like a route defined with `raw()`. The completed
+// route flattens it.
+export type InferredRoute<TRoute, TResult> = Omit<TRoute, "responses"> & {
+	responses: [Extract<Awaited<TResult>, Response>] extends [never]
+		? InferredResponses<EnvelopeOf<Awaited<TResult>>>
+		: RawResponses;
+};
 
 export type RuntimeRouteHandler = (
 	request: unknown,

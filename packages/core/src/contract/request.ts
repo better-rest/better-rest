@@ -26,7 +26,6 @@ type CombineSchemas<
 	TIO extends "input" | "output",
 > = TIO extends "input" ? TLeft & TRight : RightMerge<TLeft, TRight>;
 
-// Most segments have one schema, so it is checked before stacked ones.
 type InferSchemas<
 	TSchemas extends readonly StandardSchemaV1[],
 	TIO extends "input" | "output",

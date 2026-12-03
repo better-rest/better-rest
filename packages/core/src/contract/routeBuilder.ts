@@ -163,16 +163,11 @@ export interface RouteBuilderKind extends BuilderKind {
 		: never;
 }
 
-/**
- * Immutable route builder whose methods return a new builder typed by `TKind`.
- *
- * @remarks Methods mostly called on a route's own builder, such as
- * `.response()` and `.error()`, return `[T] extends [unknown] ? ... : never`
- * on their type parameter. The conditional defers the return type until the
- * call's type arguments are known, instead of TypeScript also instantiating
- * it for the builder alone, which only pays off for builders that many routes
- * share, such as `route` and its first steps.
- */
+// The `[T] extends [unknown] ? ... : never` return types wait for the call's
+// type arguments. Without them, TypeScript also instantiates the return type
+// for each builder state alone, which only shared builders such as `route`
+// reuse, so methods mostly called on a route's own builder defer it.
+/** Immutable route builder whose methods return a new builder typed by `TKind`. */
 export class RouteBuilder<
 	TState extends BuilderState = RootBuilderState,
 	TKind extends BuilderKind = RouteBuilderKind,

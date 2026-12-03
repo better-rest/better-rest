@@ -114,8 +114,7 @@ export type JoinPrefix<
 	: TPath;
 
 // The server builder's `.static()` completes routes without request input, so
-// steps that add path params or request segments leave it out. Recording it
-// here checks the path once instead of at every later step.
+// steps that add path params or request segments leave it out.
 type StaticWithPath<TPath> = [PathParamNames<TPath>] extends [never]
 	? never
 	: "static";

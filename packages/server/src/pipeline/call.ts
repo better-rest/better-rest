@@ -1,17 +1,16 @@
 import {
 	RouteError,
 	type ClientPromise,
-	type FetchOptions,
 	type InferClientError,
 	type InferClientRequest,
 	type InferClientResponse,
 } from "@rest-rpc/core";
 import { createBodyCodecRegistry } from "@rest-rpc/core/codecs";
-import { readResponse, type RequestArgs } from "@rest-rpc/core/client";
+import { readResponse } from "@rest-rpc/core/client";
 import { markDefined, type RouteDefinition } from "@rest-rpc/core/contract";
 import type { Merge } from "@rest-rpc/core/utils";
 import type { InitialContextOf } from "../builder/routeBuilder.types.ts";
-import type { ContextOption, OptionsArgs } from "./handleOptions.ts";
+import type { ContextOption } from "./handleOptions.ts";
 import {
 	toRuntimeImplementation,
 	type ImplementedRoute,
@@ -20,16 +19,23 @@ import { executeRoute, type RouteResult } from "./handleHttpRoute.ts";
 import type { RequestSegments } from "./validation.ts";
 import { toSseEvent } from "./sse.ts";
 
-/** Options accepted by `call`. `context` is required when the route requires initial context. */
-export type CallOptions<TRoute extends ImplementedRoute> = Merge<
-	Pick<FetchOptions, "signal"> &
-		ContextOption<InitialContextOf<TRoute["~restrpc"]>>
+/**
+ * The input of `call`: the request a client call takes, the route's initial
+ * `context`, required when the route requires any, and a `signal`.
+ */
+export type CallInput<TRoute extends ImplementedRoute> = Merge<
+	InferClientRequest<TRoute> &
+		ContextOption<InitialContextOf<TRoute["~restrpc"]>> & {
+			/** Passed to the handler. Never aborts by default. */
+			signal?: AbortSignal;
+		}
 >;
 
-type CallArgs<TRoute extends ImplementedRoute> = RequestArgs<
-	InferClientRequest<TRoute>,
-	OptionsArgs<InitialContextOf<TRoute["~restrpc"]>, CallOptions<TRoute>>
->;
+// The input may be omitted when nothing in it is required.
+type CallArgs<TRoute extends ImplementedRoute> =
+	{} extends CallInput<TRoute>
+		? [input?: CallInput<TRoute>]
+		: [input: CallInput<TRoute>];
 
 const toSseEvents = async function* (stream: AsyncIterable<unknown>) {
 	for await (const item of stream) yield toSseEvent(item);
@@ -78,17 +84,20 @@ const defaultCodecs = createBodyCodecRegistry([]);
 
 const callRoute = async (
 	route: ImplementedRoute,
-	request: unknown,
-	options: CallOptions<ImplementedRoute>,
+	input: { context?: object; signal?: AbortSignal } | undefined,
 ) => {
 	const implementation = toRuntimeImplementation(route["~restrpc"]);
-	const { signal, context } = options;
 	// Over HTTP, a defined query and headers are at least `{}`.
 	const {
+		context,
+		signal,
 		query = {},
 		headers = {},
 		...segments
-	} = (request ?? {}) as RequestSegments;
+	} = (input ?? {}) as RequestSegments & {
+		context?: object;
+		signal?: AbortSignal;
+	};
 	let result: RouteResult | Response;
 	try {
 		result = await executeRoute(implementation, {
@@ -110,8 +119,9 @@ const callRoute = async (
 /**
  * Calls a route handler locally, without HTTP serialization.
  *
- * @remarks options can be used to provide values HTTP request would normally
- * provide. Rejects like the fetch client: with the `RouteError` that would be
+ * @remarks The input is the request a client call takes, with the route's
+ * initial `context` and a `signal`, the values an HTTP request would provide.
+ * Rejects like the fetch client: with the `RouteError` that would be
  * sent, marked as defined when the route defines its code. Other errors
  * thrown by the handler reject unchanged.
  *
@@ -119,11 +129,10 @@ const callRoute = async (
  */
 export function call<TRoute extends ImplementedRoute>(
 	route: TRoute,
-	...[request, options = {}]: CallArgs<TRoute>
+	...[input]: CallArgs<TRoute>
 ): CallResult<TRoute> {
 	return callRoute(
 		route,
-		request,
-		options as CallOptions<ImplementedRoute>,
+		input as { context?: object; signal?: AbortSignal } | undefined,
 	) as CallResult<TRoute>;
 }

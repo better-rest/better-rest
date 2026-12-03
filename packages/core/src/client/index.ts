@@ -7,7 +7,6 @@ export {
 export {
 	type ClientHeaders,
 	type FetchArgs,
-	type RequestArgs,
 	type FetchLike,
 	type FetchOptions,
 	type InferClientRequest,

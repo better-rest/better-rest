@@ -21,7 +21,8 @@ const get = route
 const response = await call(get, { params: { id: 1 } });
 ```
 
-- It takes the same request and returns the same result as a client call.
+- It takes the same request and returns the same result as a client call,
+  with the route's initial `context` and a `signal` in the same object.
 - The request and response are validated, and middleware runs, as over HTTP.
 - Nothing is encoded or decoded, so the result is the handler's validated
   output, not what JSON would make of it.
@@ -29,7 +30,11 @@ const response = await call(get, { params: { id: 1 } });
   with it.
 
 ```ts
-type CallOptions = {
+await call(getForUser, { params: { id: 1 }, context: { user }, signal });
+```
+
+```ts
+type CallInput = Request & {
 	/** The initial context the route declares. Required when it declares any. */
 	context?: object;
 	/** Passed to the handler. Never aborts by default. */

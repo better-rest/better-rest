@@ -310,14 +310,11 @@ const createCall =
 			...(body !== undefined && { body }),
 		};
 		try {
-			const result = await call(
-				route,
-				request as never,
-				{
-					context: options.context,
-					signal: options.signal,
-				} as never,
-			);
+			const result = await call(route, {
+				...request,
+				context: options.context,
+				signal: options.signal,
+			} as never);
 			return toToolResult(result.body);
 		} catch (error) {
 			// As over HTTP, the model doesn't receive what isn't a `RouteError`.

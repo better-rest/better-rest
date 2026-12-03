@@ -26,11 +26,10 @@ describe("call", () => {
 				return respond("2", { headers: { total: 1 }, cookies: ["a=1"] });
 			});
 		expect(
-			await call(
-				implementation,
-				{ params: { id: "1" } },
-				{ context: { user: "Ada" } },
-			),
+			await call(implementation, {
+				params: { id: "1" },
+				context: { user: "Ada" },
+			}),
 		).toEqual({
 			status: 200,
 			body: 2,
@@ -41,6 +40,19 @@ describe("call", () => {
 		expect(request).toMatchObject({ params: { id: 1 } });
 		expect(request.signal.aborted).toBe(false);
 		expect(request.context).toEqual({ user: "Ada" });
+	});
+
+	it("passes the input's signal to the handler", async () => {
+		const controller = new AbortController();
+		const implementation = route
+			.get("/:id")
+			.handler(({ params, signal }) => ({ id: params.id, signal }));
+		const { body } = await call(implementation, {
+			params: { id: "1" },
+			signal: controller.signal,
+		});
+		expect(body.id).toBe("1");
+		expect(body.signal).toBe(controller.signal);
 	});
 
 	it("receives a returned Response as the fetch client does", async () => {

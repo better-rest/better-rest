@@ -97,22 +97,10 @@ export type InferClientRequest<
 					: never;
 			};
 
-// A request without required fields may be omitted, unless options are required.
-export type RequestArgs<
-	TRequest,
-	TOptionsArgs extends readonly unknown[],
-> = undefined extends TRequest
-	? OmittableRequestArgs<TRequest, TOptionsArgs>
-	: {} extends TRequest
-		? OmittableRequestArgs<TRequest, TOptionsArgs>
-		: [request: TRequest, ...TOptionsArgs];
-
-type OmittableRequestArgs<
-	TRequest,
-	TOptionsArgs extends readonly unknown[],
-> = TOptionsArgs extends readonly [unknown]
-	? [request: TRequest | undefined, ...TOptionsArgs]
-	: [request?: TRequest, ...TOptionsArgs];
+// A request without required fields may be omitted.
+type RequestArgs<TRequest> = {} extends TRequest
+	? [request?: TRequest]
+	: [request: TRequest];
 
 // The input of a client route call: the request and its fetch options.
 type CallInput<TRequest> = Merge<TRequest & { fetchOptions?: FetchOptions }>;
@@ -125,8 +113,7 @@ export type FetchArgs<
 	E extends RouteDefinition = RouteDefinition,
 	TClientHeaders extends ClientHeaders = Record<never, string>,
 > = RequestArgs<
-	CallInput<ClientRequestForDefinition<E, ClientHeaderKeys<TClientHeaders>>>,
-	[]
+	CallInput<ClientRequestForDefinition<E, ClientHeaderKeys<TClientHeaders>>>
 >;
 
 type GroupedRequestInput = {

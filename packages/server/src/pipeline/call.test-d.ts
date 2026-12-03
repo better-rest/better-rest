@@ -4,7 +4,7 @@ import {
 	type InferClientError,
 	type InferClientResponse,
 } from "@rest-rpc/core";
-import { call, type CallOptions } from "./call.ts";
+import { call, type CallInput } from "./call.ts";
 import {
 	RequestValidationFailed,
 	type RequestValidationIssues,
@@ -39,7 +39,7 @@ describe("call types", () => {
 
 	it("rejects with the client errors of the route", async () => {
 		const { error } = await safe(
-			call(withContext, undefined, { context: { user: "Ada" } }),
+			call(withContext, { context: { user: "Ada" } }),
 		);
 		expectTypeOf(error).toEqualTypeOf<
 			InferClientError<typeof withContext> | Error | undefined
@@ -67,9 +67,11 @@ describe("call types", () => {
 	});
 
 	it("requires the initial context of the route", () => {
-		expectTypeOf<CallOptions<typeof withContext>["context"]>().toEqualTypeOf<
+		expectTypeOf<CallInput<typeof withContext>["context"]>().toEqualTypeOf<
 			ExtendContext<DefaultContext, { user: string }>
 		>();
-		call(withContext, undefined, { context: { user: "Ada" } });
+		call(withContext, { context: { user: "Ada" } });
+		// @ts-expect-error The route requires its context.
+		call(withContext);
 	});
 });

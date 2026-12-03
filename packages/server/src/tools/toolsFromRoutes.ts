@@ -127,10 +127,8 @@ export type AgentTool<TContext extends object = EmptyObject> = {
  */
 export type CreateToolsFromRoutesOptions = {
 	/**
-	 * Converts Standard Schema definitions into JSON Schema. Not needed for
-	 * schemas that implement Standard JSON Schema, such as Zod 4.2+ and
-	 * ArkType schemas, which are converted for the schemas it returns
-	 * `undefined` for. A segment no converter converts accepts any value.
+	 * Converts schemas that don't implement Standard JSON Schema into JSON
+	 * Schema. A segment neither converts accepts any value.
 	 */
 	schemaConverter?: CreateOpenApiDocumentOptions["schemaConverter"];
 	/**

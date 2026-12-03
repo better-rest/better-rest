@@ -35,13 +35,10 @@ await client.search({
 // GET /users/7/posts?page=2&tags[]=news&tags[]=release
 ```
 
-- Arrays are sent as `key[]` keys, which the server always receives as
-  arrays.
-- When the query schema implements
-  [Standard JSON Schema](https://standardschema.dev/json-schema), as Zod 4.2+
-  and ArkType schemas do, a key whose schema accepts an array is received as
-  one with or without `[]`, so `?tags=news&tags=release` and `?tags=news`
-  work too. Other repeated keys keep their last value.
+- Arrays are sent as `key[]` keys. When the query schema implements
+  [Standard JSON Schema](https://standardschema.dev/json-schema), an array key is
+  also received without `[]`, as in `?tags=news&tags=release`. Other repeated
+  keys keep their last value.
 - `undefined` values and empty arrays are left out.
 - Header names are lowercase.
 

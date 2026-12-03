@@ -8,8 +8,7 @@ type JsonSchema = Record<string, unknown>;
 const isObject = (value: unknown): value is JsonSchema =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 
-// The converter Standard JSON Schema adds next to `validate`, as Zod 4.2+,
-// ArkType and Valibot's `toStandardJsonSchema()` do.
+// The converter Standard JSON Schema adds next to `validate`.
 const standardJsonSchemaOf = (
 	schema: StandardSchemaV1,
 ): StandardJSONSchemaV1.Converter | undefined => {

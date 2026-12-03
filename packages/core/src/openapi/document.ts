@@ -59,12 +59,10 @@ export type OpenApiDocument = {
  * Options for generating an OpenAPI document from a contract.
  *
  * @remarks The document fields are those of the document except `paths`,
- * which the routes produce, and are copied to it as they are. A schema that
- * `schemaConverter` doesn't convert, by returning `undefined` or without one,
- * is converted by its library when it implements Standard JSON Schema, as
- * Zod 4.2+ and ArkType do, and otherwise becomes an empty OpenAPI Schema
- * Object. `transformOperation` can adjust each
- * generated operation for project-specific conventions.
+ * which the routes produce, and are copied to it as they are. A schema
+ * neither `schemaConverter` nor its library's Standard JSON Schema converts
+ * becomes an empty OpenAPI Schema Object. `transformOperation` can adjust
+ * each generated operation for project-specific conventions.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/tooling/openapi#document-options}
  */
@@ -74,9 +72,8 @@ export type CreateOpenApiDocumentOptions = Partial<
 	/** Human-readable API metadata. `title` defaults to `"API"` and `version` to `"0.0.0"`. */
 	info?: Partial<OpenApiDocument["info"]>;
 	/**
-	 * Converts Standard Schema definitions into OpenAPI Schema Objects. Not
-	 * needed for schemas that implement Standard JSON Schema, which are
-	 * converted for the schemas it returns `undefined` for.
+	 * Converts schemas that don't implement Standard JSON Schema into OpenAPI
+	 * Schema Objects.
 	 */
 	schemaConverter?: SchemaConverter;
 	/** Allows project-specific changes to each generated operation. */

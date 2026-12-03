@@ -748,9 +748,7 @@ console.log(body); // 42
 
 ## OpenAPI
 
-Generate an OpenAPI document from the routes. Zod 4.2+ and ArkType schemas
-convert to JSON Schema themselves, and other libraries take a
-`schemaConverter`.
+Generate an OpenAPI document from the routes.
 
 See [OpenAPI](https://rest-rpc.vercel.app/docs/tooling/openapi)
 

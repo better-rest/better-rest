@@ -31,11 +31,11 @@ type RouteInput<F extends ClientRoute> = Parameters<F>[0];
 type RouteRequestValue<F extends ClientRoute> =
 	RouteInput<F> extends infer TInput
 		? TInput extends object
-			? {
-					[
-						TKey in keyof TInput as TKey extends "fetchOptions" ? never : TKey
-					]: TInput[TKey];
-				}
+			? // Mapping over keys inferred as `keyof TInput` keeps optional fields optional.
+				Exclude<keyof TInput, "fetchOptions"> extends infer TKeys extends
+					keyof TInput
+				? { [TKey in TKeys]: TInput[TKey] }
+				: never
 			: TInput
 		: never;
 

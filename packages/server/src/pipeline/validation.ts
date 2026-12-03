@@ -34,30 +34,40 @@ const skippedSegment: SegmentValidationResult = {
 	errors: noIssues,
 };
 
+const noArrayKeys: ReadonlySet<string> = new Set();
+
 const setQueryValue = (
 	data: Record<string, unknown>,
+	arrayKeys: ReadonlySet<string>,
 	wireKey: string,
 	value: string,
 ) => {
-	if (!wireKey.endsWith("[]")) {
-		data[wireKey] = value;
+	const isMarked = wireKey.endsWith("[]");
+	const key = isMarked ? wireKey.slice(0, -2) : wireKey;
+	if (!isMarked && !arrayKeys.has(key)) {
+		data[key] = value;
 		return;
 	}
-	const key = wireKey.slice(0, -2);
 	const current = data[key];
 	if (Array.isArray(current)) current.push(value);
 	else data[key] = [value];
 };
 
-/** Keys ending in `[]` collect arrays; other repeated keys keep the last value. */
-export function parseQuery(search: string): Record<string, unknown> {
+/**
+ * Keys ending in `[]`, and the array keys with or without it, collect arrays.
+ * Other repeated keys keep the last value.
+ */
+export function parseQuery(
+	search: string,
+	arrayKeys = noArrayKeys,
+): Record<string, unknown> {
 	// Without a prototype, a `__proto__` key is an ordinary key, and fields the
 	// query doesn't contain read as undefined instead of inherited values.
 	const data: Record<string, unknown> = Object.create(null);
 	// Only encoded queries need `URLSearchParams` to decode them.
 	if (search.includes("%") || search.includes("+")) {
 		new URLSearchParams(search).forEach((value, wireKey) =>
-			setQueryValue(data, wireKey, value),
+			setQueryValue(data, arrayKeys, wireKey, value),
 		);
 		return data;
 	}
@@ -65,9 +75,14 @@ export function parseQuery(search: string): Record<string, unknown> {
 	for (const pair of search.split("&")) {
 		if (!pair) continue;
 		const separator = pair.indexOf("=");
-		if (separator === -1) setQueryValue(data, pair, "");
+		if (separator === -1) setQueryValue(data, arrayKeys, pair, "");
 		else
-			setQueryValue(data, pair.slice(0, separator), pair.slice(separator + 1));
+			setQueryValue(
+				data,
+				arrayKeys,
+				pair.slice(0, separator),
+				pair.slice(separator + 1),
+			);
 	}
 	return data;
 }

@@ -1,2 +1,11 @@
-export type { StandardSchemaV1 } from "./standardSchema.ts";
+export type {
+	StandardJSONSchemaV1,
+	StandardSchemaV1,
+	StandardTypedV1,
+} from "./standardSchema.ts";
 export { validateStandardSchema } from "./standardSchemaValidator.ts";
+export {
+	queryArrayKeys,
+	toStandardJsonSchema,
+	withStandardJsonSchema,
+} from "./jsonSchema.ts";

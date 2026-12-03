@@ -7,6 +7,7 @@ import type {
 	SchemaConverter,
 } from "./operation.ts";
 import { createOperation } from "./operation.ts";
+import { withStandardJsonSchema } from "../standard-schema/jsonSchema.ts";
 
 type OpenApiPathItem = Partial<
 	Record<"get" | "post" | "put" | "delete" | "patch", OpenApiOperation>
@@ -58,9 +59,11 @@ export type OpenApiDocument = {
  * Options for generating an OpenAPI document from a contract.
  *
  * @remarks The document fields are those of the document except `paths`,
- * which the routes produce, and are copied to it as they are. Without a
- * `schemaConverter`, or when it returns `undefined`, a defined schema becomes
- * an empty OpenAPI Schema Object. `transformOperation` can adjust each
+ * which the routes produce, and are copied to it as they are. A schema that
+ * `schemaConverter` doesn't convert, by returning `undefined` or without one,
+ * is converted by its library when it implements Standard JSON Schema, as
+ * Zod 4.2+ and ArkType do, and otherwise becomes an empty OpenAPI Schema
+ * Object. `transformOperation` can adjust each
  * generated operation for project-specific conventions.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/tooling/openapi#document-options}
@@ -70,7 +73,11 @@ export type CreateOpenApiDocumentOptions = Partial<
 > & {
 	/** Human-readable API metadata. `title` defaults to `"API"` and `version` to `"0.0.0"`. */
 	info?: Partial<OpenApiDocument["info"]>;
-	/** Converts Standard Schema definitions into OpenAPI Schema Objects. */
+	/**
+	 * Converts Standard Schema definitions into OpenAPI Schema Objects. Not
+	 * needed for schemas that implement Standard JSON Schema, which are
+	 * converted for the schemas it returns `undefined` for.
+	 */
 	schemaConverter?: SchemaConverter;
 	/** Allows project-specific changes to each generated operation. */
 	transformOperation?: (context: OperationTransformContext) => OpenApiOperation;
@@ -88,8 +95,8 @@ export function createOpenApiDocument(
 	const {
 		openapi = "3.2.1",
 		info,
-		schemaConverter: _schemaConverter,
-		transformOperation: _transformOperation,
+		schemaConverter,
+		transformOperation,
 		...fields
 	} = options;
 	const document: OpenApiDocument = {
@@ -99,11 +106,23 @@ export function createOpenApiDocument(
 		paths: {},
 	};
 
+	// OpenAPI 3.1 and later use JSON Schema 2020-12.
+	const operationOptions = {
+		schemaConverter: withStandardJsonSchema(
+			schemaConverter,
+			openapi.startsWith("3.0") ? "openapi-3.0" : "draft-2020-12",
+		),
+		transformOperation,
+	};
 	for (const { route, path: routePath } of contractRouteEntries(contract)) {
 		const path = toOpenApiPath(route.path);
 		const method = route.method.toLowerCase() as keyof OpenApiPathItem;
 		document.paths[path] ??= {};
-		document.paths[path][method] = createOperation(route, options, routePath);
+		document.paths[path][method] = createOperation(
+			route,
+			operationOptions,
+			routePath,
+		);
 	}
 
 	return document;

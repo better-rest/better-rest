@@ -10,13 +10,14 @@ middleware.
 
 ```ts tools.ts
 import { createToolsFromRoutes } from "@rest-rpc/server";
-import * as z from "zod";
 import { router } from "./router.ts";
 
-export const tools = createToolsFromRoutes(router, {
-	schemaConverter: (schema, io) => z.toJSONSchema(schema as z.ZodType, { io }),
-});
+export const tools = createToolsFromRoutes(router);
 ```
+
+Schemas that implement [Standard JSON Schema](https://standardschema.dev/json-schema),
+such as Zod 4.2+ and ArkType schemas, become the tools' JSON Schema. For other
+schema libraries, pass a [`schemaConverter`](#options).
 
 :::warning[JSON only]
 Tool arguments and results are JSON. Routes declaring other content types are
@@ -243,7 +244,11 @@ with `callRoute`.
 
 ```ts
 type CreateToolsFromRoutesOptions = {
-	/** Converts schemas to JSON Schema. Without it, every argument accepts any value. */
+	/**
+	 * Converts schemas to JSON Schema. Not needed for schemas that implement
+	 * Standard JSON Schema, which are converted when it returns `undefined`.
+	 * An argument no converter converts accepts any value.
+	 */
 	schemaConverter?: (
 		schema: StandardSchemaV1,
 		mode: "input" | "output",

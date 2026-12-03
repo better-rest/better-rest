@@ -57,6 +57,36 @@ describe("route pipeline", () => {
 		}
 	});
 
+	it("collects query arrays with or without brackets when the schema's JSON Schema has them", async () => {
+		const query: StandardSchemaV1<{ tags: string[]; page: string }> = {
+			"~standard": {
+				...type<{ tags: string[]; page: string }>()["~standard"],
+				jsonSchema: {
+					input: () => ({
+						type: "object",
+						properties: {
+							tags: { type: "array", items: { type: "string" } },
+							page: { type: "string" },
+						},
+					}),
+					output: () => ({}),
+				},
+			} as StandardSchemaV1.Props<{ tags: string[]; page: string }>,
+		};
+		const implementation = route
+			.get("/")
+			.query(query)
+			.handler(({ query }) => query);
+		const app = createApp({ route: implementation });
+		const queryOf = async (search: string) =>
+			(await app.fetch(new Request(`http://localhost/${search}`))).json();
+		expect(await queryOf("?tags=a&tags[]=b&page=1&page=2")).toEqual({
+			tags: ["a", "b"],
+			page: "2",
+		});
+		expect(await queryOf("?tags=a")).toEqual({ tags: ["a"] });
+	});
+
 	it("passes the defined errors to middleware and the handler", async () => {
 		const Gone = routeError("GONE", { status: 410, data: type<number>() });
 		const implementation = route

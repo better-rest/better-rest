@@ -10,7 +10,10 @@ import {
 	type DefaultMeta,
 	type RouteDefinition,
 } from "@rest-rpc/core/contract";
-import type { StandardSchemaV1 } from "@rest-rpc/core/standard-schema";
+import {
+	withStandardJsonSchema,
+	type StandardSchemaV1,
+} from "@rest-rpc/core/standard-schema";
 import type { EmptyObject } from "@rest-rpc/core/utils";
 import { call } from "../pipeline/call.ts";
 import { InternalServerError } from "../pipeline/errors.ts";
@@ -124,9 +127,10 @@ export type AgentTool<TContext extends object = EmptyObject> = {
  */
 export type CreateToolsFromRoutesOptions = {
 	/**
-	 * Converts Standard Schema definitions into JSON Schema.
-	 * Without it, or when it returns `undefined`, a segment
-	 * accepts any value.
+	 * Converts Standard Schema definitions into JSON Schema. Not needed for
+	 * schemas that implement Standard JSON Schema, such as Zod 4.2+ and
+	 * ArkType schemas, which are converted for the schemas it returns
+	 * `undefined` for. A segment no converter converts accepts any value.
 	 */
 	schemaConverter?: CreateOpenApiDocumentOptions["schemaConverter"];
 	/**
@@ -351,10 +355,12 @@ export function createToolsFromRoutes<
 	}
 > {
 	const { schemaConverter, onError } = options;
+	// MCP tool schemas are JSON Schema 2020-12.
+	const converter = withStandardJsonSchema(schemaConverter, "draft-2020-12");
 	const tools = [];
 	const names = new Set<string>();
 	for (const { route, path } of contractRouteEntries(router)) {
-		const definition = createToolDefinition(route, path, schemaConverter);
+		const definition = createToolDefinition(route, path, converter);
 		if (!definition) continue;
 		if (names.has(definition.name)) {
 			throw new Error(`Two routes have the tool name "${definition.name}".`);

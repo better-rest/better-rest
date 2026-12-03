@@ -12,6 +12,20 @@ const schema = <T>(json: Record<string, unknown>): StandardSchemaV1<T, T> => {
 };
 const schemaConverter = (value: StandardSchemaV1) => jsonSchemas.get(value);
 
+// A schema whose library converts it with Standard JSON Schema.
+const standardJsonSchema = <T>(
+	json: Record<string, unknown>,
+): StandardSchemaV1<T, T> => {
+	const created = type<T>();
+	const convert = () => json;
+	return {
+		"~standard": {
+			...created["~standard"],
+			jsonSchema: { input: convert, output: convert },
+		},
+	} as StandardSchemaV1<T, T>;
+};
+
 const post = { id: "1", title: "Hello", body: "First post" };
 const postJson = { type: "object", properties: { id: { type: "string" } } };
 
@@ -69,6 +83,18 @@ describe("createToolsFromRoutes", () => {
 			outputSchema: postJson,
 			annotations: { readOnlyHint: true },
 		});
+	});
+
+	it("converts schemas that implement Standard JSON Schema without a converter", () => {
+		const [tool] = createToolsFromRoutes({
+			posts: {
+				get: route
+					.get("/posts")
+					.response(standardJsonSchema<typeof post>(postJson))
+					.handler(() => post),
+			},
+		});
+		expect(tool!.definition.outputSchema).toEqual(postJson);
 	});
 
 	it("returns the body as structured content and text", async () => {

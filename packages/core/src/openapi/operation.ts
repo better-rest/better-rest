@@ -12,6 +12,7 @@ import type { StandardSchemaV1 } from "../standard-schema/index.ts";
 import { contentTypesOf } from "../contract/headers.ts";
 import { getPathParamNames } from "../contract/path.ts";
 import { rawDescription } from "../contract/raw.ts";
+import { queryArrayKeys } from "../standard-schema/jsonSchema.ts";
 
 type OpenApiSchema = Record<string, unknown>;
 
@@ -113,6 +114,8 @@ const createParameters = (
 ): OpenApiParameter[] => {
 	if (!schemas) return [];
 
+	// The keys the server receives as arrays without `[]`.
+	const arrayKeys = location === "query" ? queryArrayKeys(schemas) : undefined;
 	const properties: Record<string, OpenApiSchema> = {};
 	const requiredKeys = new Set<unknown>();
 	for (const schema of schemas) {
@@ -139,7 +142,12 @@ const createParameters = (
 			...describedBy(propertySchema),
 			schema: propertySchema,
 		};
-		// Query arrays are sent and parsed as repeated `name[]=value` keys.
+		// Query arrays are repeated keys, documented without `[]` when the
+		// server also receives those as arrays, and as the `name[]` keys the
+		// client sends otherwise.
+		if (arrayKeys?.has(name)) {
+			return { ...parameter, style: "form", explode: true };
+		}
 		return location === "query" && propertySchema.type === "array"
 			? { ...parameter, name: `${name}[]`, style: "form", explode: true }
 			: parameter;

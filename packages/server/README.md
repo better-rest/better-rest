@@ -748,8 +748,9 @@ console.log(body); // 42
 
 ## OpenAPI
 
-Generate an OpenAPI document from the routes, with a converter for your schema
-library.
+Generate an OpenAPI document from the routes. Zod 4.2+ and ArkType schemas
+convert to JSON Schema themselves, and other libraries take a
+`schemaConverter`.
 
 See [OpenAPI](https://rest-rpc.vercel.app/docs/tooling/openapi)
 
@@ -773,7 +774,6 @@ const router = {
 
 const document = createOpenApiDocument(router, {
 	info: { title: "Blog API", version: "1.0.0" },
-	schemaConverter: (schema, io) => z.toJSONSchema(schema as z.ZodType, { io }),
 });
 ```
 
@@ -811,9 +811,7 @@ const router = {
 	},
 };
 
-const tools = createToolsFromRoutes(router, {
-	schemaConverter: (schema, io) => z.toJSONSchema(schema as z.ZodType, { io }),
-});
+const tools = createToolsFromRoutes(router);
 
 const mcp = createMcpHandler(() => {
 	const server = new McpServer({ name: "blog", version: "1.0.0" });

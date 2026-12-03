@@ -16,19 +16,14 @@ import {
 import type { ClientRequestForDefinition } from "../contract/request.ts";
 
 /**
- * Fetch options accepted by a route call, plus headers added outside the
- * defined route input.
+ * Fetch options accepted by a route call. The route sets the method, body and
+ * headers.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/client/fetch-client#per-call-options}
  */
-export type FetchOptions = Omit<RequestInit, "method" | "body" | "headers"> & {
-	additionalHeaders?: Record<string, unknown>;
-};
+export type FetchOptions = Omit<RequestInit, "method" | "body" | "headers">;
 
-export type ClientFetchOptions = Omit<
-	FetchOptions,
-	"signal" | "additionalHeaders"
->;
+export type ClientFetchOptions = Omit<FetchOptions, "signal">;
 
 /**
  * The function the client sends each request with: `fetch`, or any function
@@ -289,12 +284,10 @@ export const executeRequest = async (
 	);
 
 	const clientHeaders = await resolveHeaders(options.headers ?? {});
-	const additionalHeaders = stringifyHeaders(fetchOptions?.additionalHeaders);
 	// The call's headers override the client's, `content-type` included, so the
 	// codec sees every header but those interceptors add.
 	const outgoingHeaders: Record<string, string> = {
 		...normalizeHeaders(clientHeaders),
-		...normalizeHeaders(additionalHeaders),
 		...requestHeaders,
 	};
 	const contentType = outgoingHeaders["content-type"];
@@ -315,11 +308,7 @@ export const executeRequest = async (
 			: undefined;
 	// Options a `Request` does not keep, such as a runtime's own, reach fetch
 	// only as its second argument. The signal is already on the `Request`.
-	const {
-		additionalHeaders: _additionalHeaders,
-		signal,
-		...callFetchOptions
-	} = fetchOptions ?? {};
+	const { signal, ...callFetchOptions } = fetchOptions ?? {};
 	const sendOptions = { ...options.fetchOptions, ...callFetchOptions };
 	const headers = outgoingHeaders;
 	// A body's content type replaces the stated one, also when Fetch sets it

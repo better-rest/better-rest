@@ -49,24 +49,19 @@ for streams.
 
 ## Per-Call Options
 
-The second argument takes [Fetch options](https://developer.mozilla.org/en-US/docs/Web/API/RequestInit)
-and headers the route doesn't define:
+The second argument takes [Fetch options](https://developer.mozilla.org/en-US/docs/Web/API/RequestInit),
+except the method, body and headers, which the route sets:
 
 ```ts
 const response = await client.posts.get(
 	{ params: { id: "post_1" } },
-	{
-		cache: "no-store",
-		signal: controller.signal,
-		additionalHeaders: { "x-trace-id": traceId },
-	},
+	{ cache: "no-store", signal: controller.signal },
 );
 
 await client.health(undefined, { cache: "no-store" }); // a route without input
 ```
 
-When a header is set in several places, the route's headers win over
-`additionalHeaders`, which win over the client's `headers`.
+A call's headers win over the client's `headers`.
 
 ## Client Options
 
@@ -87,7 +82,7 @@ type CreateClientOptions = {
 	/** Functions around each request. See Interceptors. */
 	interceptors?: readonly ClientInterceptor[];
 	/** Fetch options for every request. Per-call options override them. */
-	fetchOptions?: Omit<FetchOptions, "signal" | "additionalHeaders">;
+	fetchOptions?: Omit<FetchOptions, "signal">;
 	/** Sends each request. Defaults to the global `fetch`. */
 	fetch?: (request: Request, init?: RequestInit) => Promise<Response>;
 	/** Codecs for other body formats, the same as the server's. */

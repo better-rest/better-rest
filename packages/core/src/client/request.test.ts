@@ -64,14 +64,11 @@ describe("request", () => {
 				request: { body: [] },
 			},
 			[
-				{ body: { name: "Ada" }, headers: { "x-token": "request" } },
 				{
-					additionalHeaders: {
-						"x-token": "additional",
-						"X-Extra": 2,
-					},
-					cache: "no-store",
+					body: { name: "Ada" },
+					headers: { "x-token": "request", "X-Extra": 2 },
 				},
+				{ cache: "no-store" },
 			],
 			{
 				origin: "https://example.test",
@@ -100,14 +97,14 @@ describe("request", () => {
 		expect(await request.text()).toBe('{"name":"Ada"}');
 	});
 
-	it("chooses the body format from the call's, additional or global content type", async () => {
+	it("chooses the body format from the call's or the client's content type", async () => {
 		const fetch = vi.fn(
 			async (_request: Request) => new Response(null, { status: 204 }),
 		);
-		const post = (call: object, additional: object = {}) =>
+		const post = (call: object) =>
 			executeRequest(
 				{ method: "POST", path: "/", request: { body: [] } },
-				[{ body: "Ada", ...call }, { additionalHeaders: additional }],
+				[{ body: "Ada", ...call }],
 				{
 					origin: "http://localhost",
 					codecs,
@@ -116,13 +113,8 @@ describe("request", () => {
 				},
 			);
 		await post({});
-		await post({}, { "content-type": "text/csv" });
-		await post(
-			{ headers: { "content-type": "application/json" } },
-			{
-				"content-type": "text/csv",
-			},
-		);
+		await post({ headers: { "content-type": "text/csv" } });
+		await post({ headers: { "content-type": "application/json" } });
 		const sent = await Promise.all(
 			fetch.mock.calls.map(async ([request]) => [
 				request.headers.get("content-type"),
@@ -147,8 +139,10 @@ describe("request", () => {
 				request: { body: [] },
 			},
 			[
-				{ body: new FormData() },
-				{ additionalHeaders: { "content-type": "multipart/form-data" } },
+				{
+					body: new FormData(),
+					headers: { "content-type": "multipart/form-data" },
+				},
 			],
 			{ origin: "http://localhost", codecs, fetch },
 		);

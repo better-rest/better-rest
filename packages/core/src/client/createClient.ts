@@ -93,7 +93,7 @@ export type CreateClientOptions<
 	fetch?: FetchLike;
 	/**
 	 * Fetch options merged into every request. Per-call options override them,
-	 * and `signal` and `additionalHeaders` can only be passed per call.
+	 * and `signal` can only be passed per call.
 	 */
 	fetchOptions?: ClientFetchOptions;
 	/**

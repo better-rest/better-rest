@@ -153,7 +153,10 @@ const createDispatch = <TRequest extends object, TTarget, TOut>(
 				const deserialized = await deserializeRequestBody(
 					reader.body(request, contentType),
 					receivedMediaType,
-					receivedHeaders ?? reader.headers(request),
+					receivedHeaders ??
+						(codecs.hasCustomDeserializers
+							? reader.headers(request)
+							: undefined),
 					codecs,
 				);
 				if (deserialized.rejection) throw deserialized.rejection;

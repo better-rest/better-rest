@@ -69,7 +69,7 @@ const router = {
 
 const contract = extractContract(router);
 const client = createClient(contract, {
-	globalHeaders: { "x-tenant": "a" },
+	headers: { "x-tenant": "a" },
 });
 export const getPost = client.posts.get;
 export const createPost = client.posts.create;

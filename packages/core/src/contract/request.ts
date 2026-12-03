@@ -114,8 +114,8 @@ type PartialKeys<T, TKey extends keyof T> = Merge<
 	Omit<T, TKey> & Partial<Pick<T, TKey>>
 >;
 
-// Headers that `globalHeaders` provide are optional.
-type WithGlobalHeaders<T, TOptionalKeys extends PropertyKey> = T extends {
+// Headers that the client's `headers` always provide are optional.
+type WithClientHeaders<T, TOptionalKeys extends PropertyKey> = T extends {
 	headers: infer H;
 }
 	? Omit<T, "headers"> & {
@@ -140,7 +140,7 @@ export type ClientRequestForDefinition<
 > =
 	InferRequestFor<E, "input", undefined> extends infer TRequest
 		? TRequest extends object
-			? WithGlobalHeaders<TRequest, TOptionalKeys> extends infer T
+			? WithClientHeaders<TRequest, TOptionalKeys> extends infer T
 				? PartialKeys<T, OmittableSegments<T>>
 				: never
 			: TRequest

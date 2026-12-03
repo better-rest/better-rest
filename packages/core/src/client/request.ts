@@ -64,22 +64,22 @@ type ResolvedHeaderValue<T> = T extends (...args: never[]) => infer TResult
 	? Awaited<TResult>
 	: Awaited<T>;
 
-type GlobalHeaderKeys<TGlobalHeaders extends ClientHeaders> = {
-	[TKey in LiteralKeys<TGlobalHeaders>]: undefined extends ResolvedHeaderValue<
-		TGlobalHeaders[TKey]
+type ClientHeaderKeys<TClientHeaders extends ClientHeaders> = {
+	[TKey in LiteralKeys<TClientHeaders>]: undefined extends ResolvedHeaderValue<
+		TClientHeaders[TKey]
 	>
 		? never
 		: TKey;
-}[LiteralKeys<TGlobalHeaders>];
+}[LiteralKeys<TClientHeaders>];
 
 /**
  * Infers the request passed to a client route call.
  *
  * @remarks Routes without request input infer `undefined`, which the route
  * call accepts. Pass a client route function, such as
- * `typeof client.users.get`, whose headers that `globalHeaders` provides are
- * already optional. When passing a route instead, pass the type of the
- * client's `globalHeaders` as the second argument to make those headers
+ * `typeof client.users.get`, whose headers that the client's `headers`
+ * provide are already optional. When passing a route instead, pass the type of
+ * the client's `headers` as the second argument to make those headers
  * optional. Pass a client or route tree to infer a matching tree of request
  * types.
  *
@@ -87,17 +87,17 @@ type GlobalHeaderKeys<TGlobalHeaders extends ClientHeaders> = {
  */
 export type InferClientRequest<
 	T extends ClientTypeSource,
-	TGlobalHeaders extends ClientHeaders = Record<never, string>,
+	TClientHeaders extends ClientHeaders = Record<never, string>,
 > = T extends (...args: infer TArgs) => Promise<unknown>
 	? // An omittable request is optional in the call, which adds `undefined`.
 		[Exclude<TArgs[0], undefined>] extends [never]
 		? undefined
 		: Exclude<TArgs[0], undefined>
 	: T extends { readonly "~restrpc": infer TRoute extends RouteDefinition }
-		? ClientRequestForDefinition<TRoute, GlobalHeaderKeys<TGlobalHeaders>>
+		? ClientRequestForDefinition<TRoute, ClientHeaderKeys<TClientHeaders>>
 		: {
 				[K in keyof T]: T[K] extends ClientTypeSource
-					? InferClientRequest<T[K], TGlobalHeaders>
+					? InferClientRequest<T[K], TClientHeaders>
 					: never;
 			};
 
@@ -120,9 +120,9 @@ type OmittableRequestArgs<
 
 export type FetchArgs<
 	E extends RouteDefinition = RouteDefinition,
-	TGlobalHeaders extends ClientHeaders = Record<never, string>,
+	TClientHeaders extends ClientHeaders = Record<never, string>,
 > = RequestArgs<
-	ClientRequestForDefinition<E, GlobalHeaderKeys<TGlobalHeaders>>,
+	ClientRequestForDefinition<E, ClientHeaderKeys<TClientHeaders>>,
 	[options?: FetchOptions]
 >;
 
@@ -235,7 +235,7 @@ export type ExecuteRequestOptions = {
 	codecs: BodyCodecRegistry;
 	fetch?: FetchLike;
 	fetchOptions?: ClientFetchOptions;
-	globalHeaders?: ClientHeaders;
+	headers?: ClientHeaders;
 	interceptors?: readonly ClientInterceptor[];
 };
 
@@ -288,12 +288,12 @@ export const executeRequest = async (
 		requestArgs,
 	);
 
-	const globalHeaders = await resolveHeaders(options.globalHeaders ?? {});
+	const clientHeaders = await resolveHeaders(options.headers ?? {});
 	const additionalHeaders = stringifyHeaders(fetchOptions?.additionalHeaders);
 	// The call's headers override the client's, `content-type` included, so the
 	// codec sees every header but those interceptors add.
 	const outgoingHeaders: Record<string, string> = {
-		...normalizeHeaders(globalHeaders),
+		...normalizeHeaders(clientHeaders),
 		...normalizeHeaders(additionalHeaders),
 		...requestHeaders,
 	};

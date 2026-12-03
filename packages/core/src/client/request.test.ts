@@ -77,7 +77,7 @@ describe("request", () => {
 				origin: "https://example.test",
 				codecs,
 				fetch,
-				globalHeaders: {
+				headers: {
 					"X-Token": async () => "global",
 					"x-version": Promise.resolve("2026-09"),
 					omitted: () => undefined,
@@ -112,7 +112,7 @@ describe("request", () => {
 					origin: "http://localhost",
 					codecs,
 					fetch,
-					globalHeaders: { "Content-Type": "text/plain" },
+					headers: { "Content-Type": "text/plain" },
 				},
 			);
 		await post({});

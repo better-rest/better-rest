@@ -21,19 +21,19 @@ describe("createClient types", () => {
 			.headers(type<{ token: string; optional?: string }>())
 			.response({ status: 204 });
 		const literal = createClient(contract, {
-			globalHeaders: { token: "value" },
+			headers: { token: "value" },
 		});
 		const asyncProvider = createClient(contract, {
-			globalHeaders: { token: async () => "value" },
+			headers: { token: async () => "value" },
 		});
 		const optionalProvider = createClient(contract, {
-			globalHeaders: { token: (): string | undefined => undefined },
+			headers: { token: (): string | undefined => undefined },
 		});
 		const promised = createClient(contract, {
-			globalHeaders: { token: Promise.resolve("value") },
+			headers: { token: Promise.resolve("value") },
 		});
 		const optionalPromise = createClient(contract, {
-			globalHeaders: { token: Promise.resolve<string | undefined>(undefined) },
+			headers: { token: Promise.resolve<string | undefined>(undefined) },
 		});
 		expectTypeOf(literal)
 			.parameter(0)
@@ -101,10 +101,10 @@ describe("createClient types", () => {
 			.error(routeError("NOT_FOUND", { status: 404 }))
 			.response(type<{ name: string }>());
 		const events = route.get("/events").response(sse(type<number>()));
-		const globalHeaders = { authorization: "token" };
-		const client = createClient({ get, events }, { globalHeaders });
+		const clientHeaders = { authorization: "token" };
+		const client = createClient({ get, events }, { headers: clientHeaders });
 		expectTypeOf<InferClientRequest<typeof client.get>>().toEqualTypeOf<
-			InferClientRequest<typeof get, typeof globalHeaders>
+			InferClientRequest<typeof get, typeof clientHeaders>
 		>();
 		expectTypeOf<InferClientRequest<typeof client.events>>().toEqualTypeOf<
 			InferClientRequest<typeof events>

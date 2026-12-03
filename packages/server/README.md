@@ -571,7 +571,7 @@ const logging = clientInterceptor(async ({ request, next }) => {
 export const client = createClient(getContract(), {
 	origin: "https://api.example.com",
 	mountPath: "/api",
-	globalHeaders: {
+	headers: {
 		authorization: () => `Bearer ${localStorage.getItem("token")}`,
 	},
 	interceptors: [logging],

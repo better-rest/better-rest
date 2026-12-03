@@ -64,7 +64,7 @@ describe("createTanstackQueryUtils types", () => {
 			.response(type<string>());
 		const securedUtils = createTanstackQueryUtils(
 			createClient(secured, {
-				globalHeaders: { token: async () => "token" },
+				headers: { token: async () => "token" },
 			}),
 		);
 		securedUtils.queryOptions({ request: {} });
@@ -80,7 +80,7 @@ describe("createTanstackQueryUtils types", () => {
 		securedUtils.queryOptions();
 		const uncertainUtils = createTanstackQueryUtils(
 			createClient(secured, {
-				globalHeaders: { token: (): string | undefined => undefined },
+				headers: { token: (): string | undefined => undefined },
 			}),
 		);
 		// @ts-expect-error An optional provider does not satisfy the token requirement.

@@ -129,9 +129,9 @@ describe("request inference", () => {
 		const value = route
 			.get("/")
 			.headers(type<{ token: string; optional?: string }>());
-		const globalHeaders = { token: async () => "token" };
+		const clientHeaders = { token: async () => "token" };
 		expectTypeOf<
-			InferClientRequest<typeof value, typeof globalHeaders>
+			InferClientRequest<typeof value, typeof clientHeaders>
 		>().toEqualTypeOf<{ headers?: { token?: string; optional?: string } }>();
 		const uncertainHeaders = { token: (): string | undefined => undefined };
 		expectTypeOf<
@@ -139,8 +139,8 @@ describe("request inference", () => {
 		>().toEqualTypeOf<{ headers: { token: string; optional?: string } }>();
 		const tree = { users: { value } };
 		expectTypeOf<
-			InferClientRequest<typeof tree, typeof globalHeaders>["users"]["value"]
-		>().toEqualTypeOf<InferClientRequest<typeof value, typeof globalHeaders>>();
+			InferClientRequest<typeof tree, typeof clientHeaders>["users"]["value"]
+		>().toEqualTypeOf<InferClientRequest<typeof value, typeof clientHeaders>>();
 	});
 
 	it("infers requests for a route tree", () => {

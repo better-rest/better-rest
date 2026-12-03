@@ -28,13 +28,13 @@ import type { ClientPromise } from "./safe.ts";
  */
 export type ClientRouteValue<
 	E extends RouteDefinition = RouteDefinition,
-	TGlobalHeaders extends ClientHeaders = Record<never, string>,
+	TClientHeaders extends ClientHeaders = Record<never, string>,
 > =
 	// The conditional always matches. It keeps editors from displaying this
 	// alias instead of the function type, which a type alias cannot flatten.
 	E extends RouteDefinition
 		? (
-				...args: FetchArgs<E, TGlobalHeaders>
+				...args: FetchArgs<E, TClientHeaders>
 			) => ClientPromise<DefinedClientResponse<E>, ClientRouteError<E> | Error>
 		: never;
 
@@ -45,26 +45,26 @@ export type ClientRouteValue<
  */
 export type ClientFor<
 	T extends Contract = Contract,
-	TGlobalHeaders extends ClientHeaders = Record<never, string>,
+	TClientHeaders extends ClientHeaders = Record<never, string>,
 > = T extends { readonly "~restrpc": infer TRoute extends RouteDefinition }
-	? ClientRouteValue<TRoute, TGlobalHeaders>
+	? ClientRouteValue<TRoute, TClientHeaders>
 	: {
 			[K in keyof T]: T[K] extends Contract
-				? ClientFor<T[K], TGlobalHeaders>
+				? ClientFor<T[K], TClientHeaders>
 				: never;
 		};
 
 /**
  * Options used to create a typed fetch client.
  *
- * @remarks Literal keys in `globalHeaders` make matching defined
+ * @remarks Literal keys in `headers` make matching defined
  * headers optional at individual call sites. Per-call Fetch options override
  * defaults from `fetchOptions`.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/client/fetch-client#client-options}
  */
 export type CreateClientOptions<
-	TGlobalHeaders extends ClientHeaders = Record<never, string>,
+	TClientHeaders extends ClientHeaders = Record<never, string>,
 > = {
 	/**
 	 * The origin of the server, such as `https://api.example.com`, without a
@@ -101,7 +101,7 @@ export type CreateClientOptions<
 	 * function called for each request. Defined headers they set are optional
 	 * at call sites.
 	 */
-	globalHeaders?: TGlobalHeaders;
+	headers?: TClientHeaders;
 	/**
 	 * Functions around each HTTP exchange, the first outermost, such as for
 	 * logging, retries or refreshing credentials.
@@ -140,11 +140,11 @@ const toOrigin = (origin: string) => {
  */
 export function createClient<
 	TContract extends Contract,
-	const TGlobalHeaders extends ClientHeaders = Record<never, string>,
+	const TClientHeaders extends ClientHeaders = Record<never, string>,
 >(
 	contract: TContract,
-	options: CreateClientOptions<TGlobalHeaders> = {},
-): ClientFor<TContract, TGlobalHeaders> {
+	options: CreateClientOptions<TClientHeaders> = {},
+): ClientFor<TContract, TClientHeaders> {
 	const codecs = createBodyCodecRegistry(options.bodyCodecs ?? []);
 	// A trailing slash of the mount path is ignored, as on the server.
 	const mountPath = options.mountPath?.endsWith("/")
@@ -173,5 +173,5 @@ export function createClient<
 				codecs,
 				options.sse?.format,
 			);
-	}) as ClientFor<TContract, TGlobalHeaders>;
+	}) as ClientFor<TContract, TClientHeaders>;
 }

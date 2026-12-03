@@ -125,7 +125,7 @@ key with `prefix`, so different values don't share cache entries:
 const createQueryUtils = (locale: string) =>
 	createTanstackQueryUtils(
 		createClient(getContract(), {
-			globalHeaders: { "accept-language": locale },
+			headers: { "accept-language": locale },
 		}),
 		{ prefix: ["locale", locale] },
 	);

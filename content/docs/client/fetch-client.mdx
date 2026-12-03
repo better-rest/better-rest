@@ -66,7 +66,7 @@ await client.health(undefined, { cache: "no-store" }); // a route without input
 ```
 
 When a header is set in several places, the route's headers win over
-`additionalHeaders`, which win over `globalHeaders`.
+`additionalHeaders`, which win over the client's `headers`.
 
 ## Client Options
 
@@ -83,7 +83,7 @@ type CreateClientOptions = {
 	 * Headers added to every request: values, promises, or functions called
 	 * for each request. Route headers they always set become optional in calls.
 	 */
-	globalHeaders?: ClientHeaders;
+	headers?: ClientHeaders;
 	/** Functions around each request. See Interceptors. */
 	interceptors?: readonly ClientInterceptor[];
 	/** Fetch options for every request. Per-call options override them. */
@@ -102,7 +102,8 @@ type CreateClientOptions = {
 ```ts
 const client = createClient(getContract(), {
 	origin: "https://api.example.com",
-	globalHeaders: {
+	headers: {
+		"x-client": "web",
 		authorization: () => `Bearer ${readToken()}`,
 	},
 	fetchOptions: { credentials: "include" },
@@ -189,7 +190,7 @@ type GetPostResponse = InferClientResponse<typeof client.posts.get>;
 
 ```ts
 /** What a call takes, or `undefined` for a route without input. */
-type InferClientRequest<Route, GlobalHeaders>;
+type InferClientRequest<Route, ClientHeaders>;
 /** Every response a call resolves with. */
 type InferClientResponse<Route>;
 /** The route's defined errors. */
@@ -202,5 +203,5 @@ type ClientFor<Router>;
 
 - Each takes a client route, a route, or a whole tree, which returns a tree of
   types: `InferClientResponse<typeof client>["posts"]["get"]`.
-- For a route rather than a client, pass `typeof globalHeaders` as
-  `InferClientRequest`'s second argument to make the headers it sets optional.
+- For a route rather than a client, pass the type of the client's `headers` as
+  `InferClientRequest`'s second argument to make the headers they set optional.

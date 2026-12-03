@@ -1,0 +1,58 @@
+{
+	"hello": {
+		"routes": 600,
+		"types": 105553,
+		"instantiations": 1083197,
+		"memory": 100947,
+		"checkTime": 0.751
+	},
+	"crud": {
+		"routes": 200,
+		"types": 68131,
+		"instantiations": 663957,
+		"memory": 68274,
+		"checkTime": 0.515
+	},
+	"client": {
+		"routes": 200,
+		"types": 88551,
+		"instantiations": 947500,
+		"memory": 86548,
+		"checkTime": 0.691
+	},
+	"tanstack": {
+		"routes": 200,
+		"types": 122102,
+		"instantiations": 1459128,
+		"memory": 138220,
+		"checkTime": 1.093
+	},
+	"middleware": {
+		"routes": 160,
+		"types": 66129,
+		"instantiations": 884262,
+		"memory": 62525,
+		"checkTime": 0.591
+	},
+	"contract": {
+		"routes": 160,
+		"types": 76954,
+		"instantiations": 741683,
+		"memory": 69564,
+		"checkTime": 0.668
+	},
+	"streams": {
+		"routes": 120,
+		"types": 32532,
+		"instantiations": 304335,
+		"memory": 33318,
+		"checkTime": 0.246
+	},
+	"helpers": {
+		"routes": 120,
+		"types": 57148,
+		"instantiations": 583199,
+		"memory": 58316,
+		"checkTime": 0.432
+	}
+}

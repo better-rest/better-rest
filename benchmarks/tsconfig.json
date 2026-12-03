@@ -10,5 +10,7 @@
 		"allowImportingTsExtensions": true,
 		"verbatimModuleSyntax": true,
 		"rewriteRelativeImportExtensions": true
-	}
+	},
+	"include": ["typecheck/**/*.ts", "runtime/**/*.ts"],
+	"exclude": ["typecheck/generated"]
 }

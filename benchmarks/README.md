@@ -1,13 +1,28 @@
 ## Typecheck Benchmarks
 
-## How to run
+Each scenario in `typecheck/scenarios/` is a small project of real use, such
+as a blog API's resources with Zod schemas, a client calling them, TanStack
+Query utils or contract-first routes. `typecheck/scenarios.ts` describes them
+and how many copies of each resource a run checks.
 
 ```sh
-pnpm bench:typecheck
+pnpm bench:typecheck            # every scenario
+pnpm bench:typecheck client     # scenarios whose names include "client"
+pnpm bench:typecheck --save     # also write the results to typecheck/baseline.json
 ```
 
-Compare `Types` and `Instantiations` before and after a change to the types.
-They do not change between runs. Check time varies between runs.
+The scenario files type-check as they are, as part of `pnpm typecheck`, so they
+break with the API instead of drifting from it. `$N` marks what each copy
+changes: a file with `$N` in its name is written once per copy with `$N`
+replaced by its index, and in other files each line with `$N` is repeated for
+every copy.
+
+Each scenario is checked with one checker (`--singleThreaded`), so `Types` and
+`Instantiations` are the same between runs and don't depend on how files are
+split between checkers. The cost of checking the imported packages alone is
+subtracted. Compare `instantiations` and `types` with `baseline.json`, which the
+runner prints as a percentage. Check time and memory vary between runs and
+machines.
 
 ## HTTP Benchmarks
 

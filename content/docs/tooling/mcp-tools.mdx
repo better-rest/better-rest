@@ -20,8 +20,10 @@ export const tools = createToolsFromRoutes(router, {
 
 :::warning[JSON only]
 Tool arguments and results are JSON. Routes declaring other content types are
-left out. A route without a response schema that returns a non-JSON body fails
-the call with `INTERNAL_SERVER_ERROR`.
+left out, and so are routes that declare a returned `Response` with
+[`raw()`](/docs/route-builder#raw-responses), such as file downloads or
+streams of another protocol. A route without a response schema that returns a
+non-JSON body fails the call with `INTERNAL_SERVER_ERROR`.
 :::
 
 Models choose tools by their names and descriptions, so describe routes with
@@ -122,6 +124,10 @@ export default {
 			: app.fetch(request),
 };
 ```
+
+The MCP handler is served next to the app, not as one of its routes, so the
+app's interceptors and middleware don't run for the MCP request itself. Each
+tool call runs its route's middleware.
 
 ```ts
 type ToolCallOptions = {

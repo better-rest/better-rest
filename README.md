@@ -410,9 +410,9 @@ console.log(body.publishedAt instanceof Date); // true
 
 A route answers with a typed body, or with `respond()` for other statuses,
 headers and content types. Return a Fetch `Response` for what the builder
-can't describe, such as a redirect, and declare it with `raw()` so OpenAPI
-describes it and MCP tools leave the route out. A response that never changes
-is `.static()`, built once at startup.
+can't describe, such as a redirect, and declare it with `raw()` to describe it
+in OpenAPI. A response that never changes is `.static()`, built once at
+startup.
 
 See [Raw Responses](https://rest-rpc.vercel.app/docs/route-builder#raw-responses)
 
@@ -494,10 +494,10 @@ export default app;
 
 ## Routes Outside rest-rpc
 
-A rest-rpc route is worth it when a typed client calls it, or it belongs in
-OpenAPI or MCP. Serve pages, files and other libraries' handlers, such as an
-MCP server, next to the app with the runtime or framework. The app's
-interceptors and middleware don't run for them.
+A rest-rpc route is worth it when something uses what it declares, such as a
+typed client or an OpenAPI document. Serve pages, files and other libraries'
+handlers next to the app with the runtime or framework. The app's interceptors
+and middleware don't run for them.
 
 See [Serving Routes](https://rest-rpc.vercel.app/docs/server/overview#bun)
 

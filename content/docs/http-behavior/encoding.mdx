@@ -71,6 +71,13 @@ form.set("image", file);
 await client.posts.upload({ params: { id: "post_1" }, body: form });
 ```
 
+- To validate a form's fields, transform it in the schema, so invalid fields
+  are a `REQUEST_VALIDATION_FAILED` like any other request:
+  `z.instanceof(FormData).transform((form) => Object.fromEntries(form)).pipe(postFields)`.
+- An HTML form sends `multipart/form-data` only with
+  `enctype="multipart/form-data"`. Its default,
+  `application/x-www-form-urlencoded`, is accepted only when the route's
+  headers schema declares it, and the body is then `URLSearchParams`.
 - The value doesn't choose the content type. A `Blob` returned without a
   `content-type` header is sent as JSON.
 - A request body's content type comes from the call's `content-type` header,

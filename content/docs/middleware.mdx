@@ -45,6 +45,18 @@ A streamed body is sent after the chain returns, so code after `next()` runs
 before a stream finishes.
 :::
 
+## Middleware or Interceptor
+
+Both wrap a request, at different points:
+
+|          | Middleware                              | [Interceptor](/docs/server/interceptors)  |
+| -------- | --------------------------------------- | ----------------------------------------- |
+| Runs for | the routes it's added to                | every request, unmatched ones included    |
+| Runs     | after the request is validated          | before the request is validated           |
+| Receives | the handler's arguments, typed          | the Fetch `Request` and the matched route |
+| Can      | add `context`, throw the route's errors | answer early, change the response         |
+| Suits    | auth, transactions, anything typed      | CORS, logging, rate limits, API keys      |
+
 ## Context
 
 `context` holds two kinds of values:
@@ -137,8 +149,14 @@ const list = route
 	.handler(() => listPosts());
 ```
 
-Reusable middleware is typed by the builder it's defined on. It can only be
-added to routes that have its request schemas, errors and metadata:
+Middleware sees the types of the builder it's defined on:
+
+- **Inline with `.use()`**: what the route declares before it.
+- **`.middleware()` on a builder**: what that builder declares. It can only be
+  added to routes that have the same request schemas, errors and metadata.
+- **`route.middleware()` with a type argument**: the request fields it
+  requires without schemas, such as
+  `route.middleware<{ headers: { authorization: string } }>(...)`.
 
 ```ts
 const Unauthorized = routeError("UNAUTHORIZED", { status: 401 });
@@ -163,8 +181,6 @@ const profile = route
 
 - Context the middleware reads that the route doesn't have yet becomes
   initial context the server has to provide.
-- To require request fields without defining schemas, pass them as a type:
-  `route.middleware<{ headers: { authorization: string } }>(...)`.
 
 ## Metadata
 

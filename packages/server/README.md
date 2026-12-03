@@ -30,6 +30,7 @@ OpenAPI operation and a tool for MCP servers and agent SDKs. Below are the commo
 - [Interceptors](#interceptors)
 - [Node](#node)
 - [Frameworks](#frameworks)
+- [Routes Outside rest-rpc](#routes-outside-rest-rpc)
 - [Browser Clients](#browser-clients)
 - [Client Options](#client-options)
 - [TanStack Query](#tanstack-query)
@@ -95,7 +96,14 @@ Requests are validated before the handler runs, with any Standard Schema such
 as Zod, Valibot or ArkType. An invalid request gets a `400`. Params, query and
 headers arrive as strings, so their schemas coerce.
 
-See [Validation](https://rest-rpc.vercel.app/docs/http-behavior/validation)
+A handler receives the validated `params`, `query`, `headers` and `body`, the
+`context`, the `route` with its metadata, the defined `errors`, `respond()` for
+statuses, headers and cookies, and a `signal` that aborts when the client
+disconnects. The native `Request` isn't passed; put it in the context when a
+route needs it.
+
+See [Validation](https://rest-rpc.vercel.app/docs/http-behavior/validation) and
+[Handler Arguments](https://rest-rpc.vercel.app/docs/route-builder#handler-arguments)
 
 ```ts
 import { route } from "@rest-rpc/server";
@@ -257,9 +265,10 @@ const get = route
 
 ## Middleware, Context and Metadata
 
-Middleware runs around the handler and passes it values through `context`.
-The server provides initial context, and metadata tells shared middleware
-about each route.
+Middleware runs around the handler and passes it values through `context`. It
+receives the same arguments as the handler, plus `next`, typed by what the
+route declares before it. The server provides initial context, and metadata
+tells shared middleware about each route.
 
 See [Middleware and Context](https://rest-rpc.vercel.app/docs/middleware)
 
@@ -407,16 +416,20 @@ console.log(body.publishedAt instanceof Date); // true
 
 ## Raw and Static Responses
 
-Return a Fetch `Response` for what the builder can't describe, such as a
-redirect. A response that never changes is `.static()`, built once at startup.
+A route answers with a typed body, or with `respond()` for other statuses,
+headers and content types. Return a Fetch `Response` for what the builder
+can't describe, such as a redirect, and declare it with `raw()` to describe it
+in OpenAPI. A response that never changes is `.static()`, built once at
+startup.
 
 See [Raw Responses](https://rest-rpc.vercel.app/docs/route-builder#raw-responses)
 
 ```ts
-import { route } from "@rest-rpc/server";
+import { raw, route } from "@rest-rpc/server";
 
 const download = route
 	.get("/images/:id")
+	.response(raw({ description: "Redirects to the image on the CDN" }))
 	.handler(({ params }) =>
 		Response.redirect(`https://cdn.example.com/${params.id}`, 302),
 	);
@@ -426,10 +439,11 @@ const health = route.get("/health").static({ ok: true });
 
 ## Interceptors
 
-Interceptors run around every request, for app-wide work such as logging, API
-keys or CORS.
+Interceptors run around every request before it's validated, for app-wide
+work such as logging, API keys, CORS or rate limits. Work that needs a route's
+typed input or adds context is middleware.
 
-See [Interceptors](https://rest-rpc.vercel.app/docs/server/interceptors)
+See [Middleware or Interceptor](https://rest-rpc.vercel.app/docs/middleware#middleware-or-interceptor)
 
 ```ts
 import { createApp, interceptor, onError, route } from "@rest-rpc/server";
@@ -484,6 +498,32 @@ app.all("/api/*", async (c) => {
 });
 
 export default app;
+```
+
+## Routes Outside rest-rpc
+
+A rest-rpc route is worth it when something uses what it declares, such as a
+typed client or an OpenAPI document. Serve pages, files and other libraries'
+handlers next to the app with the runtime or framework. The app's interceptors
+and middleware don't run for them.
+
+See [Serving Routes](https://rest-rpc.vercel.app/docs/server/overview#bun)
+
+```ts
+// server.ts
+import { createApp } from "@rest-rpc/server";
+import { router } from "./router.ts";
+
+const app = createApp(router);
+
+Bun.serve({
+	...app,
+	routes: {
+		...app.routes,
+		"/": new Response(Bun.file("public/index.html")),
+		"/robots.txt": new Response("User-agent: *\nDisallow: /api/\n"),
+	},
+});
 ```
 
 ## Browser Clients

@@ -54,10 +54,11 @@ type RouteDataFor<F extends ClientRoute> = F extends (
 	: never;
 
 // The conditional keeps editors from displaying this alias instead of the resolved union.
-type RouteErrorFor<F extends ClientRoute> =
-	ReturnType<F> extends { readonly "~error"?: infer TError }
-		? Exclude<TError, undefined> | Error
-		: Error;
+type RouteErrorFor<F extends ClientRoute> = F extends (...args: never) => {
+	readonly "~error"?: infer TError;
+}
+	? Exclude<TError, undefined> | Error
+	: Error;
 
 type InfiniteQueryDataFor<
 	F extends ClientRoute,

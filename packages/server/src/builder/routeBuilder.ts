@@ -22,7 +22,6 @@ import type {
 	HasDefinedResponses,
 	InferredRoute,
 	InitialAfterReusable,
-	IsStaticRoute,
 	MiddlewareRequest,
 	MiddlewareResponse,
 	RequestFields,
@@ -88,7 +87,7 @@ export type HandlerMethodFor<
 	TInitial extends object = EmptyObject,
 	TContext extends object = TInitial,
 > = {
-	handler<const TResult extends AllowedHandlerResult<TRoute, TContext>>(
+	handler<const TResult extends AllowedHandlerResult<TRoute>>(
 		handler: HandlerFor<TRoute, TContext, TResult> &
 			ValidHandlerResult<TRoute, TResult>,
 	): HandledRoute<TRoute, TInitial, TContext, TResult>;
@@ -100,16 +99,14 @@ export type StaticMethodFor<
 	TInitial extends object = EmptyObject,
 	TContext extends object = TInitial,
 > = {
-	static<const TResult extends AllowedHandlerResult<TRoute, EmptyObject>>(
+	static<const TResult extends AllowedHandlerResult<TRoute>>(
 		value: TResult & ValidStaticResult<TRoute, TResult>,
 	): HandledRoute<TRoute, TInitial, TContext, TResult>;
 };
 
-// `.static()` completes routes without request segments, path params or
-// middleware, so nothing runs for their requests. `.use()` omits it.
-type StaticOmitted<TState extends BuilderState> =
-	IsStaticRoute<TState> extends true ? never : "static";
-
+// `.static()` completes routes without request input or middleware, so
+// nothing runs for their requests. The core builder's steps leave it out of
+// routes with request input, and `.use()` leaves it out here.
 type WithoutStatic<TState extends BuilderState> = {
 	[TKey in keyof BuilderState]: TKey extends "omit"
 		? TState["omit"] | "static"
@@ -124,7 +121,7 @@ export interface ServerRouteBuilderKind<
 	readonly builder: this["state"] extends infer TState extends BuilderState
 		? Omit<
 				ServerRouteBuilder<TState, TInitial, TContext>,
-				OmittedMethods<TState> | StaticOmitted<TState>
+				OmittedMethods<TState>
 			>
 		: never;
 }
@@ -152,9 +149,7 @@ export class ServerRouteBuilder<
 	}
 
 	/** Attaches the server handler that completes the route. @see {@link https://rest-rpc.vercel.app/docs/route-builder#responses} */
-	handler<
-		const TResult extends AllowedHandlerResult<HandlerRoute<TState>, TContext>,
-	>(
+	handler<const TResult extends AllowedHandlerResult<HandlerRoute<TState>>>(
 		handler: HandlerFor<HandlerRoute<TState>, TContext, TResult> &
 			ValidHandlerResult<HandlerRoute<TState>, TResult>,
 	): HandledRoute<HandlerRoute<TState>, TInitial, TContext, TResult> {
@@ -162,12 +157,7 @@ export class ServerRouteBuilder<
 	}
 
 	/** Completes the route with a response that is the same for every request, serialized once instead of per request. Routes with request segments, path params or middleware cannot be static. @see {@link https://rest-rpc.vercel.app/docs/route-builder#static-responses} */
-	static<
-		const TResult extends AllowedHandlerResult<
-			HandlerRoute<TState>,
-			EmptyObject
-		>,
-	>(
+	static<const TResult extends AllowedHandlerResult<HandlerRoute<TState>>>(
 		value: TResult & ValidStaticResult<HandlerRoute<TState>, TResult>,
 	): HandledRoute<HandlerRoute<TState>, TInitial, TContext, TResult> {
 		return this.clone({
@@ -182,13 +172,15 @@ export class ServerRouteBuilder<
 		middleware: (
 			request: MiddlewareRequest<HandlerRoute<TState>, TContext>,
 		) => TResult,
-	): BuilderFor<
-		ServerRouteBuilderKind<
-			TInitial,
-			ContextAfterInline<TContext, Awaited<TResult>>
-		>,
-		WithoutStatic<TState>
-	>;
+	): [TResult] extends [unknown]
+		? BuilderFor<
+				ServerRouteBuilderKind<
+					TInitial,
+					ContextAfterInline<TContext, Awaited<TResult>>
+				>,
+				WithoutStatic<TState>
+			>
+		: never;
 	/** Wraps downstream execution with middleware defined with `route.middleware()` that reads context the route lacks, which becomes initial context the host provides. @see {@link https://rest-rpc.vercel.app/docs/middleware#reuse-middleware} */
 	use<TMiddleware extends AnyReusableMiddleware>(
 		middleware: TMiddleware &
@@ -200,13 +192,15 @@ export class ServerRouteBuilder<
 					>,
 				) => unknown
 			>,
-	): BuilderFor<
-		ServerRouteBuilderKind<
-			InitialAfterReusable<TInitial, TContext, TMiddleware>,
-			ContextAfterReusable<TContext, TMiddleware>
-		>,
-		WithoutStatic<TState>
-	>;
+	): [TMiddleware] extends [unknown]
+		? BuilderFor<
+				ServerRouteBuilderKind<
+					InitialAfterReusable<TInitial, TContext, TMiddleware>,
+					ContextAfterReusable<TContext, TMiddleware>
+				>,
+				WithoutStatic<TState>
+			>
+		: never;
 	use(middleware: (request: never) => unknown): never {
 		const state: ServerRouteBuilderState = this["~restrpc"];
 		return this.clone({

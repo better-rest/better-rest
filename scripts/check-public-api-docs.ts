@@ -1,7 +1,24 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import ts from "typescript-compiler-api";
+import {
+	getLeadingCommentRanges,
+	isExportDeclaration,
+	isFunctionDeclaration,
+	isNamespaceExport,
+	isSourceFile,
+	isVariableDeclaration,
+	type Declaration,
+	type Node,
+	type SourceFile,
+} from "typescript/ast";
+import {
+	API,
+	SymbolFlags,
+	type Checker,
+	type Project,
+	type Symbol,
+} from "typescript/sync";
 
 const formatPath = (root: string, filePath: string) =>
 	path.relative(root, filePath).replaceAll(path.sep, "/");
@@ -37,44 +54,19 @@ const getEntryPoints = (packageJson: Record<string, unknown>) => {
 	);
 };
 
-const loadPackageProgram = (packageDir: string) => {
-	const configPath = path.join(packageDir, "tsconfig.json");
-	const configFile = ts.readConfigFile(configPath, ts.sys.readFile);
-
-	if (configFile.error) {
-		throw new Error(
-			ts.flattenDiagnosticMessageText(configFile.error.messageText, "\n"),
-		);
-	}
-
-	const parsedConfig = ts.parseJsonConfigFileContent(
-		configFile.config,
-		ts.sys,
-		packageDir,
-		undefined,
-		configPath,
-	);
-
-	return ts.createProgram({
-		rootNames: parsedConfig.fileNames,
-		options: parsedConfig.options,
-	});
-};
-
-const getLeadingCommentText = (node: ts.Node, sourceFile: ts.SourceFile) => {
-	const comments = ts.getLeadingCommentRanges(sourceFile.text, node.pos) ?? [];
+const getLeadingCommentText = (node: Node, sourceFile: SourceFile) => {
+	const comments = getLeadingCommentRanges(sourceFile.text, node.pos) ?? [];
 
 	return comments
 		.map((comment) => sourceFile.text.slice(comment.pos, comment.end))
 		.find((comment) => comment.startsWith("/**"));
 };
 
-const getNodeWithDocComment = (declaration: ts.Declaration) => {
-	let node: ts.Node | undefined = declaration;
+const getNodeWithDocComment = (declaration: Declaration) => {
+	const sourceFile = declaration.getSourceFile();
+	let node: Node | undefined = declaration;
 
-	while (node && !ts.isSourceFile(node)) {
-		const sourceFile = node.getSourceFile();
-
+	while (node && !isSourceFile(node)) {
 		if (getLeadingCommentText(node, sourceFile)) {
 			return node;
 		}
@@ -85,48 +77,50 @@ const getNodeWithDocComment = (declaration: ts.Declaration) => {
 	return undefined;
 };
 
-const hasDocComment = (symbol: ts.Symbol) =>
-	(symbol.getDeclarations() ?? []).some((declaration) =>
+const getDeclarations = (project: Project, symbol: Symbol) =>
+	symbol.declarations.flatMap((handle) => handle.resolve(project) ?? []);
+
+const hasDocComment = (declarations: readonly Declaration[]) =>
+	declarations.some((declaration) =>
 		Boolean(getNodeWithDocComment(declaration)),
 	);
 
-const isRegularFunctionDeclaration = (symbol: ts.Symbol) =>
-	(symbol.getDeclarations() ?? []).some(
+const isRegularFunctionDeclaration = (declarations: readonly Declaration[]) =>
+	declarations.some(
 		(declaration) =>
-			ts.isFunctionDeclaration(declaration) ||
-			ts.isFunctionDeclaration(declaration.parent),
+			isFunctionDeclaration(declaration) ||
+			isFunctionDeclaration(declaration.parent),
 	);
 
 const hasCallableValueDeclaration = (
-	checker: ts.TypeChecker,
-	symbol: ts.Symbol,
+	checker: Checker,
+	symbol: Symbol,
+	declarations: readonly Declaration[],
 ) =>
-	(symbol.getDeclarations() ?? []).some((declaration) => {
-		const type = checker.getTypeOfSymbolAtLocation(symbol, declaration);
-		return type.getCallSignatures().length > 0;
-	});
-
-const isDeclaredAsVariable = (symbol: ts.Symbol) =>
-	(symbol.getDeclarations() ?? []).some(
+	declarations.some(
 		(declaration) =>
-			ts.isVariableDeclaration(declaration) ||
-			ts.isVariableDeclaration(declaration.parent),
+			checker.getTypeOfSymbolAtLocation(symbol, declaration).getCallSignatures()
+				.length > 0,
+	);
+
+const isDeclaredAsVariable = (declarations: readonly Declaration[]) =>
+	declarations.some(
+		(declaration) =>
+			isVariableDeclaration(declaration) ||
+			isVariableDeclaration(declaration.parent),
 	);
 
 const checkWildcardExports = (
 	root: string,
-	sourceFile: ts.SourceFile,
+	sourceFile: SourceFile,
 	failures: string[],
 ) => {
 	for (const statement of sourceFile.statements) {
-		if (!ts.isExportDeclaration(statement)) {
+		if (!isExportDeclaration(statement)) {
 			continue;
 		}
 
-		if (
-			!statement.exportClause ||
-			ts.isNamespaceExport(statement.exportClause)
-		) {
+		if (!statement.exportClause || isNamespaceExport(statement.exportClause)) {
 			const position = sourceFile.getLineAndCharacterOfPosition(
 				statement.getStart(sourceFile),
 			);
@@ -141,10 +135,10 @@ const checkWildcardExports = (
 const checkEntryPoint = (
 	root: string,
 	packageName: string,
-	program: ts.Program,
+	project: Project,
 	entryPath: string,
 ) => {
-	const checker = program.getTypeChecker();
+	const { checker, program } = project;
 	const failures: string[] = [];
 
 	if (!fs.existsSync(entryPath)) {
@@ -165,7 +159,7 @@ const checkEntryPoint = (
 
 	checkWildcardExports(root, sourceFile, failures);
 
-	const moduleSymbol = checker.getSymbolAtLocation(sourceFile);
+	const moduleSymbol = checker.getSymbolOfSourceFile(entryPath);
 
 	if (!moduleSymbol) {
 		failures.push(
@@ -176,22 +170,23 @@ const checkEntryPoint = (
 
 	for (const exportSymbol of checker.getExportsOfModule(moduleSymbol)) {
 		const symbol =
-			exportSymbol.flags & ts.SymbolFlags.Alias
+			exportSymbol.flags & SymbolFlags.Alias
 				? checker.getAliasedSymbol(exportSymbol)
 				: exportSymbol;
-		const name = exportSymbol.getName();
+		const { name } = exportSymbol;
+		const declarations = getDeclarations(project, symbol);
 
-		if (!hasDocComment(symbol)) {
+		if (!hasDocComment(declarations)) {
 			failures.push(
 				`${packageName}: export "${name}" must have a TSDoc comment on its declaration`,
 			);
 		}
 
 		if (
-			symbol.flags & ts.SymbolFlags.Value &&
-			hasCallableValueDeclaration(checker, symbol) &&
-			isDeclaredAsVariable(symbol) &&
-			!isRegularFunctionDeclaration(symbol)
+			symbol.flags & SymbolFlags.Value &&
+			hasCallableValueDeclaration(checker, symbol, declarations) &&
+			isDeclaredAsVariable(declarations) &&
+			!isRegularFunctionDeclaration(declarations)
 		) {
 			failures.push(
 				`${packageName}: export "${name}" must use a regular function declaration`,
@@ -202,7 +197,7 @@ const checkEntryPoint = (
 	return failures;
 };
 
-const checkPackage = (root: string, packageDir: string) => {
+const checkPackage = (api: API, root: string, packageDir: string) => {
 	const packageJsonPath = path.join(packageDir, "package.json");
 	const packageJson = readJson(packageJsonPath);
 	const entryPoints = getEntryPoints(packageJson);
@@ -211,19 +206,26 @@ const checkPackage = (root: string, packageDir: string) => {
 		return [];
 	}
 
-	const program = loadPackageProgram(packageDir);
+	const configPath = path.join(packageDir, "tsconfig.json");
+	const snapshot = api.createSnapshot({ openProjects: [configPath] });
+	const project = snapshot.getConfiguredProject(configPath);
+
+	if (!project) {
+		throw new Error(`Could not load ${formatPath(root, configPath)}`);
+	}
 
 	return entryPoints.flatMap(([subpath, target]) =>
 		checkEntryPoint(
 			root,
 			path.posix.join(packageJson.name, subpath),
-			program,
+			project,
 			path.join(packageDir, target),
 		),
 	);
 };
 
 const checkWorkspace = (root = process.cwd()) => {
+	using api = new API({ cwd: root });
 	const packagesDir = path.join(root, "packages");
 
 	return fs
@@ -232,7 +234,7 @@ const checkWorkspace = (root = process.cwd()) => {
 		.filter((packageDir) =>
 			fs.statSync(packageDir, { throwIfNoEntry: false })?.isDirectory(),
 		)
-		.flatMap((packageDir) => checkPackage(root, packageDir));
+		.flatMap((packageDir) => checkPackage(api, root, packageDir));
 };
 
 const run = () => {

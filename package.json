@@ -13,7 +13,7 @@
 		"bench:typecheck": "pnpm --filter benchmarks bench:typecheck",
 		"bench:http": "bun benchmarks/runtime/run.ts",
 		"test": "vitest run --typecheck",
-		"typecheck": "pnpm -r --parallel --no-bail --filter './packages/**' --filter ./declarations typecheck && tsc -p tsconfig.json --noEmit",
+		"typecheck": "pnpm -r --parallel --no-bail --filter './packages/**' --filter ./declarations --filter ./benchmarks typecheck && tsc -p tsconfig.json --noEmit",
 		"lint": "oxlint",
 		"lint:staged": "lint-staged",
 		"lint:unsafe": "oxlint --fix-dangerously",
@@ -38,8 +38,7 @@
 		"lint-staged": "17.6.0",
 		"oxfmt": "0.77.0",
 		"oxlint": "1.92.0",
-		"typescript": "^7.0.2",
-		"typescript-compiler-api": "npm:typescript@5.9.3",
+		"typescript": "7.1.0-beta",
 		"vitest": "5.1.0"
 	},
 	"lint-staged": {

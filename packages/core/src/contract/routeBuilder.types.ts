@@ -10,6 +10,7 @@ import type {
 	RouteRequestDefinition,
 } from "./routeDefinition.ts";
 import type { EmptyObject, Merge } from "../utils/typeUtils.ts";
+import type { PathParamNames } from "./path.ts";
 
 /** `omit` lists the builder methods that are no longer available. */
 export type BuilderState = {
@@ -112,10 +113,22 @@ export type JoinPrefix<
 		: `${TPrefix}${TPath}`
 	: TPath;
 
+// The server builder's `.static()` completes routes without request input, so
+// steps that add path params or request segments leave it out.
+type StaticWithPath<TPath> = [PathParamNames<TPath>] extends [never]
+	? never
+	: "static";
+
 export type WithPrefix<
 	TState extends BuilderState,
 	TPrefix extends AbsolutePath,
-> = NextState<TState, { prefix: JoinPrefix<TState["prefix"], TPrefix> }>;
+> = NextState<
+	TState,
+	{
+		prefix: JoinPrefix<TState["prefix"], TPrefix>;
+		omit: TState["omit"] | StaticWithPath<TPrefix>;
+	}
+>;
 
 // GET routes cannot define a body, so `get` and `body` exclude each other. A
 // method path includes the prefix, so no prefix can be added after it.
@@ -134,7 +147,8 @@ export type WithHttpMethod<
 			| TState["omit"]
 			| HttpMethodName
 			| "prefix"
-			| (TMethod extends "GET" ? "body" : never);
+			| (TMethod extends "GET" ? "body" : never)
+			| StaticWithPath<TPath>;
 	}
 >;
 
@@ -156,13 +170,16 @@ export type WithRequest<
 	TSchema,
 > = NextState<
 	TState,
-	{ request: AppendRequest<TState["request"], TKey, TSchema> }
+	{
+		omit: TState["omit"] | "static";
+		request: AppendRequest<TState["request"], TKey, TSchema>;
+	}
 >;
 
 export type WithBody<TState extends BuilderState, TSchema> = NextState<
 	TState,
 	{
-		omit: TState["omit"] | "get";
+		omit: TState["omit"] | "get" | "static";
 		request: Omit<TState["request"], "body"> & {
 			body: TState["request"] extends {
 				body: infer TBody extends readonly unknown[];

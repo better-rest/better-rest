@@ -364,13 +364,8 @@ export type HasDefinedResponses<TRoute> = TRoute extends {
 	: false;
 
 /** Routes with defined responses must return one of them; other routes may return any valid result. */
-export type AllowedHandlerResult<
-	TRoute extends RouteDefinition,
-	TContext extends object,
-> =
-	HasDefinedResponses<TRoute> extends true
-		? ReturnType<RouteHandler<TRoute, TContext>>
-		: unknown;
+export type AllowedHandlerResult<TRoute extends RouteDefinition> =
+	HasDefinedResponses<TRoute> extends true ? HandlerResult<TRoute> : unknown;
 
 /** Rejects invalid implicit response envelopes. */
 export type ValidHandlerResult<TRoute extends RouteDefinition, TResult> =

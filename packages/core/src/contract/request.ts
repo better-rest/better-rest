@@ -17,9 +17,7 @@ type RightMerge<TLeft, TRight> = Merge<Omit<TLeft, keyof TRight> & TRight>;
 export type InferSchema<
 	TSchema extends StandardSchemaV1,
 	TIO extends "input" | "output",
-> = TIO extends "input"
-	? StandardSchemaV1.InferInput<TSchema>
-	: StandardSchemaV1.InferOutput<TSchema>;
+> = NonNullable<TSchema["~standard"]["types"]>[TIO];
 
 // Inputs must satisfy every schema, while outputs are shallow-merged in order.
 type CombineSchemas<
@@ -31,16 +29,16 @@ type CombineSchemas<
 type InferSchemas<
 	TSchemas extends readonly StandardSchemaV1[],
 	TIO extends "input" | "output",
-> = TSchemas extends readonly [
-	infer TFirst extends StandardSchemaV1,
-	...infer TRest extends readonly StandardSchemaV1[],
-]
-	? TRest extends readonly []
-		? InferSchema<TFirst, TIO>
-		: CombineSchemas<InferSchema<TFirst, TIO>, InferSchemas<TRest, TIO>, TIO>
-	: TSchemas extends readonly (infer TSchema extends StandardSchemaV1)[]
-		? InferSchema<TSchema, TIO>
-		: never;
+> = TSchemas extends readonly [infer TOnly extends StandardSchemaV1]
+	? InferSchema<TOnly, TIO>
+	: TSchemas extends readonly [
+				infer TFirst extends StandardSchemaV1,
+				...infer TRest extends readonly StandardSchemaV1[],
+		  ]
+		? CombineSchemas<InferSchema<TFirst, TIO>, InferSchemas<TRest, TIO>, TIO>
+		: TSchemas extends readonly (infer TSchema extends StandardSchemaV1)[]
+			? InferSchema<TSchema, TIO>
+			: never;
 
 type RequestSegment = "query" | "params" | "headers";
 
@@ -80,35 +78,38 @@ type ParamsPath<E> = E extends { path: infer TPath extends string }
 		: undefined;
 
 // Dynamic path segments without a params schema are received as strings.
-type PathParamsRequest<E> = [PathParamNames<ParamsPath<E>>] extends [never]
-	? EmptyObject
-	: {
-			params: readonly [
-				StandardSchemaV1<{ [TName in PathParamNames<ParamsPath<E>>]: string }>,
-			];
-		};
+type ImplicitParamNames<E, TRequest> = TRequest extends { params: unknown }
+	? never
+	: PathParamNames<ParamsPath<E>>;
 
-type RequestWithPathParams<E> =
-	DefinedRequest<E> extends { params: readonly StandardSchemaV1[] }
-		? DefinedRequest<E>
-		: DefinedRequest<E> & PathParamsRequest<E>;
+type InferRequestWith<
+	TRequest,
+	TParamNames,
+	TIO extends "input" | "output",
+	TEmpty,
+> = [keyof TRequest | TParamNames] extends [never]
+	? TEmpty
+	: Merge<
+			InferRequestSegments<TRequest, TIO> &
+				([TParamNames] extends [never]
+					? unknown
+					: { params: { [TName in TParamNames & string]: string } }) &
+				(TRequest extends { body: infer TBody }
+					? InferRequestBody<TBody, TIO>
+					: unknown)
+		>;
 
 /** Infers each defined request segment, or `TEmpty` when none is defined. */
 type InferRequestFor<
 	E extends { request?: RouteRequestDefinition },
 	TIO extends "input" | "output",
 	TEmpty,
-> =
-	RequestWithPathParams<E> extends infer TRequest
-		? [Extract<keyof TRequest, RequestSegment | "body">] extends [never]
-			? TEmpty
-			: Merge<
-					InferRequestSegments<TRequest, TIO> &
-						(TRequest extends { body: infer TBody }
-							? InferRequestBody<TBody, TIO>
-							: unknown)
-				>
-		: never;
+> = InferRequestWith<
+	DefinedRequest<E>,
+	ImplicitParamNames<E, DefinedRequest<E>>,
+	TIO,
+	TEmpty
+>;
 
 type PartialKeys<T, TKey extends keyof T> = Merge<
 	Omit<T, TKey> & Partial<Pick<T, TKey>>
@@ -121,34 +122,69 @@ export type ExtraHeaders = { [name: Lowercase<string>]: unknown };
 // the client's `headers` always provide are optional. The extra headers are
 // added after `PartialKeys`, whose `Omit` would drop the defined names into
 // the index signature.
-type WithCallHeaders<T, TOptionalKeys extends PropertyKey> = T extends {
-	headers: infer H;
-}
-	? Omit<T, "headers"> & {
-			headers: PartialKeys<H, Extract<keyof H, TOptionalKeys>> & ExtraHeaders;
-		}
-	: Merge<T & { headers?: ExtraHeaders }>;
+type CallHeaders<THeaders, TOptionalKeys extends PropertyKey> = [
+	Extract<keyof THeaders, TOptionalKeys>,
+] extends [never]
+	? THeaders & ExtraHeaders
+	: PartialKeys<THeaders, Extract<keyof THeaders, TOptionalKeys>> &
+			ExtraHeaders;
+
+type CallSegment<
+	TRequest,
+	TKey extends keyof TRequest,
+	TOptionalKeys extends PropertyKey,
+> = TKey extends "headers"
+	? CallHeaders<TRequest[TKey], TOptionalKeys>
+	: TRequest[TKey];
 
 // A query or headers segment without required fields may be omitted, since
 // the server always receives at least `{}`.
-type OmittableSegments<T> = {
-	[TKey in keyof T]: TKey extends "query" | "headers"
-		? {} extends T[TKey]
-			? TKey
-			: never
-		: never;
-}[keyof T];
+type IsOmittable<
+	TRequest,
+	TKey extends keyof TRequest,
+	TOptionalKeys extends PropertyKey,
+> = TKey extends "query" | "headers"
+	? {} extends CallSegment<TRequest, TKey, TOptionalKeys>
+		? true
+		: false
+	: false;
 
-/** The request a client sends. Routes without request input take only headers. */
+/**
+ * The request a client sends, with `TFields` added. Routes without request
+ * input take only headers.
+ */
 export type ClientRequestForDefinition<
 	E extends RouteDefinition,
 	TOptionalKeys extends PropertyKey = never,
-> =
-	InferRequestFor<E, "input", {}> extends infer TRequest
-		? WithCallHeaders<TRequest, TOptionalKeys> extends infer T
-			? PartialKeys<T, OmittableSegments<T>>
-			: never
-		: never;
+	TFields = unknown,
+> = CallRequest<InferRequestFor<E, "input", {}>, TOptionalKeys, TFields>;
+
+type CallRequest<TRequest, TOptionalKeys extends PropertyKey, TFields> = Merge<
+	{
+		[
+			TKey in keyof TRequest as IsOmittable<
+				TRequest,
+				TKey,
+				TOptionalKeys
+			> extends true
+				? never
+				: TKey
+		]: CallSegment<TRequest, TKey, TOptionalKeys>;
+	} & {
+		[
+			TKey in keyof TRequest as IsOmittable<
+				TRequest,
+				TKey,
+				TOptionalKeys
+			> extends true
+				? TKey
+				: never
+		]?: CallSegment<TRequest, TKey, TOptionalKeys>;
+	} & ("headers" extends keyof TRequest
+			? unknown
+			: { headers?: ExtraHeaders }) &
+		TFields
+>;
 
 export type ServerRequest<E extends { request?: RouteRequestDefinition }> =
 	InferRequestFor<E, "output", EmptyObject>;

@@ -1,3 +1,4 @@
+import type { FetchOptions } from "@rest-rpc/core";
 import type {
 	DataTag,
 	InfiniteData,
@@ -44,7 +45,13 @@ type DefinedRequest<F extends ClientRoute> = Exclude<
 	undefined
 >;
 
-type RouteDataFor<F extends ClientRoute> = Awaited<ReturnType<F>>;
+// Client calls resolve with a response, never a promise, so the data is read
+// from the returned promise without `Awaited`.
+type RouteDataFor<F extends ClientRoute> = F extends (
+	...args: never
+) => Promise<infer TData>
+	? TData
+	: never;
 
 // The conditional keeps editors from displaying this alias instead of the resolved union.
 type RouteErrorFor<F extends ClientRoute> =
@@ -78,16 +85,10 @@ type StreamedQueryDataFor<F extends ClientRoute> = [
 	? never
 	: Array<RouteStreamChunk<F>>;
 
-// The fetch options of a call.
-type RouteFetchOptions<F extends ClientRoute> =
-	NonNullable<RouteInput<F>> extends { fetchOptions?: infer TFetchOptions }
-		? NonNullable<TFetchOptions>
-		: never;
+// The fetch options of a call, the same for every route. Queries pass their
+// own abort signal.
+type QueryFetchOptions = Omit<FetchOptions, "signal">;
 
-type QueryFetchOptions<F extends ClientRoute> = Omit<
-	RouteFetchOptions<F>,
-	"signal"
->;
 type WithFetchOptions<T, TFetchOptions> = T & { fetchOptions?: TFetchOptions };
 
 // `TRequest` is the request, or the function that returns it for a page.
@@ -108,7 +109,7 @@ type QueryOptionsFor<
 	> & {
 		queryKey?: QueryKey;
 	} & RequestOption<F, DefinedRequest<F>, TSkip>,
-	QueryFetchOptions<F>
+	QueryFetchOptions
 >;
 
 // The `F extends ClientRoute` conditionals of the result types keep editors
@@ -131,7 +132,7 @@ type MutationOptionsFor<F extends ClientRoute> = WithFetchOptions<
 		MutationOptions<RouteDataFor<F>, RouteErrorFor<F>, RouteRequestValue<F>>,
 		"mutationFn"
 	>,
-	RouteFetchOptions<F>
+	FetchOptions
 >;
 
 type MutationOptionsResultFor<F extends ClientRoute> = F extends ClientRoute
@@ -167,7 +168,7 @@ type InfiniteQueryOptionsFor<
 			TSkip
 		> &
 		([TInitialPageParam] extends [TPageParam] ? unknown : never),
-	QueryFetchOptions<F>
+	QueryFetchOptions
 >;
 
 type InfiniteQueryOptionsResultFor<
@@ -252,7 +253,7 @@ type StreamedSimpleQueryArgs<
 	WithFetchOptions<
 		StreamedQuerySimpleOptions<F, TSelectedData> &
 			RequestOption<F, DefinedRequest<F>>,
-		QueryFetchOptions<F>
+		QueryFetchOptions
 	>
 >;
 
@@ -264,7 +265,7 @@ type StreamedReducedQueryArgs<
 	WithFetchOptions<
 		StreamedQueryReducedOptions<F, TData, TSelectedData> &
 			RequestOption<F, DefinedRequest<F>>,
-		QueryFetchOptions<F>
+		QueryFetchOptions
 	>
 >;
 

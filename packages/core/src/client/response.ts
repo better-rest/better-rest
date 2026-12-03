@@ -29,6 +29,14 @@ import {
 
 type ClientRouteFunction = (...args: never[]) => Promise<unknown>;
 
+// Client calls resolve with a response, never a promise, so the response is
+// read from the returned promise without `Awaited`.
+type ResolvedResponse<T extends ClientRouteFunction> = T extends (
+	...args: never
+) => Promise<infer TResponse>
+	? TResponse
+	: never;
+
 // A route, a client route function, or a tree of either.
 export type ClientTypeSource =
 	| Contract
@@ -56,7 +64,7 @@ type DefinedErrorsOf<TError> = TError extends unknown
  */
 export type InferClientResponse<T extends ClientTypeSource> =
 	T extends ClientRouteFunction
-		? Awaited<ReturnType<T>>
+		? ResolvedResponse<T>
 		: T extends { readonly "~restrpc": infer TRoute extends RouteDefinition }
 			? DefinedClientResponse<TRoute>
 			: {
@@ -113,7 +121,7 @@ export type DefinedErrorIn<T extends ClientTypeSource> = T extends
  */
 export type InferClientStreamData<T extends ClientTypeSource> =
 	T extends ClientRouteFunction
-		? StreamDataOf<Awaited<ReturnType<T>>>
+		? StreamDataOf<ResolvedResponse<T>>
 		: T extends { readonly "~restrpc": infer TRoute extends RouteDefinition }
 			? StreamDataOf<DefinedClientResponse<TRoute>>
 			: {

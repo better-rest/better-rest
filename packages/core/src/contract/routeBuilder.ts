@@ -163,6 +163,10 @@ export interface RouteBuilderKind extends BuilderKind {
 		: never;
 }
 
+// The `[T] extends [unknown] ? ... : never` return types wait for the call's
+// type arguments. Without them, TypeScript also instantiates the return type
+// for each builder state alone, which only shared builders such as `route`
+// reuse, so methods mostly called on a route's own builder defer it.
 /** Immutable route builder whose methods return a new builder typed by `TKind`. */
 export class RouteBuilder<
 	TState extends BuilderState = RootBuilderState,
@@ -259,17 +263,18 @@ export class RouteBuilder<
 	}
 
 	/** Declares the metadata shape that `.meta()` values must match, whose types win for keys already in it. @see {@link https://rest-rpc.vercel.app/docs/middleware#metadata} */
-	$meta<TShape extends object>(): BuilderFor<
-		TKind,
-		WithMetaShape<TState, TShape>
-	> {
+	$meta<TShape extends object>(): [TShape] extends [unknown]
+		? BuilderFor<TKind, WithMetaShape<TState, TShape>>
+		: never {
 		return this as never;
 	}
 
 	/** Adds metadata matching the declared shape, shallow-merged with earlier metadata. @see {@link https://rest-rpc.vercel.app/docs/middleware#metadata} */
 	meta<const TMeta extends Partial<TState["metaShape"]>>(
 		meta: TMeta,
-	): BuilderFor<TKind, WithMeta<TState, TMeta>> {
+	): [TMeta] extends [unknown]
+		? BuilderFor<TKind, WithMeta<TState, TMeta>>
+		: never {
 		const state = defaultRouteState(this["~restrpc"]);
 		return this.clone({
 			...state,
@@ -297,7 +302,9 @@ export class RouteBuilder<
 			AfterRawResponseCheck<TState> &
 			NewStatusCheck<TState, TOptions>,
 		options?: TOptions & LowercaseHeadersOptionCheck<TOptions>,
-	): BuilderFor<TKind, WithResponse<TState, { body: TSchema }, TOptions>>;
+	): [TSchema] extends [unknown]
+		? BuilderFor<TKind, WithResponse<TState, { body: TSchema }, TOptions>>
+		: never;
 	/** Defines a successful Server-Sent Event stream response with `sse(schema)`. The status defaults to 200. @see {@link https://rest-rpc.vercel.app/docs/server-sent-events} */
 	response<
 		const TSchema extends StandardSchemaV1,
@@ -307,14 +314,18 @@ export class RouteBuilder<
 			AfterRawResponseCheck<TState> &
 			NewStatusCheck<TState, TOptions>,
 		options?: TOptions & LowercaseHeadersOptionCheck<TOptions>,
-	): BuilderFor<TKind, WithResponse<TState, { sse: TSchema }, TOptions>>;
+	): [TSchema] extends [unknown]
+		? BuilderFor<TKind, WithResponse<TState, { sse: TSchema }, TOptions>>
+		: never;
 	/** Defines a successful response without a body. The status defaults to 200. @see {@link https://rest-rpc.vercel.app/docs/route-builder#defined-responses} */
 	response<const TOptions extends ResponseOptions | undefined = undefined>(
 		options?: TOptions &
 			LowercaseHeadersOptionCheck<TOptions> &
 			AfterRawResponseCheck<TState> &
 			NewStatusCheck<TState, TOptions>,
-	): BuilderFor<TKind, WithResponse<TState, EmptyObject, TOptions>>;
+	): [TOptions] extends [unknown]
+		? BuilderFor<TKind, WithResponse<TState, EmptyObject, TOptions>>
+		: never;
 	/** Defines the route's only response as the Fetch `Response` its handler returns, sent as it is. @see {@link https://rest-rpc.vercel.app/docs/route-builder#raw-responses} */
 	response(
 		raw: RawResponse & RawResponseCheck<TState>,
@@ -344,7 +355,9 @@ export class RouteBuilder<
 	/** Adds an error defined with `routeError`. @see {@link https://rest-rpc.vercel.app/docs/errors#define-and-throw} */
 	error<const TDefinition extends AnyRouteErrorClass>(
 		definition: TDefinition,
-	): BuilderFor<TKind, WithError<TState, TDefinition>>;
+	): [TDefinition] extends [unknown]
+		? BuilderFor<TKind, WithError<TState, TDefinition>>
+		: never;
 	/** Adds an error, the same as adding `routeError(code, options)`. The status defaults to 400. @see {@link https://rest-rpc.vercel.app/docs/errors#define-and-throw} */
 	error<
 		const TCode extends string,
@@ -352,7 +365,9 @@ export class RouteBuilder<
 	>(
 		code: TCode,
 		options?: TOptions & LowercaseHeadersOptionCheck<TOptions>,
-	): BuilderFor<TKind, WithError<TState, RouteErrorClassFor<TCode, TOptions>>>;
+	): [TCode] extends [unknown]
+		? BuilderFor<TKind, WithError<TState, RouteErrorClassFor<TCode, TOptions>>>
+		: never;
 	error(
 		definitionOrCode: AnyRouteErrorClass | string,
 		options?: RouteErrorDefinitionOptions,

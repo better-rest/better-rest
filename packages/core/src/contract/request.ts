@@ -159,26 +159,42 @@ export type ClientRequestForDefinition<
 	TFields = unknown,
 > = CallRequest<InferRequestFor<E, "input", {}>, TOptionalKeys, TFields>;
 
-type CallRequest<TRequest, TOptionalKeys extends PropertyKey, TFields> = Merge<
+type OmittableKeys<TRequest, TOptionalKeys extends PropertyKey> = {
+	[TKey in keyof TRequest]: IsOmittable<
+		TRequest,
+		TKey,
+		TOptionalKeys
+	> extends true
+		? TKey
+		: never;
+}[keyof TRequest];
+
+type CallRequest<
+	TRequest,
+	TOptionalKeys extends PropertyKey,
+	TFields,
+> = CallRequestWith<
+	TRequest,
+	TOptionalKeys,
+	TFields,
+	OmittableKeys<TRequest, TOptionalKeys>
+>;
+
+// The remapped keys keep the modifiers of the request's own fields, such as an
+// optional body.
+type CallRequestWith<
+	TRequest,
+	TOptionalKeys extends PropertyKey,
+	TFields,
+	TOmittable,
+> = Merge<
 	{
 		[
-			TKey in keyof TRequest as IsOmittable<
-				TRequest,
-				TKey,
-				TOptionalKeys
-			> extends true
-				? never
-				: TKey
+			TKey in keyof TRequest as TKey extends TOmittable ? never : TKey
 		]: CallSegment<TRequest, TKey, TOptionalKeys>;
 	} & {
 		[
-			TKey in keyof TRequest as IsOmittable<
-				TRequest,
-				TKey,
-				TOptionalKeys
-			> extends true
-				? TKey
-				: never
+			TKey in keyof TRequest as TKey extends TOmittable ? TKey : never
 		]?: CallSegment<TRequest, TKey, TOptionalKeys>;
 	} & ("headers" extends keyof TRequest
 			? unknown

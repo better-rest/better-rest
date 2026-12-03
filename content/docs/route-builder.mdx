@@ -151,8 +151,10 @@ route
 - The response is sent as it is, without validation.
 - Returning a `Response` on any path makes the route's result untyped:
   `status: number` and `body: unknown`. Defined errors stay typed.
-- In a [contract](/docs/contract-first), declare it with
-  `.response(raw({ description }))`.
+- Declare it with `.response(raw({ description }))` to describe it in
+  [OpenAPI](/docs/tooling/openapi) and leave the route out of
+  [MCP tools](/docs/tooling/mcp-tools), whose results are JSON. A
+  [contract](/docs/contract-first) route has to declare it.
 
 ## Static Responses
 

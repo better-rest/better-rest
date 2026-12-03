@@ -15,6 +15,12 @@ and switching later doesn't change them:
 See [Framework Integration](/docs/server/framework-integration) for the last
 two.
 
+A server doesn't have to be made only of rest-rpc routes. A rest-rpc route is
+worth it when a typed client calls it, or it belongs in
+[OpenAPI](/docs/tooling/openapi) or [MCP](/docs/tooling/mcp-tools). Pages,
+files and other libraries' handlers, such as an MCP server, can be served next
+to the app by the runtime or the framework.
+
 ## Create an App
 
 <Tabs>
@@ -50,7 +56,8 @@ createServer(createApp(router)).listen(3000);
 ### Bun
 
 The app is `{ fetch, routes }`, which Bun serves as a default export, using
-its own router for `routes`. To set other Bun options, spread it:
+its own router for `routes`. To set other Bun options or serve other routes,
+spread it:
 
 ```ts
 const app = createApp(router);
@@ -58,9 +65,16 @@ const app = createApp(router);
 Bun.serve({
 	...app,
 	port: 8080,
-	routes: { ...app.routes, "/health": new Response("ok") },
+	routes: {
+		...app.routes,
+		"/": new Response(Bun.file("public/index.html")),
+		"/robots.txt": new Response("User-agent: *\nDisallow: /api/\n"),
+	},
 });
 ```
+
+Bun answers the routes added next to `app.routes` itself, so the app's
+interceptors and middleware don't run for them.
 
 ### Node
 

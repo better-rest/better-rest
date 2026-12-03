@@ -4,8 +4,9 @@ description: Run code around every request the app serves.
 ---
 
 An interceptor wraps every request, for app-wide work such as API keys, CORS,
-rate limits or logging. For per-route logic with typed context, use
-[middleware](/docs/middleware).
+rate limits or logging. It runs before the request is validated, so it can
+reject a request early. For per-route logic with typed input and context, use
+[middleware](/docs/middleware#middleware-or-interceptor).
 
 ```ts
 import { createApp, interceptor } from "@rest-rpc/server";

@@ -30,6 +30,7 @@ OpenAPI operation and a tool for MCP servers and agent SDKs. Below are the commo
 - [Interceptors](#interceptors)
 - [Node](#node)
 - [Frameworks](#frameworks)
+- [Routes Outside rest-rpc](#routes-outside-rest-rpc)
 - [Browser Clients](#browser-clients)
 - [Client Options](#client-options)
 - [TanStack Query](#tanstack-query)
@@ -407,16 +408,20 @@ console.log(body.publishedAt instanceof Date); // true
 
 ## Raw and Static Responses
 
-Return a Fetch `Response` for what the builder can't describe, such as a
-redirect. A response that never changes is `.static()`, built once at startup.
+A route answers with a typed body, or with `respond()` for other statuses,
+headers and content types. Return a Fetch `Response` for what the builder
+can't describe, such as a redirect, and declare it with `raw()` so OpenAPI
+describes it and MCP tools leave the route out. A response that never changes
+is `.static()`, built once at startup.
 
 See [Raw Responses](https://rest-rpc.vercel.app/docs/route-builder#raw-responses)
 
 ```ts
-import { route } from "@rest-rpc/server";
+import { raw, route } from "@rest-rpc/server";
 
 const download = route
 	.get("/images/:id")
+	.response(raw({ description: "Redirects to the image on the CDN" }))
 	.handler(({ params }) =>
 		Response.redirect(`https://cdn.example.com/${params.id}`, 302),
 	);
@@ -426,10 +431,11 @@ const health = route.get("/health").static({ ok: true });
 
 ## Interceptors
 
-Interceptors run around every request, for app-wide work such as logging, API
-keys or CORS.
+Interceptors run around every request before it's validated, for app-wide
+work such as logging, API keys, CORS or rate limits. Work that needs a route's
+typed input or adds context is middleware.
 
-See [Interceptors](https://rest-rpc.vercel.app/docs/server/interceptors)
+See [Middleware or Interceptor](https://rest-rpc.vercel.app/docs/middleware#middleware-or-interceptor)
 
 ```ts
 import { createApp, interceptor, onError, route } from "@rest-rpc/server";
@@ -484,6 +490,32 @@ app.all("/api/*", async (c) => {
 });
 
 export default app;
+```
+
+## Routes Outside rest-rpc
+
+A rest-rpc route is worth it when a typed client calls it, or it belongs in
+OpenAPI or MCP. Serve pages, files and other libraries' handlers, such as an
+MCP server, next to the app with the runtime or framework. The app's
+interceptors and middleware don't run for them.
+
+See [Serving Routes](https://rest-rpc.vercel.app/docs/server/overview#bun)
+
+```ts
+// server.ts
+import { createApp } from "@rest-rpc/server";
+import { router } from "./router.ts";
+
+const app = createApp(router);
+
+Bun.serve({
+	...app,
+	routes: {
+		...app.routes,
+		"/": new Response(Bun.file("public/index.html")),
+		"/robots.txt": new Response("User-agent: *\nDisallow: /api/\n"),
+	},
+});
 ```
 
 ## Browser Clients

@@ -53,6 +53,8 @@ export type {
 	ResponseDefinition,
 	ResponseHeadersSchema,
 	ServerResponse,
+	ServerResponseBody,
+	ServerResponseHeaders,
 } from "./response.ts";
 export {
 	contractRouteEntries,

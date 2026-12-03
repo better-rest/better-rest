@@ -6,7 +6,8 @@ import type {
 	RawResponses,
 	RouteDefinition,
 	ServerRequest,
-	ServerResponse,
+	ServerResponseBody,
+	ServerResponseHeaders,
 } from "@rest-rpc/core/contract";
 import type { StandardSchemaV1 } from "@rest-rpc/core/standard-schema";
 import type {
@@ -185,12 +186,6 @@ type WithSseItems<T> =
 		? AsyncIterable<TItem | SseServerEvent<TItem>>
 		: T;
 
-type WithSseServerEvents<T> = T extends {
-	body: AsyncIterable<unknown>;
-}
-	? Omit<T, "body"> & { body: WithSseItems<T["body"]> }
-	: T;
-
 type DefinedStatus<TRoute extends RouteDefinition> = Extract<
 	keyof TRoute["responses"],
 	number
@@ -202,36 +197,34 @@ type DefaultStatus<TRoute extends RouteDefinition> =
 		? Extract<DefinedStatus<TRoute>, 200>
 		: DefinedStatus<TRoute>;
 
-type RespondFor<TRoute extends RouteDefinition, TResponse> = TResponse extends {
-	status: infer TStatus extends number;
-}
-	? ResponseEnvelope<
-			TResponse extends { body: infer TBody } ? TBody : undefined,
-			Omit<TResponse, "status" | "body"> &
-				(TStatus extends DefaultStatus<TRoute>
-					? { status?: TStatus }
-					: { status: TStatus })
-		>
-	: never;
-
-// Handlers may return the body of a route's only defined response directly,
-// unless that response has several media types to select from.
-type PlainResponseBody<TRoute extends RouteDefinition> =
-	ServerResponse<TRoute> extends infer TResponse
-		? IsUnion<TResponse> extends true
-			? never
-			: TResponse extends { body: infer TBody }
-				? WithSseItems<TBody>
-				: undefined | void
+// The `respond()` results a handler may return, one for each defined status.
+type RespondResults<TRoute extends RouteDefinition> = {
+	[TStatus in keyof TRoute["responses"]]: TStatus extends number
+		? ResponseEnvelope<
+				WithSseItems<ServerResponseBody<TRoute["responses"][TStatus]>>,
+				ServerResponseHeaders<TRoute["responses"][TStatus]> &
+					(TStatus extends DefaultStatus<TRoute>
+						? { status?: TStatus }
+						: { status: TStatus })
+			>
 		: never;
+}[keyof TRoute["responses"]];
+
+// Handlers may return the body of a route's only defined response directly.
+type PlainResponseBody<TRoute extends RouteDefinition> =
+	IsUnion<DefinedStatus<TRoute>> extends true
+		? never
+		: TRoute["responses"][DefinedStatus<TRoute>] extends infer TResponse
+			? TResponse extends { body: unknown } | { sse: unknown }
+				? WithSseItems<ServerResponseBody<TResponse>>
+				: undefined | void
+			: never;
 
 // Routes defined with `raw()` describe every status, and return a `Response`.
 type HandlerResult<TRoute extends RouteDefinition> = MaybePromise<
 	number extends DefinedStatus<TRoute>
 		? Response
-		:
-				| RespondFor<TRoute, WithSseServerEvents<ServerResponse<TRoute>>>
-				| PlainResponseBody<TRoute>
+		: RespondResults<TRoute> | PlainResponseBody<TRoute>
 >;
 
 /**

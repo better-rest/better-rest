@@ -87,6 +87,16 @@ type ServerBody<TResponse> =
 			? never
 			: AsyncIterable<InferOptional<SseSchema<TResponse>, "input">>);
 
+/** The body a handler produces for a defined response, or `undefined` without one. */
+export type ServerResponseBody<TResponse> =
+	HasBody<TResponse> extends false ? undefined : ServerBody<TResponse>;
+
+/** The `headers` field a handler provides for a defined response, or `unknown` without a headers schema. */
+export type ServerResponseHeaders<TResponse> = ResponseHeadersMetadata<
+	TResponse,
+	"input"
+>;
+
 type ClientBody<TResponse> =
 	| InferOptional<BodySchema<TResponse>, "output">
 	| ([SseSchema<TResponse>] extends [never]

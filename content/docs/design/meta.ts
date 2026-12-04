@@ -1,6 +1,6 @@
 import { defineMeta } from "blume";
 
 export default defineMeta({
-	pages: ["type-safety", "architecture"],
+	pages: ["type-safety", "architecture", "comparison"],
 	title: "Design",
 });

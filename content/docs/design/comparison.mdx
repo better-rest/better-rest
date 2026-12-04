@@ -1,0 +1,80 @@
+---
+title: Comparison
+description: How rest-rpc differs from oRPC, Hono, Elysia and tRPC, and when to pick one of them instead.
+---
+
+rest-rpc is a typed HTTP framework. A route reads like a route in any HTTP
+framework, and the builder adds what's usually written by hand around it:
+validation, responses, typed errors, and a client that knows all of them.
+
+## Why rest-rpc
+
+- **Just HTTP.** Methods, paths, params, query, headers and statuses are
+  declared on the route, so there's no RPC model to learn and any HTTP client
+  can call it.
+- **Primitives over features.** rest-rpc ships what needs the route's types:
+  validation, typed errors, the client, TanStack Query options, OpenAPI and MCP
+  tools. Authentication, caching and logging are a few lines of middleware.
+- **Fits what you have.** Serve routes with `createApp`, or from Hono, Express
+  or Fastify. It works with the runtime's own `Request` and `Response`, and has
+  no server abstraction of its own.
+
+## oRPC
+
+rest-rpc's API is closely inspired by oRPC: the builder, typed errors,
+middleware with `next()` and contract-first all come from there, and moving an
+oRPC app is mostly mechanical. The difference is the model. oRPC is RPC first,
+with REST through a separate OpenAPI handler and one input per procedure.
+rest-rpc is HTTP first, with params, query, headers and body apart, and a
+smaller API.
+
+Pick oRPC for a more mature project, a larger ecosystem of integrations, or
+transports other than HTTP.
+
+## Hono and Elysia
+
+Both are mature and more opinionated, and each is the whole server: you build
+the app in it. Hono runs everywhere and ships many middleware. Elysia is built
+for Bun and compiles handlers ahead of time. rest-rpc can be the whole server
+too, or run inside one of them.
+
+## tRPC
+
+tRPC has the same idea of a client typed from the server, over its own
+protocol rather than REST. oRPC covers the same ground and more.
+
+## Performance
+
+The tables below are read from the
+[benchmark repository](https://github.com/simoalanne/rest-rpc-benchmarks) when
+these docs are built. Its README describes how each is measured.
+
+### HTTP
+
+Every framework validates each input with a schema that accepts any value, so
+the numbers measure the frameworks rather than a schema library. The rows named
+after a runtime are its own server, with no framework and no validation.
+
+<BenchmarkResults name="http" />
+
+Differences under about 5% are within run-to-run noise.
+
+### Type-Checking
+
+<BenchmarkResults name="typecheck" />
+
+rest-rpc's types carry more per route than oRPC's: params, query, headers and
+body apart, and a response per status and error.
+
+### Bundle Size
+
+<BenchmarkResults name="bundle" />
+
+## When to Pick Something Else
+
+- You want a mature project with a large community and long-term guarantees.
+  rest-rpc is a small project before 1.0.
+- You need WebSockets or a transport other than HTTP. oRPC and tRPC support
+  them.
+- You want ready-made middleware for authentication, CORS or rate limiting.
+  Hono ships them, and Elysia has official plugins.

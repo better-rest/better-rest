@@ -1,5 +1,12 @@
 # @rest-rpc/server
 
+## 0.9.2
+
+### Patch Changes
+
+- acd380d: The functions in `createApp()`'s `routes` and the `handle` of route handlers return the response directly when the route has nothing to wait for, so their return types are `Response | Promise<Response>`, and `void | Promise<void>` for Node route handlers. `app.fetch` still returns a promise. Code that chains `.then()` or `.catch()` on their result should `await` it instead.
+- acd380d: Requests do less work. A route without a body schema whose schemas, middleware and handler are synchronous responds without creating promises. Request headers are copied for body decoding only when the app has custom body codecs, and queries without encoded characters are parsed without `URLSearchParams`.
+
 ## 0.9.1
 
 ### Patch Changes

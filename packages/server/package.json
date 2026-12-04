@@ -1,6 +1,6 @@
 {
 	"name": "@rest-rpc/server",
-	"version": "0.9.1",
+	"version": "0.9.2",
 	"description": "Type-safe HTTP routes that are server handlers, typed clients, and MCP server and agent SDK tools, for Fetch and Node runtimes.",
 	"keywords": [
 		"agent-tools",

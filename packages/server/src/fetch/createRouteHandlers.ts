@@ -1,6 +1,5 @@
 import type { HttpMethod } from "@rest-rpc/core/contract";
 import type { EmptyObject, MaybePromise } from "@rest-rpc/core/utils";
-import { toPromise } from "../pipeline/maybePromise.ts";
 import { compileRouteTree, type ResponseWriter } from "../pipeline/dispatch.ts";
 import type {
 	CatchAllHandleOptions,
@@ -106,12 +105,12 @@ export function createRouteHandlers<TRouter extends RuntimeImplementationTree>(
 				respondTo(
 					request,
 					staticResponse !== undefined
-						? toPromise(() => handle(request, ...handleOptions))
+						? Promise.resolve(handle(request, ...handleOptions))
 						: (interceptors?.length
 								? intercept(interceptors, request, definition, [], (current) =>
-										toPromise(() => handle(current, ...handleOptions)),
+										Promise.resolve(handle(current, ...handleOptions)),
 									)
-								: toPromise(() => handle(request, ...handleOptions))
+								: Promise.resolve(handle(request, ...handleOptions))
 							).catch((error: unknown) => {
 								if (error instanceof RouteError) return errorResponse(error);
 								throw error;
@@ -123,7 +122,7 @@ export function createRouteHandlers<TRouter extends RuntimeImplementationTree>(
 
 /**
  * A Fetch route with its definition, for the interceptors of an app. Its
- * `handle` responds synchronously when the route can, and may throw.
+ * `handle` responds synchronously when the route can, and never throws.
  */
 export type CompiledFetchRoute = Omit<FetchRoute<object>, "handle"> & {
 	definition: InterceptedRoute;

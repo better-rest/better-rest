@@ -1,6 +1,5 @@
 import type { HttpMethod } from "@rest-rpc/core/contract";
 import type { EmptyObject, MaybePromise } from "@rest-rpc/core/utils";
-import { toPromise } from "../pipeline/maybePromise.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { compileRouteTree, type ResponseWriter } from "../pipeline/dispatch.ts";
 import type {
@@ -30,7 +29,7 @@ import {
 
 /**
  * A Node route, its definition, and whether it was completed with `.static()`.
- * Its `handle` finishes synchronously when the route can, and may throw.
+ * Its `handle` finishes synchronously when the route can, and never throws.
  */
 export type CompiledNodeRoute = Omit<NodeRoute<object>, "handle"> & {
 	isStatic: boolean;
@@ -157,7 +156,7 @@ const toNodeRoutes = (
 			return {
 				...route,
 				handle: (request, response, ...handleOptions) =>
-					toPromise(() => handle(request, response, ...handleOptions)),
+					Promise.resolve(handle(request, response, ...handleOptions)),
 			};
 		}
 		return {
@@ -165,9 +164,9 @@ const toNodeRoutes = (
 			handle: (request, response, ...handleOptions) =>
 				(interceptors?.length
 					? intercept(interceptors, request, response, definition, () =>
-							toPromise(() => handle(request, response, ...handleOptions)),
+							Promise.resolve(handle(request, response, ...handleOptions)),
 						)
-					: toPromise(() => handle(request, response, ...handleOptions))
+					: Promise.resolve(handle(request, response, ...handleOptions))
 				).catch((error: unknown) => {
 					if (error instanceof RouteError && !response.headersSent) {
 						return writeErrorResponse(response, error);

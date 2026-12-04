@@ -199,25 +199,18 @@ export function executeRoute(
 	implementation: RuntimeImplementation,
 	options: ExecuteRouteOptions,
 ): MaybePromise<RouteResult | Response> {
-	// Errors reject instead of being thrown through the callers, which V8
-	// makes several microseconds slower per request.
-	try {
-		const request = options.disableRequestValidation
-			? options.request
-			: validateRequestSegments(
-					implementation.route,
-					options.request,
-					options.headersValidated,
-				);
-		return mapMaybePromise(request, (segments) =>
-			mapMaybePromise(
-				invokeRoute(implementation, segments, options),
-				(result) => toRouteResult(implementation, result, options),
-			),
-		);
-	} catch (error) {
-		return Promise.reject(error);
-	}
+	const request = options.disableRequestValidation
+		? options.request
+		: validateRequestSegments(
+				implementation.route,
+				options.request,
+				options.headersValidated,
+			);
+	return mapMaybePromise(request, (segments) =>
+		mapMaybePromise(invokeRoute(implementation, segments, options), (result) =>
+			toRouteResult(implementation, result, options),
+		),
+	);
 }
 
 const invokeRoute = (
@@ -226,6 +219,8 @@ const invokeRoute = (
 	options: ExecuteRouteOptions,
 ): MaybePromise<unknown> => {
 	const { route } = implementation;
+	// A handler's error rejects here rather than in the dispatch, since V8
+	// makes throwing through more frames slower.
 	try {
 		return invokeWithMiddleware(
 			implementation.middleware,

@@ -1,7 +1,6 @@
 import type { AbsolutePath } from "@rest-rpc/core";
 import { joinPrefix, type HttpMethod } from "@rest-rpc/core/contract";
 import type { EmptyObject, MaybePromise } from "@rest-rpc/core/utils";
-import { toPromise } from "../pipeline/maybePromise.ts";
 import type {
 	RuntimeImplementationTree,
 	TreeInitialContext,
@@ -137,14 +136,14 @@ export function createApp(
 	const matchRequest = (request: Request): Match | undefined =>
 		matchRoute(request.method, request.url, mountPath);
 	// Static routes read no context, so the context function is not called.
-	// Errors are thrown or reject, `NOT_FOUND` included, so interceptors
+	// It never throws: errors reject, `NOT_FOUND` included, so interceptors
 	// observe them.
 	const serve = (
 		request: Request,
 		args: unknown[],
 		match: Match | undefined,
 	): MaybePromise<Response> => {
-		if (!match) throw new NotFound();
+		if (!match) return Promise.reject(new NotFound());
 		const { route, params } = match;
 		if (route.staticResponse) return route.handle(request);
 		// The matched params are passed on, so they are not parsed again.
@@ -173,16 +172,11 @@ export function createApp(
 					request,
 					match?.route.definition,
 					args,
-					(current) => toPromise(() => serve(current, args, match)),
+					(current) => Promise.resolve(serve(current, args, match)),
 				).catch(errorResponse),
 			);
 		}
-		let response: MaybePromise<Response>;
-		try {
-			response = serve(request, args, match);
-		} catch (error) {
-			response = errorResponse(error);
-		}
+		const response = serve(request, args, match);
 		return respondTo(
 			request,
 			response instanceof Promise ? response.catch(errorResponse) : response,

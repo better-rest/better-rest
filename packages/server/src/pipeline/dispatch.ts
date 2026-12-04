@@ -73,11 +73,10 @@ export type ResponseWriter<TTarget, TOut> = {
 };
 
 /**
- * Runs a route for a request routed to it and responds with the writer. Route
- * errors are thrown, or reject when the route is asynchronous, for
- * interceptors and the app to send. Routes without a body schema whose
- * schemas, middleware, handler and codecs are synchronous respond
- * synchronously.
+ * Runs a route for a request routed to it and responds with the writer.
+ * Routes without a body schema whose schemas, middleware, handler and codecs
+ * are synchronous respond synchronously. It never throws: route errors reject,
+ * for interceptors and the app to send.
  */
 export type Dispatch<TRequest, TTarget, TOut> = (
 	implementation: RuntimeImplementation,
@@ -152,56 +151,65 @@ const createDispatch = <TRequest extends object, TTarget, TOut>(
 		signal,
 		handleOptions,
 	) => {
-		const schemas = implementation.route.request;
-		// The URL is only read for the params of dynamic path segments and a
-		// defined query, and params a router attached to the request are used
-		// as-is.
-		let params: Record<string, string> | undefined;
-		if (pathParams.params.length > 0) {
-			params = handleOptions?.params
-				? assertPathParams(pathParams, handleOptions.params)
-				: (readAttachedPathParams(pathParams, request) ??
-					readPathParams(pathParams, readRequestPathname(reader.url(request))));
+		// Errors reject instead of being thrown, so callers handle a value or a
+		// promise, and V8 doesn't unwind them through the callers.
+		try {
+			const schemas = implementation.route.request;
+			// The URL is only read for the params of dynamic path segments and a
+			// defined query, and params a router attached to the request are used
+			// as-is.
+			let params: Record<string, string> | undefined;
+			if (pathParams.params.length > 0) {
+				params = handleOptions?.params
+					? assertPathParams(pathParams, handleOptions.params)
+					: (readAttachedPathParams(pathParams, request) ??
+						readPathParams(
+							pathParams,
+							readRequestPathname(reader.url(request)),
+						));
+			}
+
+			// The received headers are read once, for the headers schema and the codec.
+			let receivedHeaders: Record<string, string> | undefined;
+			const headers = schemas?.headers?.length
+				? withNormalizedContentType((receivedHeaders = reader.headers(request)))
+				: undefined;
+			const query = schemas?.query?.length
+				? parseQuery(
+						readRequestSearch(reader.url(request)),
+						implementation.queryArrayKeys,
+					)
+				: undefined;
+
+			const execute = (
+				body: unknown,
+				validHeaders: Record<string, string | undefined> | undefined,
+				headersValidated: boolean,
+			) =>
+				mapMaybePromise(
+					executeRoute(implementation, {
+						request: { params, query, headers: validHeaders, body },
+						signal,
+						headersValidated,
+						context: handleOptions?.context,
+						disableRequestValidation,
+						disableResponseValidation,
+					}),
+					(result) =>
+						writer.result(toHttpRouteResult(result, sse), target, codecs),
+				);
+
+			// Routes without a body schema ignore the request body and its content type.
+			if (!schemas?.body) return execute(undefined, headers, false);
+			return readBody(
+				implementation,
+				request,
+				{ headers, raw: receivedHeaders },
+				handleOptions,
+			).then((read) => execute(read.body, read.headers, read.headersValidated));
+		} catch (error) {
+			return Promise.reject(error);
 		}
-
-		// The received headers are read once, for the headers schema and the codec.
-		let receivedHeaders: Record<string, string> | undefined;
-		const headers = schemas?.headers?.length
-			? withNormalizedContentType((receivedHeaders = reader.headers(request)))
-			: undefined;
-		const query = schemas?.query?.length
-			? parseQuery(
-					readRequestSearch(reader.url(request)),
-					implementation.queryArrayKeys,
-				)
-			: undefined;
-
-		const execute = (
-			body: unknown,
-			validHeaders: Record<string, string | undefined> | undefined,
-			headersValidated: boolean,
-		) =>
-			mapMaybePromise(
-				executeRoute(implementation, {
-					request: { params, query, headers: validHeaders, body },
-					signal,
-					headersValidated,
-					context: handleOptions?.context,
-					disableRequestValidation,
-					disableResponseValidation,
-				}),
-				(result) =>
-					writer.result(toHttpRouteResult(result, sse), target, codecs),
-			);
-
-		// Routes without a body schema ignore the request body and its content type.
-		if (!schemas?.body) return execute(undefined, headers, false);
-		return readBody(
-			implementation,
-			request,
-			{ headers, raw: receivedHeaders },
-			handleOptions,
-		).then((read) => execute(read.body, read.headers, read.headersValidated));
 	};
 };
 

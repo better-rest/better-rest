@@ -13,15 +13,6 @@ type AwaitedAll<T extends readonly unknown[]> = {
 	readonly [K in keyof T]: Awaited<T[K]>;
 };
 
-/** Runs a step that may return or throw synchronously, as a promise. */
-export const toPromise = <T>(run: () => MaybePromise<T>): Promise<T> => {
-	try {
-		return Promise.resolve(run());
-	} catch (error) {
-		return Promise.reject(error);
-	}
-};
-
 /** Like `Promise.all`, but returns the values directly when none is a promise. */
 export const allMaybePromise = <T extends readonly unknown[] | []>(
 	values: T,

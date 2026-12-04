@@ -1,6 +1,5 @@
 import type { AbsolutePath } from "@rest-rpc/core";
 import type { EmptyObject, MaybePromise } from "@rest-rpc/core/utils";
-import { mapMaybePromise, toPromise } from "../pipeline/maybePromise.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { NotFound } from "../pipeline/errors.ts";
 import type { CreateRouteHandlersOptions } from "../pipeline/handleOptions.ts";
@@ -106,16 +105,19 @@ export function createApp(
 		response: ServerResponse,
 		match: ReturnType<typeof matchRoute>,
 	): MaybePromise<void> => {
-		// `NOT_FOUND` is thrown like other errors, so interceptors observe it.
-		if (!match) throw new NotFound();
+		// It never throws: `NOT_FOUND` rejects like other errors, so interceptors
+		// observe it.
+		if (!match) return Promise.reject(new NotFound());
 		const { route, params } = match;
 		// Static routes read no context, so the context function is not called.
 		if (route.isStatic || typeof context !== "function") {
 			return route.handle(request, response, { context, params });
 		}
-		return mapMaybePromise(context(request), (values) =>
-			route.handle(request, response, { context: values, params }),
-		);
+		return (async () =>
+			route.handle(request, response, {
+				context: await context(request),
+				params,
+			}))();
 	};
 
 	return async (request, response) => {
@@ -136,7 +138,7 @@ export function createApp(
 				request,
 				response,
 				match?.route.definition,
-				() => toPromise(() => serve(request, response, match)),
+				() => Promise.resolve(serve(request, response, match)),
 			);
 			// An interceptor that caught an error, or skipped `next()`, may have
 			// written nothing, which would leave the request open.

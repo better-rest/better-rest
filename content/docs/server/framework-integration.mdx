@@ -43,9 +43,7 @@ const app = express();
 for (const route of createRouteHandlers(router)) {
 	const method = route.method.toLowerCase() as
 		"get" | "post" | "put" | "patch" | "delete";
-	app[method](route.path, (req, res, next) => {
-		route.handle(req, res).catch(next);
-	});
+	app[method](route.path, (req, res) => route.handle(req, res));
 }
 ```
 
@@ -57,8 +55,11 @@ type RouteHandler = {
 	method: HttpMethod;
 	/** The full path, with params as `:name`. */
 	path: string;
-	/** On Node: `(req, res, options?) => Promise<void>`, writing to `res`. */
-	handle: (request: Request, options?: HandleOptions) => Promise<Response>;
+	/** On Node: `(req, res, options?) => void | Promise<void>`, writing to `res`. */
+	handle: (
+		request: Request,
+		options?: HandleOptions,
+	) => Response | Promise<Response>;
 	/** For `.static()` routes, the same response every time. */
 	staticResponse?: Response;
 };
@@ -156,8 +157,8 @@ When created, both take the same `interceptors`, `bodyCodecs`, validation and
 ## Errors and Interceptors
 
 - [Route errors](/docs/errors) are sent as error responses.
-- Anything else thrown rejects `handle` or the handler, so pass it to the
-  framework, as the Express examples do with `next`.
+- Anything else thrown rejects `handle` or the handler, for the framework's
+  error handling.
 - Framework middleware only sees the error response, not the error. To log
   errors, add [interceptors](/docs/server/interceptors), which run around each
   matched route:

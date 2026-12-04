@@ -205,6 +205,8 @@ export function createApp(
 	return {
 		// Bun routes requests the native routes do not match, such as ones with
 		// a trailing slash, here too, so they are served the same everywhere.
+		// Always a promise, unlike the route handlers, so `fetch` can stand in
+		// for the global `fetch`, whose type returns one.
 		fetch: async (request, ...args) => {
 			let match: Match | undefined;
 			try {

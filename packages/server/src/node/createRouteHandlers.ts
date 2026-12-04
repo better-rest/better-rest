@@ -29,16 +29,11 @@ import {
 
 /**
  * A Node route, its definition, and whether it was completed with `.static()`.
- * Its `handle` finishes synchronously when the route can, and never throws.
+ * Its `handle` never throws: errors reject.
  */
-export type CompiledNodeRoute = Omit<NodeRoute<object>, "handle"> & {
+export type CompiledNodeRoute = NodeRoute<object> & {
 	isStatic: boolean;
 	definition: InterceptedRoute;
-	handle: (
-		request: IncomingMessage,
-		response: ServerResponse,
-		...options: OptionsArgs<object, HandleOptions<object>>
-	) => MaybePromise<void>;
 };
 
 const nodeResponseWriter: ResponseWriter<ServerResponse, void> = {
@@ -119,7 +114,7 @@ export type NodeRoute<TContext extends object = EmptyObject> = {
 		request: IncomingMessage,
 		response: ServerResponse,
 		...options: OptionsArgs<TContext, HandleOptions<TContext>>
-	) => Promise<void>;
+	) => MaybePromise<void>;
 };
 
 /**
@@ -145,34 +140,31 @@ export type NodeRouteHandlersOptions = CreateRouteHandlersOptions & {
 
 // Route errors are written as error responses, and other thrown values reject
 // for the framework's error handling. Static routes skip interceptors, as in
-// `createApp`. `handle` always returns a promise, since callers chain on it.
+// `createApp`.
 const toNodeRoutes = (
 	router: RuntimeImplementationTree,
 	{ interceptors, ...options }: NodeRouteHandlersOptions,
-): (NodeRoute<object> & { isStatic: boolean })[] =>
+): CompiledNodeRoute[] =>
 	compileNodeRoutes(router, options).map((route) => {
 		const { definition, handle } = route;
-		if (route.isStatic) {
-			return {
-				...route,
-				handle: (request, response, ...handleOptions) =>
-					Promise.resolve(handle(request, response, ...handleOptions)),
-			};
-		}
+		if (route.isStatic) return route;
 		return {
 			...route,
-			handle: (request, response, ...handleOptions) =>
-				(interceptors?.length
+			handle: (request, response, ...handleOptions) => {
+				const handled = interceptors?.length
 					? intercept(interceptors, request, response, definition, () =>
 							Promise.resolve(handle(request, response, ...handleOptions)),
 						)
-					: Promise.resolve(handle(request, response, ...handleOptions))
-				).catch((error: unknown) => {
+					: handle(request, response, ...handleOptions);
+				// `handle` never throws, so only a promise can carry an error.
+				if (!(handled instanceof Promise)) return handled;
+				return handled.catch((error: unknown) => {
 					if (error instanceof RouteError && !response.headersSent) {
 						return writeErrorResponse(response, error);
 					}
 					throw error;
-				}),
+				});
+			},
 		};
 	});
 

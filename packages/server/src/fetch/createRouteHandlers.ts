@@ -49,7 +49,7 @@ export type FetchRoute<TContext extends object = EmptyObject> = {
 	readonly handle: (
 		request: Request,
 		...options: OptionsArgs<TContext, HandleOptions<TContext>>
-	) => Promise<Response>;
+	) => MaybePromise<Response>;
 	/**
 	 * The response of a route completed with `.static()`, for routers that
 	 * serve a `Response` as is. It is `undefined` for other routes.
@@ -79,6 +79,13 @@ export type FetchRouteHandlersOptions = CreateRouteHandlersOptions & {
 	interceptors?: readonly Interceptor[];
 };
 
+// Route errors are sent as error responses, and other thrown values reject for
+// the framework's error handling.
+const toErrorResponse = (error: unknown) => {
+	if (error instanceof RouteError) return errorResponse(error);
+	throw error;
+};
+
 /**
  * Creates one Fetch route handler per method and path of a route tree, to
  * register on a framework's router.
@@ -99,37 +106,34 @@ export function createRouteHandlers<TRouter extends RuntimeImplementationTree>(
 			method,
 			path,
 			staticResponse,
-			// Static routes skip interceptors, as in `createApp`. `handle` always
-			// returns a promise, since callers chain on it.
-			handle: (request, ...handleOptions) =>
-				respondTo(
+			// Static routes skip interceptors, as in `createApp`.
+			handle: (request, ...handleOptions) => {
+				if (staticResponse !== undefined) {
+					return respondTo(request, handle(request, ...handleOptions));
+				}
+				const response = interceptors?.length
+					? intercept(interceptors, request, definition, [], (current) =>
+							Promise.resolve(handle(current, ...handleOptions)),
+						)
+					: handle(request, ...handleOptions);
+				// `handle` never throws, so only a promise can carry an error.
+				return respondTo(
 					request,
-					staticResponse !== undefined
-						? Promise.resolve(handle(request, ...handleOptions))
-						: (interceptors?.length
-								? intercept(interceptors, request, definition, [], (current) =>
-										Promise.resolve(handle(current, ...handleOptions)),
-									)
-								: Promise.resolve(handle(request, ...handleOptions))
-							).catch((error: unknown) => {
-								if (error instanceof RouteError) return errorResponse(error);
-								throw error;
-							}),
-				),
+					response instanceof Promise
+						? response.catch(toErrorResponse)
+						: response,
+				);
+			},
 		}),
 	);
 }
 
 /**
  * A Fetch route with its definition, for the interceptors of an app. Its
- * `handle` responds synchronously when the route can, and never throws.
+ * `handle` never throws: errors reject.
  */
-export type CompiledFetchRoute = Omit<FetchRoute<object>, "handle"> & {
+export type CompiledFetchRoute = FetchRoute<object> & {
 	definition: InterceptedRoute;
-	handle: (
-		request: Request,
-		...options: OptionsArgs<object, HandleOptions<object>>
-	) => MaybePromise<Response>;
 };
 
 /** Compiles a route tree into Fetch routes with their definitions. */

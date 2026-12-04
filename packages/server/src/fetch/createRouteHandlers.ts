@@ -1,5 +1,6 @@
 import type { HttpMethod } from "@rest-rpc/core/contract";
-import type { EmptyObject } from "@rest-rpc/core/utils";
+import type { EmptyObject, MaybePromise } from "@rest-rpc/core/utils";
+import { toPromise } from "../pipeline/maybePromise.ts";
 import { compileRouteTree, type ResponseWriter } from "../pipeline/dispatch.ts";
 import type {
 	CatchAllHandleOptions,
@@ -99,17 +100,18 @@ export function createRouteHandlers<TRouter extends RuntimeImplementationTree>(
 			method,
 			path,
 			staticResponse,
-			// Static routes skip interceptors, as in `createApp`.
+			// Static routes skip interceptors, as in `createApp`. `handle` always
+			// returns a promise, since callers chain on it.
 			handle: (request, ...handleOptions) =>
 				respondTo(
 					request,
 					staticResponse !== undefined
-						? handle(request, ...handleOptions)
+						? toPromise(() => handle(request, ...handleOptions))
 						: (interceptors?.length
 								? intercept(interceptors, request, definition, [], (current) =>
-										handle(current, ...handleOptions),
+										toPromise(() => handle(current, ...handleOptions)),
 									)
-								: handle(request, ...handleOptions)
+								: toPromise(() => handle(request, ...handleOptions))
 							).catch((error: unknown) => {
 								if (error instanceof RouteError) return errorResponse(error);
 								throw error;
@@ -119,9 +121,16 @@ export function createRouteHandlers<TRouter extends RuntimeImplementationTree>(
 	);
 }
 
-/** A Fetch route with its definition, for the interceptors of an app. */
-export type CompiledFetchRoute = FetchRoute<object> & {
+/**
+ * A Fetch route with its definition, for the interceptors of an app. Its
+ * `handle` responds synchronously when the route can, and may throw.
+ */
+export type CompiledFetchRoute = Omit<FetchRoute<object>, "handle"> & {
 	definition: InterceptedRoute;
+	handle: (
+		request: Request,
+		...options: OptionsArgs<object, HandleOptions<object>>
+	) => MaybePromise<Response>;
 };
 
 /** Compiles a route tree into Fetch routes with their definitions. */
@@ -154,7 +163,7 @@ export const compileFetchRoutes = (
 					method,
 					path,
 					definition,
-					handle: async (_request: Request, ..._options: unknown[]) =>
+					handle: (_request: Request, ..._options: unknown[]) =>
 						createResponse(),
 					staticResponse: createResponse(),
 				};

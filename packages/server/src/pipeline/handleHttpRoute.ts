@@ -193,36 +193,66 @@ const emptyContext = Object.freeze({});
 /**
  * Validates the request, runs middleware and the handler, and validates the
  * output, throwing validation errors. A returned `Response` is sent as is.
+ * Synchronous unless a schema, middleware or the handler is asynchronous.
  */
-export async function executeRoute(
+export function executeRoute(
 	implementation: RuntimeImplementation,
 	options: ExecuteRouteOptions,
-): Promise<RouteResult | Response> {
+): MaybePromise<RouteResult | Response> {
+	// Errors reject instead of being thrown through the callers, which V8
+	// makes several microseconds slower per request.
+	try {
+		const request = options.disableRequestValidation
+			? options.request
+			: validateRequestSegments(
+					implementation.route,
+					options.request,
+					options.headersValidated,
+				);
+		return mapMaybePromise(request, (segments) =>
+			mapMaybePromise(
+				invokeRoute(implementation, segments, options),
+				(result) => toRouteResult(implementation, result, options),
+			),
+		);
+	} catch (error) {
+		return Promise.reject(error);
+	}
+}
+
+const invokeRoute = (
+	implementation: RuntimeImplementation,
+	request: Partial<Record<keyof RequestSegments, unknown>>,
+	options: ExecuteRouteOptions,
+): MaybePromise<unknown> => {
 	const { route } = implementation;
-	const handler = implementation.handler as RuntimeRouteHandler;
-	const request = options.disableRequestValidation
-		? options.request
-		: await validateRequestSegments(
+	try {
+		return invokeWithMiddleware(
+			implementation.middleware,
+			implementation.handler as RuntimeRouteHandler,
+			{
+				body: request.body,
+				query: request.query,
+				params: request.params,
+				headers: request.headers,
+				context: options.context ?? emptyContext,
+				signal: options.signal,
 				route,
-				options.request,
-				options.headersValidated,
-			);
-	const result = await invokeWithMiddleware(
-		implementation.middleware,
-		handler,
-		{
-			body: request.body,
-			query: request.query,
-			params: request.params,
-			headers: request.headers,
-			context: options.context ?? emptyContext,
-			signal: options.signal,
-			route,
-			errors: implementation.errorFactories,
-			respond,
-		},
-		implementation.defaultStatus ?? 200,
-	);
+				errors: implementation.errorFactories,
+				respond,
+			},
+			implementation.defaultStatus ?? 200,
+		);
+	} catch (error) {
+		return Promise.reject(error);
+	}
+};
+
+const toRouteResult = (
+	implementation: RuntimeImplementation,
+	result: unknown,
+	options: ExecuteRouteOptions,
+): MaybePromise<RouteResult | Response> => {
 	if (result instanceof Response) return result;
 	// After middleware, a `Response` body is sent with the envelope's other fields.
 	if (isResponseEnvelope(result) && result.body instanceof Response) {
@@ -233,7 +263,7 @@ export async function executeRoute(
 		result,
 		options.disableResponseValidation ?? false,
 	);
-}
+};
 
 /** Frames a stream body as SSE; other results are already HTTP results. */
 export const toHttpRouteResult = (

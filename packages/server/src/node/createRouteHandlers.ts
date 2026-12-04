@@ -1,5 +1,6 @@
 import type { HttpMethod } from "@rest-rpc/core/contract";
-import type { EmptyObject } from "@rest-rpc/core/utils";
+import type { EmptyObject, MaybePromise } from "@rest-rpc/core/utils";
+import { toPromise } from "../pipeline/maybePromise.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { compileRouteTree, type ResponseWriter } from "../pipeline/dispatch.ts";
 import type {
@@ -27,10 +28,18 @@ import {
 	type NodeInterceptor,
 } from "./interceptor.ts";
 
-/** A Node route, its definition, and whether it was completed with `.static()`. */
-export type CompiledNodeRoute = NodeRoute<object> & {
+/**
+ * A Node route, its definition, and whether it was completed with `.static()`.
+ * Its `handle` finishes synchronously when the route can, and may throw.
+ */
+export type CompiledNodeRoute = Omit<NodeRoute<object>, "handle"> & {
 	isStatic: boolean;
 	definition: InterceptedRoute;
+	handle: (
+		request: IncomingMessage,
+		response: ServerResponse,
+		...options: OptionsArgs<object, HandleOptions<object>>
+	) => MaybePromise<void>;
 };
 
 const nodeResponseWriter: ResponseWriter<ServerResponse, void> = {
@@ -137,22 +146,28 @@ export type NodeRouteHandlersOptions = CreateRouteHandlersOptions & {
 
 // Route errors are written as error responses, and other thrown values reject
 // for the framework's error handling. Static routes skip interceptors, as in
-// `createApp`.
+// `createApp`. `handle` always returns a promise, since callers chain on it.
 const toNodeRoutes = (
 	router: RuntimeImplementationTree,
 	{ interceptors, ...options }: NodeRouteHandlersOptions,
-): CompiledNodeRoute[] =>
+): (NodeRoute<object> & { isStatic: boolean })[] =>
 	compileNodeRoutes(router, options).map((route) => {
-		if (route.isStatic) return route;
 		const { definition, handle } = route;
+		if (route.isStatic) {
+			return {
+				...route,
+				handle: (request, response, ...handleOptions) =>
+					toPromise(() => handle(request, response, ...handleOptions)),
+			};
+		}
 		return {
 			...route,
 			handle: (request, response, ...handleOptions) =>
 				(interceptors?.length
 					? intercept(interceptors, request, response, definition, () =>
-							handle(request, response, ...handleOptions),
+							toPromise(() => handle(request, response, ...handleOptions)),
 						)
-					: handle(request, response, ...handleOptions)
+					: toPromise(() => handle(request, response, ...handleOptions))
 				).catch((error: unknown) => {
 					if (error instanceof RouteError && !response.headersSent) {
 						return writeErrorResponse(response, error);

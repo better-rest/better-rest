@@ -1,6 +1,7 @@
 import type { AbsolutePath } from "@rest-rpc/core";
 import { joinPrefix, type HttpMethod } from "@rest-rpc/core/contract";
-import type { EmptyObject } from "@rest-rpc/core/utils";
+import type { EmptyObject, MaybePromise } from "@rest-rpc/core/utils";
+import { toPromise } from "../pipeline/maybePromise.ts";
 import type {
 	RuntimeImplementationTree,
 	TreeInitialContext,
@@ -85,7 +86,8 @@ export type App<TArgs extends unknown[] = []> = {
 		Partial<
 			Record<
 				HttpMethod | "OPTIONS",
-				((request: Request, ...args: TArgs) => Promise<Response>) | Response
+				| ((request: Request, ...args: TArgs) => Response | Promise<Response>)
+				| Response
 			>
 		>
 	>;
@@ -135,20 +137,19 @@ export function createApp(
 	const matchRequest = (request: Request): Match | undefined =>
 		matchRoute(request.method, request.url, mountPath);
 	// Static routes read no context, so the context function is not called.
-	// Errors reject, `NOT_FOUND` included, so interceptors observe them.
+	// Errors are thrown or reject, `NOT_FOUND` included, so interceptors
+	// observe them.
 	const serve = (
 		request: Request,
 		args: unknown[],
 		match: Match | undefined,
-	): Promise<Response> => {
-		if (!match) return Promise.reject(new NotFound());
+	): MaybePromise<Response> => {
+		if (!match) throw new NotFound();
 		const { route, params } = match;
 		if (route.staticResponse) return route.handle(request);
 		// The matched params are passed on, so they are not parsed again.
 		const handleRoute = (values: object | undefined) =>
 			route.handle(request, { context: values, params });
-		// Routes are async functions, so only the context function may throw
-		// synchronously.
 		return typeof context === "function"
 			? (async () => handleRoute(await context(request, ...args)))()
 			: handleRoute(context);
@@ -157,25 +158,36 @@ export function createApp(
 	// Static routes are sent as they are. Other requests run the interceptors
 	// with the matched route, which a request passed to `next` keeps. Errors
 	// that reach the outermost interceptor's caller are sent with
-	// `errorResponse`.
+	// `errorResponse`. Without interceptors, a route that responds
+	// synchronously is sent without a promise.
 	const run = (
 		request: Request,
 		args: unknown[],
 		match: Match | undefined,
-	): Promise<Response> =>
-		respondTo(
+	): MaybePromise<Response> => {
+		if (interceptors?.length && !match?.route.staticResponse) {
+			return respondTo(
+				request,
+				intercept(
+					interceptors,
+					request,
+					match?.route.definition,
+					args,
+					(current) => toPromise(() => serve(current, args, match)),
+				).catch(errorResponse),
+			);
+		}
+		let response: MaybePromise<Response>;
+		try {
+			response = serve(request, args, match);
+		} catch (error) {
+			response = errorResponse(error);
+		}
+		return respondTo(
 			request,
-			(!interceptors?.length || match?.route.staticResponse
-				? serve(request, args, match)
-				: intercept(
-						interceptors,
-						request,
-						match?.route.definition,
-						args,
-						(current) => serve(current, args, match),
-					)
-			).catch(errorResponse),
+			response instanceof Promise ? response.catch(errorResponse) : response,
 		);
+	};
 
 	const routes: App<unknown[]>["routes"] = {};
 	// A trailing slash of the mount path is ignored, as in `fetch`.
@@ -204,7 +216,7 @@ export function createApp(
 			try {
 				match = matchRequest(request);
 			} catch (error) {
-				return respondTo(request, Promise.resolve(errorResponse(error)));
+				return respondTo(request, errorResponse(error));
 			}
 			return run(request, args, match);
 		},

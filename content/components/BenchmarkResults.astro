@@ -1,0 +1,44 @@
+---
+// A benchmark's tables, fetched from the benchmark repository at build time.
+// They are wrapped the way Blume wraps Markdown tables, so they look the same.
+import { type BenchmarkName, type Cell, loadBenchmarks } from "../benchmarks.ts";
+
+interface Props {
+	name: BenchmarkName;
+}
+
+const tables = (await loadBenchmarks())[Astro.props.name];
+const text = (cell: Cell) => (typeof cell === "string" ? cell : cell.code);
+---
+
+{
+	tables.map(({ caption, headers, align, rows }) => (
+		<>
+			<p>{caption}</p>
+			<div class="blume-table-scroll" tabindex="0">
+				<table>
+					<thead>
+						<tr>
+							{headers.map((cell, i) => (
+								<th style={`text-align: ${align[i]}`}>
+									{typeof cell === "string" ? text(cell) : <code>{text(cell)}</code>}
+								</th>
+							))}
+						</tr>
+					</thead>
+					<tbody>
+						{rows.map((row) => (
+							<tr>
+								{row.map((cell, i) => (
+									<td style={`text-align: ${align[i]}`}>
+										{typeof cell === "string" ? text(cell) : <code>{text(cell)}</code>}
+									</td>
+								))}
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+		</>
+	))
+}

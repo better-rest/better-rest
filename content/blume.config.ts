@@ -1,6 +1,14 @@
 import { defineConfig } from "blume";
 import { vercel } from "blume/deploy";
 import { filesystem, githubReleases } from "blume/sources";
+import {
+	type BenchmarkName,
+	loadBenchmarks,
+	tablesMarkdown,
+} from "./benchmarks.ts";
+
+// The comparison page's benchmark results, fetched from GitHub once per build.
+const benchmarks = await loadBenchmarks();
 
 export default defineConfig({
 	title: "rest-rpc",
@@ -18,6 +26,13 @@ export default defineConfig({
 				"Use this server to search and read the latest rest-rpc documentation. Start with search_docs, then read relevant pages with get_page before answering API usage questions.",
 		},
 		skills: "../skills",
+		// <BenchmarkResults> as Markdown, for the page's `.md` copy and agents.
+		markdownComponents: {
+			BenchmarkResults: ({ props }) => {
+				const tables = benchmarks[props.name as BenchmarkName];
+				return tables ? tablesMarkdown(tables) : null;
+			},
+		},
 	},
 	content: {
 		sources: [

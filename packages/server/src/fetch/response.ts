@@ -81,8 +81,10 @@ const withoutBody = (response: Response): Response => {
  * its response is sent without the body. Applied once where a response leaves
  * rest-rpc, so interceptors see the same responses for both methods.
  */
-export const respondTo = (
+export const respondTo = <TResponse extends MaybePromise<Response>>(
 	request: Request,
-	response: Promise<Response>,
-): Promise<Response> =>
-	request.method === "HEAD" ? response.then(withoutBody) : response;
+	response: TResponse,
+): TResponse =>
+	(request.method === "HEAD"
+		? mapMaybePromise(response, withoutBody)
+		: response) as TResponse;

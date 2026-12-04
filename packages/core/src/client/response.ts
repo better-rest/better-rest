@@ -172,7 +172,7 @@ const readBody = async (
 		return await codecs.deserialize(
 			rawResponse,
 			mediaType,
-			readHeaderRecord(rawResponse),
+			codecs.hasCustomDeserializers ? readHeaderRecord(rawResponse) : undefined,
 		);
 	} catch (cause) {
 		throw contractError("Response body could not be decoded.", cause);

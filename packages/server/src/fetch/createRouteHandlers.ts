@@ -1,5 +1,5 @@
 import type { HttpMethod } from "@rest-rpc/core/contract";
-import type { EmptyObject } from "@rest-rpc/core/utils";
+import type { EmptyObject, MaybePromise } from "@rest-rpc/core/utils";
 import { compileRouteTree, type ResponseWriter } from "../pipeline/dispatch.ts";
 import type {
 	CatchAllHandleOptions,
@@ -49,7 +49,7 @@ export type FetchRoute<TContext extends object = EmptyObject> = {
 	readonly handle: (
 		request: Request,
 		...options: OptionsArgs<TContext, HandleOptions<TContext>>
-	) => Promise<Response>;
+	) => MaybePromise<Response>;
 	/**
 	 * The response of a route completed with `.static()`, for routers that
 	 * serve a `Response` as is. It is `undefined` for other routes.
@@ -79,6 +79,13 @@ export type FetchRouteHandlersOptions = CreateRouteHandlersOptions & {
 	interceptors?: readonly Interceptor[];
 };
 
+// Route errors are sent as error responses, and other thrown values reject for
+// the framework's error handling.
+const toErrorResponse = (error: unknown) => {
+	if (error instanceof RouteError) return errorResponse(error);
+	throw error;
+};
+
 /**
  * Creates one Fetch route handler per method and path of a route tree, to
  * register on a framework's router.
@@ -100,26 +107,31 @@ export function createRouteHandlers<TRouter extends RuntimeImplementationTree>(
 			path,
 			staticResponse,
 			// Static routes skip interceptors, as in `createApp`.
-			handle: (request, ...handleOptions) =>
-				respondTo(
+			handle: (request, ...handleOptions) => {
+				if (staticResponse !== undefined) {
+					return respondTo(request, handle(request, ...handleOptions));
+				}
+				const response = interceptors?.length
+					? intercept(interceptors, request, definition, [], (current) =>
+							Promise.resolve(handle(current, ...handleOptions)),
+						)
+					: handle(request, ...handleOptions);
+				// `handle` never throws, so only a promise can carry an error.
+				return respondTo(
 					request,
-					staticResponse !== undefined
-						? handle(request, ...handleOptions)
-						: (interceptors?.length
-								? intercept(interceptors, request, definition, [], (current) =>
-										handle(current, ...handleOptions),
-									)
-								: handle(request, ...handleOptions)
-							).catch((error: unknown) => {
-								if (error instanceof RouteError) return errorResponse(error);
-								throw error;
-							}),
-				),
+					response instanceof Promise
+						? response.catch(toErrorResponse)
+						: response,
+				);
+			},
 		}),
 	);
 }
 
-/** A Fetch route with its definition, for the interceptors of an app. */
+/**
+ * A Fetch route with its definition, for the interceptors of an app. Its
+ * `handle` never throws: errors reject.
+ */
 export type CompiledFetchRoute = FetchRoute<object> & {
 	definition: InterceptedRoute;
 };
@@ -154,7 +166,7 @@ export const compileFetchRoutes = (
 					method,
 					path,
 					definition,
-					handle: async (_request: Request, ..._options: unknown[]) =>
+					handle: (_request: Request, ..._options: unknown[]) =>
 						createResponse(),
 					staticResponse: createResponse(),
 				};

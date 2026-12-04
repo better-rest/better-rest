@@ -25,7 +25,7 @@ const toInvalidBody = (): DeserializedRequestBody => ({
 export function deserializeRequestBody(
 	source: IncomingBody,
 	mediaType: string,
-	headers: Readonly<Record<string, string>>,
+	headers: Readonly<Record<string, string>> | undefined,
 	codecs: BodyCodecRegistry,
 ): MaybePromise<DeserializedRequestBody> {
 	// Reading `request.body` would create a stream and slow down decoding, so a

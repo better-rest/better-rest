@@ -7,15 +7,21 @@ export type BodyCodecRegistry = {
 	serialize: BodySerializer;
 	/**
 	 * Deserializes a body with the codec for its base media type, passing the
-	 * received headers to the codec.
+	 * received headers to the codec. Only custom codecs read them, so callers
+	 * read the headers only when `hasCustomDeserializers` is `true`.
 	 */
 	deserialize: (
 		body: IncomingBody,
 		mediaType: string,
-		headers: Readonly<Record<string, string>>,
+		headers?: Readonly<Record<string, string>>,
 	) => unknown;
 	/** Whether `contentType` is serialized by the built-in JSON serializer. */
 	serializesJson: (contentType: string) => boolean;
+	/**
+	 * Whether a custom codec deserializes bodies. Built-in codecs don't read
+	 * headers, so without one the headers can be left unread.
+	 */
+	hasCustomDeserializers: boolean;
 };
 
 // Indexes one operation of every codec in a group that has it. Strings are
@@ -62,8 +68,11 @@ export function createBodyCodecRegistry(
 	);
 	const findSerializer = (mediaType: string) =>
 		findCustomSerializer(mediaType) ?? findDefaultSerializer(mediaType);
-	const findDeserializer = (mediaType: string) =>
-		findCustomDeserializer(mediaType) ?? findDefaultDeserializer(mediaType);
+	const hasCustomDeserializers = codecs.some((codec) => codec.deserialize);
+	const findDeserializer = hasCustomDeserializers
+		? (mediaType: string) =>
+				findCustomDeserializer(mediaType) ?? findDefaultDeserializer(mediaType)
+		: findDefaultDeserializer;
 
 	// Serialized content types come from application code, so each one is
 	// resolved once. The default binary codec matches every media type, so
@@ -81,9 +90,12 @@ export function createBodyCodecRegistry(
 	return {
 		serialize: (value, headers) =>
 			resolveSerializer(headers["content-type"])(value, headers),
+		// Callers pass headers whenever a custom codec could be selected, and
+		// built-in codecs don't read them.
 		deserialize: (body, mediaType, headers) =>
-			findDeserializer(mediaType)!(body, headers),
+			findDeserializer(mediaType)!(body, headers!),
 		serializesJson: (contentType) =>
 			resolveSerializer(contentType) === serializeJson,
+		hasCustomDeserializers,
 	};
 }

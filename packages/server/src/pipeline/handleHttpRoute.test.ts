@@ -457,6 +457,31 @@ describe("route pipeline", () => {
 		expect(body).toEqual(new Uint8Array([1, 2]));
 	});
 
+	it("passes request headers to a custom codec on a route without a headers schema", async () => {
+		const versioned = bodyCodec("application/json", {
+			deserialize: async (body, headers) => ({
+				version: headers["x-version"],
+				value: await body.json(),
+			}),
+		});
+		const response = await send(
+			route
+				.post("/")
+				.body(type((body: { version?: string; value: unknown }) => body))
+				.handler(({ body }) => body),
+			{
+				method: "POST",
+				headers: { "content-type": "application/json", "x-version": "2" },
+				body: JSON.stringify({ hello: "world" }),
+			},
+			{ bodyCodecs: [versioned] },
+		);
+		expect(await response.json()).toEqual({
+			version: "2",
+			value: { hello: "world" },
+		});
+	});
+
 	it("sends the content type a codec returns, and reads it with its codec", async () => {
 		const versioned = bodyCodec("application/json", {
 			serialize: (value) =>

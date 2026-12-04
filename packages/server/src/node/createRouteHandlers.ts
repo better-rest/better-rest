@@ -1,5 +1,5 @@
 import type { HttpMethod } from "@rest-rpc/core/contract";
-import type { EmptyObject } from "@rest-rpc/core/utils";
+import type { EmptyObject, MaybePromise } from "@rest-rpc/core/utils";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { compileRouteTree, type ResponseWriter } from "../pipeline/dispatch.ts";
 import type {
@@ -27,7 +27,10 @@ import {
 	type NodeInterceptor,
 } from "./interceptor.ts";
 
-/** A Node route, its definition, and whether it was completed with `.static()`. */
+/**
+ * A Node route, its definition, and whether it was completed with `.static()`.
+ * Its `handle` never throws: errors reject.
+ */
 export type CompiledNodeRoute = NodeRoute<object> & {
 	isStatic: boolean;
 	definition: InterceptedRoute;
@@ -111,7 +114,7 @@ export type NodeRoute<TContext extends object = EmptyObject> = {
 		request: IncomingMessage,
 		response: ServerResponse,
 		...options: OptionsArgs<TContext, HandleOptions<TContext>>
-	) => Promise<void>;
+	) => MaybePromise<void>;
 };
 
 /**
@@ -143,22 +146,25 @@ const toNodeRoutes = (
 	{ interceptors, ...options }: NodeRouteHandlersOptions,
 ): CompiledNodeRoute[] =>
 	compileNodeRoutes(router, options).map((route) => {
-		if (route.isStatic) return route;
 		const { definition, handle } = route;
+		if (route.isStatic) return route;
 		return {
 			...route,
-			handle: (request, response, ...handleOptions) =>
-				(interceptors?.length
+			handle: (request, response, ...handleOptions) => {
+				const handled = interceptors?.length
 					? intercept(interceptors, request, response, definition, () =>
-							handle(request, response, ...handleOptions),
+							Promise.resolve(handle(request, response, ...handleOptions)),
 						)
-					: handle(request, response, ...handleOptions)
-				).catch((error: unknown) => {
+					: handle(request, response, ...handleOptions);
+				// `handle` never throws, so only a promise can carry an error.
+				if (!(handled instanceof Promise)) return handled;
+				return handled.catch((error: unknown) => {
 					if (error instanceof RouteError && !response.headersSent) {
 						return writeErrorResponse(response, error);
 					}
 					throw error;
-				}),
+				});
+			},
 		};
 	});
 

@@ -1,5 +1,5 @@
 import type { AbsolutePath } from "@rest-rpc/core";
-import type { EmptyObject } from "@rest-rpc/core/utils";
+import type { EmptyObject, MaybePromise } from "@rest-rpc/core/utils";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { NotFound } from "../pipeline/errors.ts";
 import type { CreateRouteHandlersOptions } from "../pipeline/handleOptions.ts";
@@ -99,20 +99,25 @@ export function createApp(
 		compileNodeRoutes(router, routeOptions),
 	);
 
-	const serve = async (
+	// Finishes synchronously when the route can.
+	const serve = (
 		request: IncomingMessage,
 		response: ServerResponse,
 		match: ReturnType<typeof matchRoute>,
-	) => {
-		// `NOT_FOUND` rejects like other errors, so interceptors observe it.
-		if (!match) throw new NotFound();
+	): MaybePromise<void> => {
+		// It never throws: `NOT_FOUND` rejects like other errors, so interceptors
+		// observe it.
+		if (!match) return Promise.reject(new NotFound());
 		const { route, params } = match;
 		// Static routes read no context, so the context function is not called.
-		const values =
-			route.isStatic || typeof context !== "function"
-				? context
-				: await context(request);
-		await route.handle(request, response, { context: values, params });
+		if (route.isStatic || typeof context !== "function") {
+			return route.handle(request, response, { context, params });
+		}
+		return (async () =>
+			route.handle(request, response, {
+				context: await context(request),
+				params,
+			}))();
 	};
 
 	return async (request, response) => {
@@ -124,7 +129,8 @@ export function createApp(
 			);
 			// Static routes are sent as they are.
 			if (!interceptors?.length || match?.route.isStatic) {
-				await serve(request, response, match);
+				const served = serve(request, response, match);
+				if (served instanceof Promise) await served;
 				return;
 			}
 			await intercept(
@@ -132,7 +138,7 @@ export function createApp(
 				request,
 				response,
 				match?.route.definition,
-				() => serve(request, response, match),
+				() => Promise.resolve(serve(request, response, match)),
 			);
 			// An interceptor that caught an error, or skipped `next()`, may have
 			// written nothing, which would leave the request open.

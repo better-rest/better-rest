@@ -72,17 +72,25 @@ export function parseQuery(
 		return data;
 	}
 
-	for (const pair of search.split("&")) {
-		if (!pair) continue;
-		const separator = pair.indexOf("=");
-		if (separator === -1) setQueryValue(data, arrayKeys, pair, "");
-		else
-			setQueryValue(
-				data,
-				arrayKeys,
-				pair.slice(0, separator),
-				pair.slice(separator + 1),
-			);
+	// Scanned in place, without an array of pairs.
+	let start = 0;
+	while (start < search.length) {
+		let end = search.indexOf("&", start);
+		if (end === -1) end = search.length;
+		if (end > start) {
+			const separator = search.indexOf("=", start);
+			if (separator === -1 || separator > end) {
+				setQueryValue(data, arrayKeys, search.slice(start, end), "");
+			} else {
+				setQueryValue(
+					data,
+					arrayKeys,
+					search.slice(start, separator),
+					search.slice(separator + 1, end),
+				);
+			}
+		}
+		start = end + 1;
 	}
 	return data;
 }

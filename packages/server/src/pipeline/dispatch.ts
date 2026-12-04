@@ -27,11 +27,11 @@ import type {
 	HandleOptions,
 } from "./handleOptions.ts";
 import { deserializeRequestBody } from "./deserializeRequestBody.ts";
+import { mapMaybePromise } from "./maybePromise.ts";
 import {
 	executeRoute,
 	toHttpRouteResult,
 	type HttpRouteResult,
-	type RouteResult,
 } from "./handleHttpRoute.ts";
 import { UnsupportedMediaType } from "./errors.ts";
 import { acceptsRequestMediaType } from "./requestContentType.ts";
@@ -73,8 +73,10 @@ export type ResponseWriter<TTarget, TOut> = {
 };
 
 /**
- * Runs a route for a request routed to it and responds with the writer. Route
- * errors reject as thrown, for interceptors and the app to send.
+ * Runs a route for a request routed to it and responds with the writer.
+ * Routes without a body schema whose schemas, middleware, handler and codecs
+ * are synchronous respond synchronously. It never throws: route errors reject,
+ * for interceptors and the app to send.
  */
 export type Dispatch<TRequest, TTarget, TOut> = (
 	implementation: RuntimeImplementation,
@@ -83,7 +85,7 @@ export type Dispatch<TRequest, TTarget, TOut> = (
 	target: TTarget,
 	signal: AbortSignal,
 	options: HandleOptions<object> | undefined,
-) => Promise<TOut>;
+) => MaybePromise<TOut>;
 
 /** The error for a body read before the route, which would otherwise look malformed. */
 export const bodyAlreadyRead = () =>
@@ -99,7 +101,49 @@ const createDispatch = <TRequest extends object, TTarget, TOut>(
 ): Dispatch<TRequest, TTarget, TOut> => {
 	const { disableRequestValidation, disableResponseValidation, sse } = options;
 
-	return async (
+	// The validated headers state the content types the route accepts, so they
+	// are validated before the body is decoded.
+	const readBody = async (
+		implementation: RuntimeImplementation,
+		request: TRequest,
+		received: {
+			headers: Record<string, string | undefined> | undefined;
+			raw: Record<string, string> | undefined;
+		},
+		handleOptions: HandleOptions<object> | undefined,
+	) => {
+		let { headers } = received;
+		let headersValidated = false;
+		const contentType = reader.contentType(request);
+		const receivedMediaType = normalizeMediaType(contentType);
+		let declared: unknown;
+		if (disableRequestValidation) declared = receivedMediaType || undefined;
+		else if (headers) {
+			const validated = validateRequestHeaders(implementation.route, headers);
+			headers = (
+				validated instanceof Promise ? await validated : validated
+			) as Record<string, string | undefined>;
+			headersValidated = true;
+			declared = headers["content-type"];
+		}
+		if (!acceptsRequestMediaType(declared, receivedMediaType)) {
+			throw new UnsupportedMediaType();
+		}
+		if (handleOptions?.body !== undefined) {
+			return { body: handleOptions.body, headers, headersValidated };
+		}
+		const deserialized = await deserializeRequestBody(
+			reader.body(request, contentType),
+			receivedMediaType,
+			received.raw ??
+				(codecs.hasCustomDeserializers ? reader.headers(request) : undefined),
+			codecs,
+		);
+		if (deserialized.rejection) throw deserialized.rejection;
+		return { body: deserialized.body, headers, headersValidated };
+	};
+
+	return (
 		implementation,
 		pathParams,
 		request,
@@ -107,80 +151,65 @@ const createDispatch = <TRequest extends object, TTarget, TOut>(
 		signal,
 		handleOptions,
 	) => {
-		const schemas = implementation.route.request;
-		// The URL is only read for the params of dynamic path segments and a
-		// defined query, and params a router attached to the request are used
-		// as-is.
-		let params: Record<string, string> | undefined;
-		if (pathParams.params.length > 0) {
-			params = handleOptions?.params
-				? assertPathParams(pathParams, handleOptions.params)
-				: (readAttachedPathParams(pathParams, request) ??
-					readPathParams(pathParams, readRequestPathname(reader.url(request))));
-		}
-
-		// The received headers are read once, for the headers schema and the codec.
-		let receivedHeaders: Record<string, string> | undefined;
-		let headers = schemas?.headers?.length
-			? withNormalizedContentType((receivedHeaders = reader.headers(request)))
-			: undefined;
-		let headersValidated = false;
-
-		// Routes without a body schema ignore the request body and its content type.
-		let body: unknown;
-		if (schemas?.body) {
-			const contentType = reader.contentType(request);
-			const receivedMediaType = normalizeMediaType(contentType);
-			// The validated headers state the content types the route accepts, so
-			// they are validated before the body is decoded.
-			let declared: unknown;
-			if (disableRequestValidation) declared = receivedMediaType || undefined;
-			else if (headers) {
-				const validated = validateRequestHeaders(implementation.route, headers);
-				headers = (
-					validated instanceof Promise ? await validated : validated
-				) as Record<string, string | undefined>;
-				headersValidated = true;
-				declared = headers["content-type"];
-			}
-			if (!acceptsRequestMediaType(declared, receivedMediaType)) {
-				throw new UnsupportedMediaType();
+		// Errors reject instead of being thrown, so callers handle a value or a
+		// promise, and V8 doesn't unwind them through the callers.
+		try {
+			const schemas = implementation.route.request;
+			// The URL is only read for the params of dynamic path segments and a
+			// defined query, and params a router attached to the request are used
+			// as-is.
+			let params: Record<string, string> | undefined;
+			if (pathParams.params.length > 0) {
+				params = handleOptions?.params
+					? assertPathParams(pathParams, handleOptions.params)
+					: (readAttachedPathParams(pathParams, request) ??
+						readPathParams(
+							pathParams,
+							readRequestPathname(reader.url(request)),
+						));
 			}
 
-			if (handleOptions?.body !== undefined) {
-				body = handleOptions.body;
-			} else {
-				const deserialized = await deserializeRequestBody(
-					reader.body(request, contentType),
-					receivedMediaType,
-					receivedHeaders ?? reader.headers(request),
-					codecs,
+			// The received headers are read once, for the headers schema and the codec.
+			let receivedHeaders: Record<string, string> | undefined;
+			const headers = schemas?.headers?.length
+				? withNormalizedContentType((receivedHeaders = reader.headers(request)))
+				: undefined;
+			const query = schemas?.query?.length
+				? parseQuery(
+						readRequestSearch(reader.url(request)),
+						implementation.queryArrayKeys,
+					)
+				: undefined;
+
+			const execute = (
+				body: unknown,
+				validHeaders: Record<string, string | undefined> | undefined,
+				headersValidated: boolean,
+			) =>
+				mapMaybePromise(
+					executeRoute(implementation, {
+						request: { params, query, headers: validHeaders, body },
+						signal,
+						headersValidated,
+						context: handleOptions?.context,
+						disableRequestValidation,
+						disableResponseValidation,
+					}),
+					(result) =>
+						writer.result(toHttpRouteResult(result, sse), target, codecs),
 				);
-				if (deserialized.rejection) throw deserialized.rejection;
-				body = deserialized.body;
-			}
+
+			// Routes without a body schema ignore the request body and its content type.
+			if (!schemas?.body) return execute(undefined, headers, false);
+			return readBody(
+				implementation,
+				request,
+				{ headers, raw: receivedHeaders },
+				handleOptions,
+			).then((read) => execute(read.body, read.headers, read.headersValidated));
+		} catch (error) {
+			return Promise.reject(error);
 		}
-
-		const result: RouteResult | Response = await executeRoute(implementation, {
-			request: {
-				params,
-				query: schemas?.query?.length
-					? parseQuery(
-							readRequestSearch(reader.url(request)),
-							implementation.queryArrayKeys,
-						)
-					: undefined,
-				headers,
-				body,
-			},
-			signal,
-			headersValidated,
-			context: handleOptions?.context,
-			disableRequestValidation,
-			disableResponseValidation,
-		});
-
-		return writer.result(toHttpRouteResult(result, sse), target, codecs);
 	};
 };
 

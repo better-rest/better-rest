@@ -120,9 +120,7 @@ const response = await client.posts.get({
 	headers: { "x-request-id": "req_1" },
 });
 
-if (response.status === 200) {
-	console.log(response.body.title);
-}
+console.log(response.body.title);
 ```
 
 </Tab>
@@ -359,9 +357,7 @@ const client = createClient(getContract(), { origin: "http://localhost:3000" });
 // ---cut-end---
 const response = await client.posts.get({ params: { postId: "post_1" } });
 
-if (response.status === 200) {
-	console.log(response.body.titel);
-}
+console.log(response.body.titel);
 ```
 
 Rename a field the handler returns, and every client and query that reads it

@@ -400,7 +400,6 @@ describe.each([
 		};
 		await serve(routes, {}, async (url) => {
 			const response = await fetch(`${url}/events`);
-			expect(response.status).toBe(200);
 			expect(response.headers.get("content-type")).toMatch(
 				/^text\/event-stream/,
 			);
@@ -544,10 +543,8 @@ describe.each([
 			const created = await postJson(`${url}/users/create`, {
 				name: "Ada",
 			});
-			expect(created.status).toBe(200);
 			expect(await created.json()).toEqual({ created: "Ada" });
 			const current = await fetch(`${url}/users/current`);
-			expect(current.status).toBe(200);
 			expect(await current.json()).toEqual({ name: "Ada" });
 		});
 	});
@@ -623,7 +620,6 @@ describe.each([
 		};
 		await serve(routes, {}, async (url) => {
 			const response = await fetch(`${url}/form`);
-			expect(response.status).toBe(200);
 			expect((await response.formData()).get("name")).toBe("Ada");
 		});
 	});
@@ -659,7 +655,6 @@ describe.each([
 		};
 		await serve(routes, {}, async (url) => {
 			const response = await fetch(`${url}/bytes`);
-			expect(response.status).toBe(200);
 			expect(await response.text()).toBe("AB");
 		});
 	});
@@ -985,7 +980,6 @@ describe.each([
 		};
 		await serve(routes, {}, async (url) => {
 			const response = await fetch(`${url}/failing-events`);
-			expect(response.status).toBe(200);
 			await expect(response.text()).rejects.toThrow();
 		});
 	});

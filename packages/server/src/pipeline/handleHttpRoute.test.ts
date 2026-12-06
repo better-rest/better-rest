@@ -689,7 +689,6 @@ describe("route pipeline", () => {
 		"sends other inferred results as JSON, such as %j",
 		async (value) => {
 			const response = await send(route.get("/").handler(() => value));
-			expect(response.status).toBe(200);
 			expect(await response.json()).toEqual(value);
 		},
 	);

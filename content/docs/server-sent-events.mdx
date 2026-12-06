@@ -31,10 +31,8 @@ The response `body` is an async iterable of events:
 ```ts
 const response = await client.notifications();
 
-if (response.status === 200) {
-	for await (const event of response.body) {
-		console.log(event.data.message);
-	}
+for await (const event of response.body) {
+	console.log(event.data.message);
 }
 ```
 

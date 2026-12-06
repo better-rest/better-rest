@@ -23,9 +23,7 @@ const created = await client.posts.create({
 });
 const response = await client.posts.get({ params: { id: created.body.id } });
 
-if (response.status === 200) {
-	console.log(response.body.title);
-}
+console.log(response.body.title);
 ```
 
 A call resolves with one of the route's successful responses:

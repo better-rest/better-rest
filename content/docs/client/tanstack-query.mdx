@@ -101,10 +101,10 @@ give one query's key, typed with its data:
 const postKey = queryUtils.posts.get.queryKey({ params: { id: "post_1" } });
 // ["posts", "get", { params: { id: "post_1" } }]
 
-queryClient.setQueryData(postKey, (current) =>
-	current?.status === 200
-		? { ...current, body: { ...current.body, title: "Edited" } }
-		: current,
+queryClient.setQueryData(
+	postKey,
+	(current) =>
+		current && { ...current, body: { ...current.body, title: "Edited" } },
 );
 ```
 

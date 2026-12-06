@@ -161,7 +161,15 @@ const serializeParams = (
 				`Missing path param "${key}" for route "${route.method} ${route.path}".`,
 			);
 		}
-		return encodeURIComponent(String(value));
+		// The URL parser drops an empty segment and resolves dot segments, even
+		// encoded, so the request would reach another route.
+		const segment = encodeURIComponent(String(value));
+		if (segment === "" || segment === "." || segment === "..") {
+			throw new TypeError(
+				`Path param "${key}" for route "${route.method} ${route.path}" can't be "${segment}".`,
+			);
+		}
+		return segment;
 	});
 
 const serializeQuery = (query: unknown) => {

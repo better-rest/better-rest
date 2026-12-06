@@ -57,6 +57,19 @@ describe("createClient", () => {
 		);
 	});
 
+	it("rejects path params that would reach another route", async () => {
+		const contract = {
+			get: route.get("/posts/:id").response(type<string>()),
+		};
+		const client = createClient(contract, {
+			origin: "http://localhost",
+			fetch: async () => Response.json("Ada"),
+		});
+		for (const id of ["", ".", ".."]) {
+			await expect(client.get({ params: { id } })).rejects.toThrow(TypeError);
+		}
+	});
+
 	it("sends requests through interceptors in order, with the called route", async () => {
 		const calls: string[] = [];
 		const fetch = vi.fn(async (request: Request) =>

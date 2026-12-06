@@ -2,6 +2,7 @@ import {
 	bodyCodec,
 	createClient,
 	isDefinedError,
+	RouteError,
 	routeError,
 	serializedBody,
 	sse,
@@ -174,6 +175,32 @@ describe("route pipeline", () => {
 			},
 		);
 		expect(await response.json()).toBe("decoded");
+	});
+
+	it("sends a route error a codec throws while decoding", async () => {
+		const implementation = route
+			.post("/")
+			.body(type<string>())
+			.handler(({ body }) => body);
+		const response = await send(
+			implementation,
+			{
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: "{}",
+			},
+			{
+				bodyCodecs: [
+					{
+						mediaTypes: ["application/json"],
+						deserialize: () => {
+							throw new RouteError("PAYLOAD_TOO_LARGE", { status: 413 });
+						},
+					},
+				],
+			},
+		);
+		expect(response.status).toBe(413);
 	});
 
 	it("decodes request bodies with the content type the headers declare, and JSON otherwise", async () => {

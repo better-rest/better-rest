@@ -1,5 +1,5 @@
 import type { BodyCodecRegistry, IncomingBody } from "@rest-rpc/core/codecs";
-import type { RouteError } from "@rest-rpc/core";
+import { RouteError } from "@rest-rpc/core";
 import type { MaybePromise } from "@rest-rpc/core/utils";
 import { MalformedRequestBody } from "./errors.ts";
 
@@ -17,9 +17,11 @@ const toDeserialized = (body: unknown): DeserializedRequestBody => ({
 	rejection: undefined,
 });
 
-const toInvalidBody = (): DeserializedRequestBody => ({
+// A codec can throw a `RouteError` to send its own response, such as `413` for
+// a body over its size limit. Anything else it throws means a malformed body.
+const toInvalidBody = (error: unknown): DeserializedRequestBody => ({
 	body: undefined,
-	rejection: new MalformedRequestBody(),
+	rejection: error instanceof RouteError ? error : new MalformedRequestBody(),
 });
 
 export function deserializeRequestBody(
@@ -37,7 +39,7 @@ export function deserializeRequestBody(
 		return body instanceof Promise
 			? body.then(toDeserialized, toInvalidBody)
 			: toDeserialized(body);
-	} catch {
-		return toInvalidBody();
+	} catch (error) {
+		return toInvalidBody(error);
 	}
 }

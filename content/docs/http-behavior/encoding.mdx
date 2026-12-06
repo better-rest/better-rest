@@ -194,7 +194,7 @@ function bodyCodec(
 - `serialize` and `deserialize` are chosen separately, so a codec with only
   one leaves the other to the built-in codec.
 - A body `deserialize` fails on is answered with `MALFORMED_REQUEST_BODY`
-  (`400`).
+  (`400`), unless it throws a `RouteError`, which is sent as thrown.
 - To receive request bodies in the format, declare its content type in the
   route's [headers schema](#accepted-content-types).
 

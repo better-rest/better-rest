@@ -417,11 +417,16 @@ const router = {
 	</Card>
 </CardGroup>
 
-For coding agents, install the `rest-rpc` skill. It points them to the
-cheatsheet that ships with each package:
+To get started with a coding agent, paste this prompt:
 
-```package-install
-npx skills add simoalanne/rest-rpc
+```md
+Help me with rest-rpc, a TypeScript framework for type-safe REST APIs. Before
+writing code, read its cheatsheet: node_modules/@rest-rpc/server/README.md if
+it's installed, since it matches that version, or else
+https://rest-rpc.vercel.app/docs/cheatsheet.md. The other docs are listed at
+https://rest-rpc.vercel.app/llms.txt. rest-rpc ships no skill, so for later
+sessions, suggest noting where the installed cheatsheet is in this project's
+agent instructions, such as AGENTS.md.
 ```
 
 ## Common Questions
@@ -449,7 +454,8 @@ npx skills add simoalanne/rest-rpc
 	</AccordionItem>
 	<AccordionItem title="What makes it good for coding agents?">
 		A type check shows whether a change is complete, and the API has one obvious
-		way to do each thing, so generated code looks like the docs. The skill, the
-		cheatsheet and llms.txt give agents the docs of the installed version.
+		way to do each thing, so generated code looks like the docs. The cheatsheet
+		ships with each package, matching the installed version, and llms.txt has
+		the latest docs.
 	</AccordionItem>
 </Accordion>

@@ -36,6 +36,8 @@ const compareRouteSpecificity = (
 		if (leftIsParam !== rightIsParam) {
 			return leftIsParam ? 1 : -1;
 		}
+		// Params match the same segments whatever their names.
+		if (leftIsParam) continue;
 
 		return leftSegment.localeCompare(rightSegment);
 	}
@@ -156,8 +158,15 @@ export function resolveImplementationPath(path: string): string {
 }
 
 // Most segments are not encoded, so only those with `%` are decoded.
-const decodePathSegment = (segment: string) =>
-	segment.includes("%") ? decodeURIComponent(segment) : segment;
+const decodePathSegment = (segment: string) => {
+	if (!segment.includes("%")) return segment;
+	try {
+		return decodeURIComponent(segment);
+	} catch {
+		// A malformed escape keeps the segment as it is instead of failing the request.
+		return segment;
+	}
+};
 
 /** A route matched by a route matcher, with its percent-decoded params. */
 type MatchedRoute<TRoute> = {

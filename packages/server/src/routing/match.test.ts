@@ -118,6 +118,19 @@ describe("readPathParams", () => {
 		);
 		expect(() => readPathParams(path, "/items/1")).toThrow();
 	});
+
+	it("keeps params with malformed escapes as they are", () => {
+		const path = parsePathParams("/posts/:id");
+		expect(readPathParams(path, "/posts/50%")).toEqual({ id: "50%" });
+	});
+
+	it("orders static segments before params, whatever the param names", () => {
+		const paths = flattenRouteImplementations({
+			section: route.get("/posts/:id/:section").handler(() => "section"),
+			comments: route.get("/posts/:postId/comments").handler(() => "comments"),
+		}).map((implementation) => implementation.route.path);
+		expect(paths).toEqual(["/posts/:postId/comments", "/posts/:id/:section"]);
+	});
 });
 
 describe("assertPathParams", () => {

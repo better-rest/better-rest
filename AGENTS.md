@@ -1,72 +1,54 @@
 # AGENTS.md
 
-## Overview
+`rest-rpc` is a TypeScript framework for type-safe REST APIs. Implementation-first is the recommended approach and what the docs show; contract-first is also supported. It's before 1.0, so breaking changes are fine and need no compatibility shims.
 
-This repo is `rest-rpc`, a TypeScript framework for defining Type-safe REST APIs. It provides a type-safe way to define HTTP routes, generate client contracts, and handle requests and responses. Both contract-first and implementation-first development approaches are supported but implementation-first is the recommended approach and what documentation shows.
+- `packages/core` (`@rest-rpc/core`): contracts, the client and OpenAPI.
+- `packages/server` (`@rest-rpc/server`): routes, serving, validation and codecs. Fetch handlers from the root, Node handlers from `@rest-rpc/server/node`.
+- `packages/tanstack-query` (`@rest-rpc/tanstack-query`): TanStack Query options and keys.
+- `declarations/`: exports values built with the public API, and fails its typecheck when an exported type can't be named from a package entry point. Add a case when the public API gains a builder stage or result type.
+- `content/`: the docs, in MDX with [Blume](https://useblume.dev/).
 
-## Packages
+## Working
 
-- `@rest-rpc/core` - core library that has contract,client and openapi code.
-- `@rest-rpc/server` - route builder, handlers, validation and serialization. Runtime handlers are exported from the root (Fetch `Request`/`Response`) and the `@rest-rpc/server/node` subpath (Node `IncomingMessage`/`ServerResponse`).
-- `@rest-rpc/tanstack-query` - TanStack Query options and key utils
-- `declarations/` - private package whose `src/index.ts` exports values built with the public API the way a consumer library would. Its typecheck emits declarations, so it fails when an exported type cannot be named from a package entry point. Add a case when the public API gains a new builder stage or result type.
-- `content/` contains documentation for the library and its packages. documentation is written in mdx and uses https://useblume.dev/.
+- `pnpm run check` runs everything: lint, typecheck (tests included), tests, API docs, README sync, docs validation and the docs build.
+- Commit hooks format the code. Don't run formatters or make formatting-only edits.
+- A command that exits successfully succeeded. Don't report its warnings.
+- A dependency the repo doesn't have, such as a framework used in an example, doesn't block checking something: install it in a scratch directory without changing `package.json` or the lockfile, and delete it after.
 
-### Commands
+## Public API
 
-- `pnpm run typecheck` - Run workspace typechecking, then type-check the tests with the root `tsconfig.json`.
-- `pnpm run test` - Run runtime and type tests with Vitest.
-- `pnpm run lint` - Run lint verification.
-- `pnpm run readme:sync` - Regenerate the root `README.md` table of contents, then copy the README to every package README and to `content/docs/cheatsheet.mdx`.
-- `pnpm run readme:verify` - Fail when the copies are out of sync with the root `README.md`.
-- `pnpm run docs:validate` - Check the docs for broken links and anchors with `blume validate --strict`.
-- `pnpm run docs:build` - Build the docs site, which also type-checks the `twoslash` code blocks.
-- `pnpm run check` - Run lint, typechecking, tests, API documentation verification, README sync verification, docs validation and the docs build in sequence. Use this as the broad all-in-one pass.
+- The public API is each package root, plus `@rest-rpc/server/node`. Other subpaths are internal.
+- Export each public symbol by name, never with `export *`.
+- Each exported declaration has a TSDoc comment on the declaration itself, not the re-export.
+- Exported functions are `function` declarations, which the API reference needs. Other functions are arrow functions.
+- Export something only when it's hard to get right. What users can write in a few lines from the primitives, such as CORS or a body size limit, is a docs recipe, not an export.
 
-### Formatting
+## Tests
 
-Formatting is automated by commit hooks. Do not run formatting tools or make formatting-only edits unless the user explicitly asks.
+- A test pins what users rely on: documented behavior, and misuse whose outcome matters for correctness or security. Don't pin error messages, internal state, ordering or undocumented edge cases.
+- Test through public entry points. Test an internal function only for logic that's hard to reach otherwise.
+- Reject incorrect API use with a type error where possible, pinned by a type test, and name the error only when TypeScript's own wouldn't explain it. Add a runtime check only for what types can't express, failing as early as possible, such as when routes compile.
 
-### Tool Output
+## Docs
 
-A command that exits successfully is successful. Do not report warnings from successful commands.
+- Document how to use the library, not edge cases or misuse nobody would look up.
+- Name an invariant or caveat with the term people search for, in the prose where it reads naturally. Don't add search keywords for terms the page doesn't use.
+- Document options as a type whose fields carry the source's TSDoc, without its links.
+- A call resolves only with a successful response, so check `status` only to narrow between success statuses.
 
-### Public API
+### Cheatsheet
 
-- A package's root entry point is its public API surface, plus the `@rest-rpc/server/node` subpath. Other subpath-only exports are not public API unless they are also re-exported from the package root. `scripts/check-public-api-docs.ts` lists the public subpaths.
-- Do not use wildcard exports from public entry points. Export each public symbol explicitly so the public surface is reviewable.
-- Every exported declaration in a public entry point must have a TSDoc comment on the declaration itself, not on the re-export.
-- Any function that is exported from a public entry point must be written as regular function, not an arrow function. This is required for API reference generation to be able to separate variables from functions. Non-exported functions should be arrow functions by default.
+- The root `README.md` is the cheatsheet. Edit only it, then run `pnpm run readme:sync`, which writes the package READMEs and `content/docs/cheatsheet.mdx` and regenerates `## Contents`. Update it when a public API change affects an example; otherwise a docs task means `content/docs/`.
+- Keep it valid MDX: no HTML comments, and no `<` or `{` in prose outside code.
+- Each section is a task: a sentence or two, a `See [...]` link to the docs, and an example that type-checks when copied, imports included. Nothing checks this automatically, so type-check a changed example yourself.
+- An example shows only its subject: a response the client sees uses an in-process app and client with `fetch: app.fetch` and logs the result; a route or type shows only the routes; serving shows only the serving code; client code builds on the Browser Clients files. Show every file when the file split is the point.
+- Name a file in a first-line `// file.ts` comment, which the sync turns into the block title.
 
-### Tests
+### Examples
 
-- A test pins behavior. Pin only what a user of the public API relies on: documented behavior, plus realistic misuse whose outcome matters for correctness or security.
-- Test through public entry points. Test an internal function directly only for logic that is hard to reach otherwise, and assert results rather than intermediate shapes.
-- Do not pin error messages, internal state, output ordering or undefined edge cases. When misuse already fails somewhere, the exact failure is not a promise.
-- When code does something the docs do not promise, do not add a test that makes it a requirement. Leave it unpinned, or document it first if users should rely on it.
-- Prefer compile-time errors over runtime checks for incorrect API use, and pin them with type tests. Name the error only when the default TypeScript error would not explain why the code is wrong.
-- Do not add runtime checks for values the types already reject. Add a runtime check only for what types cannot express, fail as early as possible, such as when routes are compiled rather than per request, and document it when it is not obvious.
-
-### Notes
-
-For documentation related tasks:
-
-- The root `README.md` is a cheatsheet of common patterns. It is the source for the package READMEs and `content/docs/cheatsheet.mdx`, which `pnpm run readme:sync` generates: edit only the root `README.md`, then run the sync. The sync also regenerates the README's `## Contents` section from its headings and leaves it out of the MDX page, so do not edit it by hand. The prompt on the docs landing page points agents to the copy installed in `node_modules`.
-- Each cheatsheet section is a task: a sentence or two, a `See [...]` link to where the docs cover it, and an example that type-checks when copied, imports included. Keep the parts that aren't rest-rpc inline and minimal, such as an in-memory `Map` instead of a database. Sections don't have to follow the docs structure or cover every page or option.
-- What a cheatsheet example contains depends on what the section is about. A response the client observes: an in-process app and client, `fetch: app.fetch`, and a `console.log` of the result, as in Hello World. A route definition or type: the routes only. Serving: the serving code only. Client-side: client files built on the Browser Clients files, without the server route builder. When the point is the file split, such as Browser Clients and Contract-first, show every file so the set type-checks together.
-- In the README, name a file in a first-line `// file.ts` comment of its code block. `readme:sync` turns it into the block's title on the docs page. In `content/docs/`, title the block instead (` ```ts client.ts `). Title a block when it is a whole file, or when another block or the prose refers to it, and leave fragments untitled.
-- When a change to the public API breaks or changes what a cheatsheet example shows, update `README.md` and run `pnpm run readme:sync`. Otherwise a task asking to update documentation means updating the mdx files in `content/docs/`.
-- Keep `README.md` valid MDX, since it is also published as a docs page: no HTML comments, and no `<` or `{` in prose outside code.
-- Code in `content/docs/` is not type-checked, and outside the cheatsheet an example does not have to work when copied. Show the part the section is about and leave out setup such as imports and helper bodies. Use a `twoslash` block only where the inferred types are the point, and hide its setup with `// ---cut---`. Don't add `^?` queries: readers see the types on hover, and printed query results are noise in the example.
-- Examples use these names and one flat file layout:
-  - `router` in `router.ts`: the route tree a server serves. Prose calls the shape a route tree, and "router" alone never means a framework's router; write "the framework's router" for that.
-  - `server.ts`: serves the router, with `createApp(router)` or a framework app. It may define the router too when it is the only file.
-  - `contract.ts`: what the client is created from. implementation-first, it exports `getContract()`, which returns `extractContract(router)` and is imported as a macro. Contract-first, it exports `const contract`. The no-macro variant writes `contract.json`.
-  - `client.ts`: exports `client` from `createClient()` and `queryUtils` from `createTanstackQueryUtils()`.
-  - A route constant is named by its key in the router, such as `get`, `list` or `create`, and its resource is the parent key: `{ posts: { get } }`. Handler and domain functions are a verb and a noun, such as `findPost` or `updatePost`. A partial route kept for the type helpers is `<key>Definition`, such as `updateDefinition`. A builder that routes are built from is named for what it adds, such as `base`, `authenticated` or `withSession`, never `app`.
-  - Relative imports in server-side files (`router.ts`, `server.ts`, `contract.ts`, scripts) end in `.ts`, since runtimes such as Node and Deno run them directly. Client files that a bundler compiles omit the extension, except a macro import such as `./contract.ts` with `{ type: "macro" }`, which `unplugin-macros` runs in the bundler's runtime, where Node needs the extension.
-- Examples use a blog API: posts `{ id, title, body }`, users, and notifications for streams. Show only what the example is about: JSON unless the section is about content types, and status 200 unless it is about statuses.
-- Keep comments in examples only when they say what the code does not show, such as the resulting request, an inferred type or an output.
-- Name an invariant or caveat with the term people search for, such as "side effects" or "body size limit", in the prose where it reads naturally. Don't add search keywords for terms the page doesn't use.
-- Document options as a type whose fields carry TSDoc comments, based on the TSDoc in the source without its links, rather than as a prose list after the type.
-- Library is currently pre v1.0.0 and is not yet stable. Breaking changes are expected until v1.0.0 is released.
+- `content/docs/` code isn't type-checked and shows only the part a section is about. Use `twoslash` only where inferred types are the point, hide its setup with `// ---cut---`, and add no `^?` queries. Title a block that is a whole file or that the prose refers to (` ```ts client.ts `).
+- Use a blog API: posts `{ id, title, body }`, users, and notifications for streams. JSON and status 200 unless the example is about content types or statuses. Comment only what the code doesn't show, such as a request, an inferred type or an output.
+- Files: `router.ts` exports `router`, the route tree; `server.ts` serves it; `contract.ts` exports `getContract()` returning `extractContract(router)`, imported as a macro, or `const contract` when contract-first; `client.ts` exports `client` and `queryUtils`.
+- "Router" means the route tree. Write "the framework's router" for a framework's.
+- A route is named by its key (`{ posts: { get } }`), functions by a verb and a noun (`findPost`), a partial route for type helpers `<key>Definition`, and a builder by what it adds (`base`, `authenticated`), never `app`.
+- Relative imports end in `.ts` in server-side files, which runtimes run directly. Bundled client files omit it, except a macro import such as `./contract.ts` with `{ type: "macro" }`.

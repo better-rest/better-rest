@@ -60,7 +60,7 @@ export const serializeFetchResult = (
 		!result.cookies?.length &&
 		result.body.contentType === "application/json" &&
 		!(result.body.value instanceof FormData) &&
-		codecs.serializesJson(result.body.contentType)
+		codecs.jsonIsBuiltIn
 	) {
 		return Response.json(result.body.value, { status: result.status });
 	}

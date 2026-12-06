@@ -1,11 +1,14 @@
 import { defineConfig } from "blume";
 import { vercel } from "blume/deploy";
-import { filesystem, githubReleases } from "blume/sources";
+import { filesystem } from "blume/sources";
 import {
 	type BenchmarkName,
 	loadBenchmarks,
 	tablesMarkdown,
 } from "./benchmarks.ts";
+import { accent, codeThemes } from "./code-theme.ts";
+
+const releases = "https://github.com/simoalanne/rest-rpc/releases";
 
 // The comparison page's benchmark results, fetched from GitHub once per build.
 const benchmarks = await loadBenchmarks();
@@ -39,15 +42,14 @@ export default defineConfig({
 				root: ".",
 				include: ["docs/**/*.{md,mdx}"],
 			}),
-			githubReleases({
-				prefix: "changelog",
-				owner: "simoalanne",
-				prereleases: true,
-				repo: "rest-rpc",
-			}),
 		],
 	},
-	redirects: [{ from: "/", to: "/docs", status: 307 }],
+	markdown: {
+		code: {
+			icons: true,
+			theme: codeThemes,
+		},
+	},
 	search: {
 		indexing: { includeCodeBlocks: true },
 	},
@@ -56,16 +58,36 @@ export default defineConfig({
 		repo: "rest-rpc",
 	},
 	navigation: {
+		// The header links the repository, so the footer doesn't.
+		repo: false,
 		sidebar: { display: "group" },
-		tabs: [
-			{ label: "Docs", path: "/docs", href: "/docs" },
-			{ label: "Changelog", path: "/changelog", href: "/changelog" },
+		// theme.css draws this as an icon button.
+		actions: [
+			{ label: "GitHub", href: "https://github.com/simoalanne/rest-rpc" },
+		],
+		tabs: [{ label: "Docs", path: "/docs", href: "/docs" }],
+	},
+	footer: {
+		copyright: "MIT License",
+		links: [
+			{ label: "Docs", href: "/docs" },
+			{ label: "Cheatsheet", href: "/docs/cheatsheet" },
+			{ label: "Releases", href: releases },
+			{ label: "llms.txt", href: "/llms.txt" },
+			{ label: "npm", href: "https://www.npmjs.com/package/@rest-rpc/server" },
 		],
 	},
 	theme: {
-		accent: {
-			light: "#1F5C4A",
-			dark: "#27705B",
+		accent,
+		background: {
+			light: "#FBFCFB",
+			dark: "#0B0E0D",
+		},
+		radius: "sm",
+		fonts: {
+			display: "geist",
+			body: "geist",
+			mono: "geist-mono",
 		},
 	},
 });

@@ -14,6 +14,8 @@ const contentsHeading = "## Contents";
 const frontmatter = `---
 title: Cheatsheet
 description: Common rest-rpc patterns, each a complete example, with links to the documentation.
+sidebar:
+  icon: scroll-text
 ---
 `;
 

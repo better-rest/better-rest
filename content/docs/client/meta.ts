@@ -7,5 +7,6 @@ export default defineMeta({
 		"tanstack-query",
 		"local-calls",
 	],
+	icon: "monitor-smartphone",
 	title: "Client",
 });

@@ -1,0 +1,422 @@
+---
+import Icon from "blume/components/Icon.astro";
+import CodeBlock from "blume/components/content/CodeBlock.astro";
+import Tab from "blume/components/content/Tab.astro";
+import Tabs from "blume/components/content/Tabs.astro";
+import PageLayout from "blume/components/layout/PageLayout.astro";
+import data from "blume:data";
+import { version } from "../../packages/server/package.json";
+import * as samples from "../components/landing/samples.ts";
+
+const { config } = data;
+
+const consumers = [
+	{
+		icon: "globe",
+		title: "HTTP endpoint",
+		text: "Validated params, query, headers and body, with ordinary methods and statuses.",
+		href: "/docs/route-builder",
+	},
+	{
+		icon: "monitor-smartphone",
+		title: "Typed client",
+		text: "Call routes like functions. Errors are typed, and so is every response.",
+		href: "/docs/client/fetch-client",
+	},
+	{
+		icon: "refresh-cw",
+		title: "TanStack Query",
+		text: "Query and mutation options with keys derived from the route tree.",
+		href: "/docs/client/tanstack-query",
+	},
+	{
+		icon: "file-json",
+		title: "OpenAPI",
+		text: "An OpenAPI document generated from the same routes.",
+		href: "/docs/tooling/openapi",
+	},
+	{
+		icon: "bot",
+		title: "Agent tools",
+		text: "Tools for MCP servers and agent SDKs, one per route.",
+		href: "/docs/tooling/mcp-tools",
+	},
+];
+
+const fits = [
+	{ label: "Runtimes", items: ["Bun", "Deno", "Node", "Workers"] },
+	{ label: "Frameworks", items: ["none", "Hono", "Express", "Fastify"] },
+	{ label: "Schemas", items: ["Zod", "Valibot", "ArkType", "Standard Schema"] },
+];
+---
+
+<PageLayout
+	site={{ title: config.title, description: config.description }}
+	logo={config.logo}
+	banner={config.banner}
+	analytics={config.analytics}
+	navigation={data.navigation}
+	favicon={config.favicon}
+	fontCssVars={data.fontCssVars}
+	themeMode={config.theme.mode}
+	searchEnabled={config.search.enabled}
+	siteUrl={config.site}
+	ogEnabled={config.og.enabled}
+	page={{
+		title: "rest-rpc — Type-safe REST APIs, for developers and agents",
+		description: config.description,
+		route: "/",
+	}}
+>
+	<div class="landing">
+		<section
+			class="mx-auto grid max-w-6xl items-center gap-12 px-6 pt-20 pb-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,31rem)] lg:pt-28"
+		>
+			<div>
+				<p class="landing-eyebrow landing-version">
+					<span class="text-accent">●</span> rest-rpc {version}
+				</p>
+				<h1
+					class="mt-5 font-display font-semibold text-[2.75rem] text-foreground leading-[1.05] tracking-tight sm:text-[3.4rem]"
+				>
+					Type-safe REST&nbsp;APIs,<br />
+					<span class="text-muted-foreground">for developers and agents.</span>
+				</h1>
+				<p class="mt-6 max-w-xl text-lg text-muted-foreground leading-relaxed">
+					Write a route once, and it's a validated HTTP endpoint, a typed client
+					call, TanStack Query options, an OpenAPI operation and a tool for MCP
+					servers and agent SDKs.
+				</p>
+				<div class="mt-8 flex flex-wrap items-center gap-3">
+					<a class="landing-button landing-button-primary" href="/docs/quickstart">
+						Get started <Icon name="arrow-right" size={16} />
+					</a>
+					<a class="landing-button" href="/docs/cheatsheet">Cheatsheet</a>
+				</div>
+				<div class="landing-install mt-6" data-landing-copy={samples.install}>
+					<span class="text-muted-foreground select-none">$</span>
+					<code>{samples.install}</code>
+					<button type="button" aria-label="Copy the install command">
+						<Icon name="copy" size={14} />
+					</button>
+				</div>
+			</div>
+
+			<div class="landing-stack">
+				<CodeBlock lang="ts" title="router.ts" code={samples.heroRouter} />
+				<CodeBlock lang="ts" title="client.ts" code={samples.heroClient} />
+			</div>
+		</section>
+
+		<section class="mx-auto max-w-6xl px-6 py-16">
+			<p class="landing-eyebrow">01 — One route, every consumer</p>
+			<h2 class="landing-heading">Define it on the server. Use it everywhere.</h2>
+			<div class="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
+				<div class="landing-tabs min-w-0">
+					<Tabs hash={false}>
+						<Tab title="Routes">
+							<CodeBlock lang="ts" icons={false} code={samples.routes} />
+						</Tab>
+						<Tab title="Client">
+							<CodeBlock lang="ts" icons={false} code={samples.client} />
+						</Tab>
+						<Tab title="TanStack Query">
+							<CodeBlock lang="tsx" icons={false} code={samples.tanstackQuery} />
+						</Tab>
+						<Tab title="Agent tools">
+							<CodeBlock lang="ts" icons={false} code={samples.tools} />
+						</Tab>
+						<Tab title="HTTP">
+							<CodeBlock lang="http" icons={false} code={samples.http} />
+						</Tab>
+					</Tabs>
+				</div>
+				<ul class="m-0 grid list-none content-start gap-px p-0 landing-grid">
+					{
+						consumers.map((item) => (
+							<li>
+								<a class="landing-consumer" href={item.href}>
+									<Icon name={item.icon} size={16} class="text-accent" />
+									<span>
+										<strong>{item.title}</strong>
+										<span>{item.text}</span>
+									</span>
+								</a>
+							</li>
+						))
+					}
+				</ul>
+			</div>
+		</section>
+
+		<section class="mx-auto grid max-w-6xl gap-12 px-6 py-16 lg:grid-cols-2">
+			<div>
+				<p class="landing-eyebrow">02 — Mistakes fail to compile</p>
+				<h2 class="landing-heading">Change a route, and <code>tsc</code> finds every caller.</h2>
+				<p class="landing-copy">
+					Sending a request the route doesn't accept, or reading a field it
+					doesn't return, is a type error in every client of the route. A coding
+					agent can run <code>tsc</code> to check that its change is complete.
+				</p>
+				<CodeBlock lang="ts" title="client.ts" code={samples.mistakes} />
+			</div>
+			<div>
+				<p class="landing-eyebrow">03 — Write shared logic once</p>
+				<h2 class="landing-heading">Builders carry context, errors and middleware.</h2>
+				<p class="landing-copy">
+					Put what a group of routes shares in a builder. Every route built from
+					it inherits them, with their types.
+				</p>
+				<CodeBlock lang="ts" title="router.ts" code={samples.sharedLogic} />
+			</div>
+		</section>
+
+		<section class="mx-auto max-w-6xl px-6 py-16">
+			<p class="landing-eyebrow">04 — Fits what you have</p>
+			<h2 class="landing-heading">Just HTTP, on the stack you already run.</h2>
+			<div class="mt-10 grid gap-px landing-grid sm:grid-cols-3">
+				{
+					fits.map((group) => (
+						<div class="landing-fit">
+							<p class="landing-eyebrow">{group.label}</p>
+							<ul class="m-0 mt-4 flex list-none flex-wrap gap-2 p-0">
+								{group.items.map((item) => (
+									<li class="landing-chip">{item}</li>
+								))}
+							</ul>
+						</div>
+					))
+				}
+			</div>
+		</section>
+
+		<section class="mx-auto grid max-w-6xl items-start gap-12 px-6 pt-16 pb-28 lg:grid-cols-2">
+			<div>
+				<p class="landing-eyebrow">05 — Start</p>
+				<h2 class="landing-heading">Build with a coding agent, or by hand.</h2>
+				<p class="landing-copy">
+					The cheatsheet ships inside each package and matches the installed
+					version, and <a href="/llms.txt">llms.txt</a> lists the latest docs.
+				</p>
+				<div class="mt-8 flex flex-wrap gap-3">
+					<a class="landing-button landing-button-primary" href="/docs/quickstart">
+						Read the quickstart <Icon name="arrow-right" size={16} />
+					</a>
+					<a class="landing-button" href="/docs">Introduction</a>
+				</div>
+			</div>
+			<div class="landing-prompt min-w-0"><CodeBlock lang="md" title="Prompt for a coding agent" code={samples.agentPrompt} /></div>
+		</section>
+	</div>
+</PageLayout>
+
+<script>
+	for (const box of document.querySelectorAll<HTMLElement>("[data-landing-copy]")) {
+		box.querySelector("button")?.addEventListener("click", () => {
+			void navigator.clipboard.writeText(box.dataset.landingCopy ?? "");
+		});
+	}
+</script>
+
+<style>
+	.landing {
+		position: relative;
+	}
+
+	.landing-eyebrow {
+		margin: 0;
+		font-family: var(--blume-font-mono);
+		font-size: 0.75rem;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--blume-muted-foreground);
+	}
+
+	.landing-version {
+		text-transform: none;
+		letter-spacing: 0.02em;
+	}
+
+	.landing-heading {
+		margin: 0.75rem 0 0;
+		max-width: 36rem;
+		font-family: var(--blume-font-display);
+		font-size: clamp(1.6rem, 2.6vw, 2.1rem);
+		font-weight: 600;
+		line-height: 1.15;
+		letter-spacing: -0.03em;
+		color: var(--blume-foreground);
+	}
+
+	.landing-copy {
+		margin: 1rem 0 1.5rem;
+		max-width: 34rem;
+		color: var(--blume-muted-foreground);
+		line-height: 1.65;
+	}
+
+	.landing-copy a {
+		color: var(--blume-accent);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	.landing-heading code,
+	.landing-copy code {
+		font-family: var(--blume-font-mono);
+		font-size: 0.85em;
+	}
+
+	.landing-button {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		height: 2.5rem;
+		padding: 0 1rem;
+		border: 1px solid var(--blume-border);
+		border-radius: var(--blume-radius);
+		background: var(--blume-background);
+		font-size: 0.9rem;
+		font-weight: 500;
+		color: var(--blume-foreground);
+		transition: border-color 0.15s;
+	}
+
+	.landing-button:hover {
+		border-color: var(--blume-muted-foreground);
+	}
+
+	.landing-button-primary {
+		border-color: var(--blume-accent);
+		background: var(--blume-accent);
+		color: var(--blume-accent-foreground);
+	}
+
+	.landing-button-primary:hover {
+		border-color: var(--blume-accent);
+		filter: brightness(1.1);
+	}
+
+	.landing-install {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.75rem;
+		padding: 0.6rem 0.6rem 0.6rem 1rem;
+		border: 1px dashed var(--blume-border);
+		border-radius: var(--blume-radius);
+		background: var(--blume-code-background);
+		font-family: var(--blume-font-mono);
+		font-size: 0.85rem;
+	}
+
+	.landing-install {
+		max-width: 100%;
+	}
+
+	.landing-install code {
+		overflow-x: auto;
+		white-space: nowrap;
+		font-family: inherit;
+		color: var(--blume-foreground);
+	}
+
+	.landing-install button {
+		display: grid;
+		place-items: center;
+		width: 1.75rem;
+		height: 1.75rem;
+		border-radius: var(--blume-radius);
+		color: var(--blume-muted-foreground);
+		cursor: pointer;
+	}
+
+	.landing-install button:hover {
+		background: var(--blume-muted);
+		color: var(--blume-foreground);
+	}
+
+	/* The hero's two files overlap like stacked editor windows. */
+	.landing-stack {
+		display: grid;
+		gap: 0;
+		min-width: 0;
+	}
+
+	.landing-stack :global(pre) {
+		margin: 0 !important;
+		box-shadow: 0 16px 40px -24px rgb(0 0 0 / 0.35);
+	}
+
+	.landing-stack > :global(*:last-child) {
+		position: relative;
+		margin: -0.5rem 0 0 2.5rem;
+	}
+
+	/* Code in a tab fills the panel, so the tabs' frame is the only one. */
+	.landing-tabs :global([data-blume-tab-panel]) {
+		padding: 0 !important;
+	}
+
+	.landing-tabs :global(pre) {
+		margin: 0 !important;
+		border: 0 !important;
+		border-radius: 0 !important;
+	}
+
+	.landing-prompt :global(pre code) {
+		white-space: pre-wrap;
+	}
+
+	/* Hairline grids: a 1px gap over the border color draws the rules. */
+	.landing-grid {
+		border: 1px solid var(--blume-border);
+		background: var(--blume-border);
+	}
+
+	.landing-consumer {
+		display: flex;
+		gap: 0.75rem;
+		height: 100%;
+		padding: 1rem;
+		background: var(--blume-background);
+		transition: background 0.15s;
+	}
+
+	.landing-consumer:hover {
+		background: var(--blume-muted);
+	}
+
+	.landing-consumer :global(svg) {
+		flex: none;
+		margin-top: 0.2rem;
+	}
+
+	.landing-consumer strong {
+		display: block;
+		font-size: 0.9rem;
+		font-weight: 600;
+		color: var(--blume-foreground);
+	}
+
+	.landing-consumer span span {
+		display: block;
+		margin-top: 0.2rem;
+		font-size: 0.82rem;
+		line-height: 1.5;
+		color: var(--blume-muted-foreground);
+	}
+
+	.landing-fit {
+		padding: 1.5rem;
+		background: var(--blume-background);
+	}
+
+	.landing-chip {
+		padding: 0.25rem 0.6rem;
+		border: 1px solid var(--blume-border);
+		border-radius: var(--blume-radius);
+		font-family: var(--blume-font-mono);
+		font-size: 0.8rem;
+		color: var(--blume-foreground);
+	}
+</style>

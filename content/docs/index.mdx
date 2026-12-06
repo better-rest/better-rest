@@ -1,8 +1,8 @@
 ---
-title: Type-safe REST APIs, for developers and agents.
+title: Introduction
 description: Write a route once, and it's a validated HTTP endpoint, a typed client call, TanStack Query options, an OpenAPI operation and a tool for MCP servers and agent SDKs.
 sidebar:
-  label: Introduction
+  icon: house
 ---
 
 ## One Route, Every Consumer
@@ -360,31 +360,6 @@ console.log(response.body.titel);
 Rename a field the handler returns, and every client and query that reads it
 stops compiling until it's updated. A coding agent can run `tsc` to check that
 its change is complete.
-
-## Write Shared Logic Once
-
-Put what a group of routes shares, such as context, errors and middleware, in a
-builder. Every route built from it inherits them, with their types:
-
-```ts
-const authenticated = route
-	.$context<{ headers: Headers }>()
-	.error("UNAUTHORIZED", { status: 401 })
-	.use(({ context, errors, next }) => {
-		const user = context.headers.get("authorization");
-		if (!user) throw errors.UNAUTHORIZED();
-		return next({ context: { user } });
-	});
-
-const router = {
-	me: authenticated.get("/me").handler(({ context }) => context.user),
-	posts: {
-		create: authenticated
-			.body(z.object({ title: z.string(), body: z.string() }))
-			.handler(({ body, context }) => createPost(context.user, body)),
-	},
-};
-```
 
 ## Fits What You Have
 

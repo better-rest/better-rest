@@ -3,10 +3,13 @@ title: Interceptors
 description: Run code around every request the app serves.
 ---
 
-An interceptor wraps every request, for app-wide work such as API keys, CORS,
-rate limits or logging. It runs before the request is validated, so it can
-reject a request early. For per-route logic with typed input and context, use
+An interceptor wraps every request the app serves, before it's validated.
+What an app needs around its routes, such as CORS or rate limiting, is an
+interceptor you write, and the [recipes](#recipes) are starting points to
+adapt. For per-route logic with typed input and context, use
 [middleware](/docs/middleware#middleware-or-interceptor).
+
+## Write an Interceptor
 
 ```ts
 import { createApp, interceptor } from "@rest-rpc/server";
@@ -46,24 +49,27 @@ type Interceptor = (args: {
   yourself, or throw to send an error.
 - `next()` resolves when the response starts, before a streamed body is sent.
 
-## Errors
+## Errors and Order
 
 `next()` rejects with any error thrown after the interceptor, including
 `NOT_FOUND` and request validation failures. A response that fails validation
-rejects with `INTERNAL_SERVER_ERROR`, with the issues as its `cause`.
+rejects with `INTERNAL_SERVER_ERROR`, with the issues as its `cause`. What no
+interceptor catches is sent as an [error response](/docs/errors).
 
-What no interceptor catches is sent as an [error response](/docs/errors). To
-make earlier interceptors see error responses instead of rejections, such as
-for CORS headers, catch with `errorResponse`:
+So where an interceptor is placed decides whether it sees an error as a
+rejection or as a response. `errorResponse` turns a rejection into the
+response the app would send, and the interceptors before it see that
+response. With the [recipes](#recipes) below:
 
 ```ts
 import { createApp, errorResponse, interceptor } from "@rest-rpc/server";
 
 createApp(router, {
 	interceptors: [
-		cors, // receives error responses too
+		cors, // sees error responses, so they get CORS headers too
 		interceptor(({ next }) => next().catch(errorResponse)),
-		apiKey,
+		report, // sees rejections
+		rateLimit, // throws
 	],
 });
 ```
@@ -75,9 +81,10 @@ error the route defines, throw the route's own error class.
 
 ### Report Errors
 
-`onError()` creates an interceptor that calls back with every error thrown
-after it, including a stream that fails after it started, and rethrows it.
-Place it after interceptors that turn errors into responses:
+`onError()` is the one built-in interceptor, because a `try`/`catch` around
+`next()` misses a streamed body that fails after the response started.
+`onError()` also watches the stream, calls back with every error thrown after
+it, and rethrows it:
 
 ```ts
 import { onError } from "@rest-rpc/server";
@@ -86,6 +93,80 @@ const report = onError((error, { request, route }) => {
 	logger.error({ method: request.method, path: route?.path, error });
 });
 ```
+
+## Recipes
+
+Simplified for Fetch runtimes. On Node, see [Node](#node).
+
+### CORS
+
+Preflight requests match no route, which interceptors still run for:
+
+```ts
+import { interceptor } from "@rest-rpc/server";
+
+const origin = "https://app.example.com";
+
+const cors = interceptor(async ({ request, next }) => {
+	if (request.method === "OPTIONS") {
+		return new Response(null, {
+			status: 204,
+			headers: {
+				"access-control-allow-origin": origin,
+				"access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE",
+				"access-control-allow-headers": "content-type",
+			},
+		});
+	}
+	const sent = await next();
+	const response = new Response(sent.body, sent);
+	response.headers.set("access-control-allow-origin", origin);
+	return response;
+});
+```
+
+### Rate Limit
+
+```ts
+import { interceptor, routeError } from "@rest-rpc/server";
+
+const TooManyRequests = routeError("TOO_MANY_REQUESTS", { status: 429 });
+
+const counts = new Map<string, number>();
+setInterval(() => counts.clear(), 60_000);
+
+const rateLimit = interceptor(({ request, next }) => {
+	const client = request.headers.get("x-forwarded-for") ?? "";
+	const count = (counts.get(client) ?? 0) + 1;
+	counts.set(client, count);
+	if (count > 100) throw new TooManyRequests();
+	return next();
+});
+```
+
+`x-forwarded-for` is the client's address as a proxy in front sets it. With
+several instances, count in a shared store.
+
+### Body Limit
+
+Without a limit from the runtime or a framework:
+
+```ts
+import { interceptor, routeError } from "@rest-rpc/server";
+
+const PayloadTooLarge = routeError("PAYLOAD_TOO_LARGE", { status: 413 });
+
+const bodyLimit = interceptor(({ request, next }) => {
+	if (Number(request.headers.get("content-length")) > 1_048_576) {
+		throw new PayloadTooLarge();
+	}
+	return next();
+});
+```
+
+Streamed bodies have no `content-length`. Limit them in a
+[custom codec](/docs/http-behavior/encoding#custom-codecs) that reads
+`body.body`.
 
 ## Node
 
@@ -120,3 +201,5 @@ const sendErrors = interceptor(({ response, next }) =>
   the response and don't call `next()`.
 - `onError` reports bodies that fail while streaming. On Fetch, it only
   reports failing Server-Sent Events streams.
+- The [recipes](#recipes) read `request.headers` as an object instead, and
+  set CORS headers on `response` before `next()`.

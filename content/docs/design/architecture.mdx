@@ -42,13 +42,13 @@ which validates it, runs the route and turns the result into a response:
 
 ```mermaid
 flowchart TD
-  REQ([HTTP request]) --> INT[Interceptors]
-  INT --> MATCH[Match route and params]
+  REQ([HTTP request]) --> MATCH[Match route and params]
+  MATCH --> INT[Interceptors]
   subgraph adapter [Runtime adapter: Fetch or Node]
     READ["Read URL, headers and body"]
     WRITE["Write the response"]
   end
-  MATCH --> READ
+  INT --> READ
   READ --> DECODE["Decode body<br/>codec chosen by content type"]
   DECODE --> VAL["Validate params, query,<br/>headers and body"]
   VAL --> MW[Middleware]
@@ -58,11 +58,19 @@ flowchart TD
   RVAL --> ENC["Encode body<br/>codec chosen by content type"]
   ENC --> WRITE
   WRITE --> RES([HTTP response])
-  DECODE -. MALFORMED_REQUEST_BODY .-> ERR[JSON error response]
+  INT -. NOT_FOUND without a route .-> ERR[JSON error response]
+  DECODE -. MALFORMED_REQUEST_BODY .-> ERR
   VAL -. REQUEST_VALIDATION_FAILED .-> ERR
   H -. thrown errors .-> ERR
   RVAL -. INTERNAL_SERVER_ERROR .-> ERR
 ```
+
+The route is matched before interceptors run. With Bun's native `routes`, and
+with a framework's router, the match happens before any app code, so `fetch`
+matches first too and every way of serving behaves the same. Interceptors run
+for unmatched requests as well, with `route` as `undefined`: a CORS preflight
+has no route of its own, and logging and rate limits should see requests that
+match none.
 
 ### Less Work per Request
 

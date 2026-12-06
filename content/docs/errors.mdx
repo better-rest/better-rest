@@ -121,7 +121,9 @@ client to see it typed.
 
 ## Built-in Errors
 
-The server sends these itself, untyped unless a route defines them:
+The server sends these itself, at the steps the
+[request pipeline](/docs/design/architecture#request-pipeline) shows, untyped
+unless a route defines them:
 
 - `REQUEST_VALIDATION_FAILED` (`400`): request validation failed. `data` has
   the issues by `body`, `query`, `params` and `headers`.

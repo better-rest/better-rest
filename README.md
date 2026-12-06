@@ -440,7 +440,7 @@ const health = route.get("/health").static({ ok: true });
 ## Interceptors
 
 Interceptors run around every request before it's validated, for app-wide
-work such as logging, API keys, CORS or rate limits. Work that needs a route's
+work such as logging, CORS or rate limits. Work that needs a route's
 typed input or adds context is middleware.
 
 See [Middleware or Interceptor](https://rest-rpc.vercel.app/docs/middleware#middleware-or-interceptor)

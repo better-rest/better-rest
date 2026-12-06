@@ -55,7 +55,7 @@ Both wrap a request, at different points:
 | Runs     | after the request is validated          | before the request is validated           |
 | Receives | the handler's arguments, typed          | the Fetch `Request` and the matched route |
 | Can      | add `context`, throw the route's errors | answer early, change the response         |
-| Suits    | auth, transactions, anything typed      | CORS, logging, rate limits, API keys      |
+| Suits    | auth, transactions, anything typed      | CORS, logging, rate limits                |
 
 ## Context
 

@@ -5,9 +5,6 @@ sidebar:
   label: Introduction
 ---
 
-Types connect all of it, so the compiler shows what a change breaks before
-anything runs. See [Type Safety](/docs/design/type-safety).
-
 ## One Route, Every Consumer
 
 <Tabs>
@@ -362,7 +359,8 @@ console.log(response.body.titel);
 
 Rename a field the handler returns, and every client and query that reads it
 stops compiling until it's updated. For a coding agent, `tsc` is the check
-that its change is complete.
+that its change is complete. [Type Safety](/docs/design/type-safety) covers
+what the types protect, and where they stop.
 
 ## Write Shared Logic Once
 
@@ -398,8 +396,9 @@ const router = {
   Express, Fastify and others. Routes are the same either way.
 - **Any schema library**: Zod, Valibot, ArkType or any Standard Schema.
 - **Primitives over features**: authentication, caching and dependency
-  injection are a few lines of middleware and context, written your way,
-  instead of built-in features to configure.
+  injection are a few lines of [middleware](/docs/middleware) and context, and
+  CORS and rate limits of an [interceptor](/docs/server/interceptors#recipes),
+  written your way instead of built-in features to configure.
 
 ## Get Started
 
@@ -438,6 +437,11 @@ npx skills add simoalanne/rest-rpc
 		No, any framework or none works. `createApp` serves routes without one, and
 		any framework can serve them instead. Routes don't change, so you can switch
 		later.
+	</AccordionItem>
+	<AccordionItem title="How is it different from oRPC, Hono or tRPC?">
+		It's plain HTTP with types end to end, and ships only what needs the route's
+		types. See [Comparison](/docs/design/comparison/) for each one, and when to
+		pick it instead.
 	</AccordionItem>
 	<AccordionItem title="Can I have a separate contract?">
 		Yes. Define the interface on its own, implement it on the server, and share

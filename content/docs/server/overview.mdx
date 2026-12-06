@@ -3,17 +3,19 @@ title: Serving Routes
 description: Serve routes with any framework or none, on Fetch runtimes or Node.
 ---
 
-Routes don't depend on how they're served, so any framework or none works,
-and switching later doesn't change them:
+Routes don't depend on how they're served, so switching later doesn't change
+them:
 
-- **`createApp`**: no framework. Covered on this page.
-- **Catch-all handler**: a framework serves the requests under one of its
-  routes, such as `/api/*`.
-- **Route handlers**: each route is registered on the framework's router, so
-  its middleware can apply per route.
+- **Without a framework**: `createApp` serves the routes and nothing else.
+  CORS, body limits, rate limiting and other app-wide needs are
+  [interceptors](/docs/server/interceptors#recipes) you write.
+- **From a framework** such as Hono or Express, whose middleware applies too:
+  - A catch-all handler serves the requests under one of its routes, such as
+    `/api/*`.
+  - Route handlers register each route on the framework's router, so its
+    middleware can apply per route.
 
-See [Framework Integration](/docs/server/framework-integration) for the last
-two.
+  See [Framework Integration](/docs/server/framework-integration).
 
 A server doesn't have to be made only of rest-rpc routes. A rest-rpc route is
 worth it when something uses what it declares, such as a typed client or an
@@ -79,11 +81,6 @@ interceptors and middleware don't run for them.
 
 `createApp` from `@rest-rpc/server/node` returns a request listener for
 `http.createServer()` or `https.createServer()`.
-
-:::warning
-The Node app reads request bodies whole, with no size limit. Limit them in
-front of it, such as in a proxy.
-:::
 
 ## Options
 

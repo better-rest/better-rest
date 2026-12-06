@@ -14,7 +14,9 @@ validation, responses, typed errors, and a client that knows all of them.
   can call it.
 - **Primitives over features.** rest-rpc ships what needs the route's types:
   validation, typed errors, the client, TanStack Query options, OpenAPI and MCP
-  tools. Authentication, caching and logging are a few lines of middleware.
+  tools. Authentication and caching are a few lines of
+  [middleware](/docs/middleware), and CORS and rate limits of an
+  [interceptor](/docs/server/interceptors#recipes).
 - **Fits what you have.** Serve routes with `createApp`, or from Hono, Express
   or Fastify. It works with the runtime's own `Request` and `Response`, and has
   no server abstraction of its own.

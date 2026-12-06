@@ -79,13 +79,12 @@ export class RouteError<
  * Checks whether an error is a `RouteError` the route defines, and narrows a
  * typed client error to the route's defined errors.
  *
- * @remarks Narrows errors from `safe()` and TanStack Query, whose types list
- * the route's errors, so `data` is typed after checking `code`. An `unknown`
- * value, such as in a `catch` block, narrows to `RouteError`, or to the
- * defined errors of the route or tree passed as `source`: a client route or
- * tree, or a route or route tree. `source` is only read for its type, so
- * pass the one the error can come from. Use `instanceof RouteError` to also
- * match errors the route does not define.
+ * @remarks Errors from `safe()` and TanStack Query are typed with the route's
+ * errors, so checking `code` afterwards types `data`. An `unknown` value, such
+ * as in a `catch` block, narrows to `RouteError`. To narrow it to a route's
+ * errors, pass the client route or tree, or the route or route tree, that the
+ * error can come from as `source`. Only its type is read. To also match
+ * errors the route doesn't define, use `instanceof RouteError`.
  *
  * @example
  * ```ts
@@ -208,14 +207,15 @@ export type RouteErrorClassFor<
 >;
 
 /**
- * Defines an error that routes add with `.error()` and code throws.
+ * Defines an error once, to add to routes with `.error()` and throw from any
+ * code.
  *
- * @remarks Returns a subclass of `RouteError`. Construct it with an options
- * object of `data`, `headers`, `cookies`, `message` and `cause`. `data` and `headers`
- * are required when their schemas are defined, and the constructor validates
- * them, so the error holds the schemas' output and is sent as it is. Invalid
- * values throw an `INTERNAL_SERVER_ERROR` instead, with the issues in its
- * `cause`. The schemas must be synchronous.
+ * @remarks Returns a subclass of `RouteError`. Its constructor takes `data`,
+ * `headers`, `cookies`, `message` and `cause`. `data` and `headers` are
+ * required when the definition has schemas for them. The constructor
+ * validates them, so the error holds the schemas' output. Invalid values
+ * throw an `INTERNAL_SERVER_ERROR` instead, with the issues in its `cause`.
+ * The schemas must be synchronous.
  *
  * @example
  * ```ts
@@ -290,7 +290,7 @@ export function routeError<
  * `createApp` for other thrown errors. Its `cause` holds the reason and is
  * never sent.
  *
- * @remarks Define it with `.error()` to make clients recognize it.
+ * @remarks Add it to a route with `.error()` for the client to type it.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/errors#built-in-errors}
  */

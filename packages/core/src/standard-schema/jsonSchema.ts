@@ -24,8 +24,8 @@ const standardJsonSchemaOf = (
 
 /**
  * The JSON Schema a schema's own Standard JSON Schema converter generates.
- * `undefined` when the schema has none, or when it can't represent the
- * schema, such as the output of a transform, and throws as the spec allows.
+ * `undefined` when the schema has no converter, or when the converter throws
+ * because it can't represent the schema, such as the output of a transform.
  */
 export const toStandardJsonSchema = (
 	schema: StandardSchemaV1,

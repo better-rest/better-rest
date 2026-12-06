@@ -23,12 +23,13 @@ flowchart LR
 
 - Nothing is generated. Types come from the definition's type, and runtime
   behavior from its value.
-- A route tree is a plain object. A route's path, when not given, is its keys
-  in the tree, resolved when the tree is served or extracted.
+- A route tree is a plain object. A route without a path gets its path from
+  its keys in the route tree when the tree is served or extracted.
 - An extracted contract keeps only what the client needs to send a request
-  and check the response. Schemas, metadata and handlers stay on the server.
-  See
-  [`extract.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/core/src/contract/extract.ts).
+  and check the response. Schemas, metadata and handlers stay on the server,
+  as
+  [`extract.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/core/src/contract/extract.ts)
+  shows.
 
 ## Request Pipeline
 
@@ -65,12 +66,12 @@ flowchart TD
   RVAL -. INTERNAL_SERVER_ERROR .-> ERR
 ```
 
-The route is matched before interceptors run. With Bun's native `routes`, and
-with a framework's router, the match happens before any app code, so `fetch`
-matches first too and every way of serving behaves the same. Interceptors run
-for unmatched requests as well, with `route` as `undefined`: a CORS preflight
-has no route of its own, and logging and rate limits should see requests that
-match none.
+The route is matched before interceptors run. Bun's native `routes` and a
+framework's router match before any app code runs, so `fetch` matches first
+too, and every way of serving behaves the same. Interceptors also run for
+unmatched requests, with `route` as `undefined`. A CORS preflight has no route
+of its own, and logging and rate limits should see requests that match no
+route.
 
 ### Less Work per Request
 
@@ -130,24 +131,24 @@ When a route has a body schema:
 ### Validation
 
 Params, query, headers and body are validated together, so one
-`REQUEST_VALIDATION_FAILED` lists the issues of every segment. Stacked schemas
-of a segment run in order, and their outputs merge.
+`REQUEST_VALIDATION_FAILED` error lists the issues in all of them. Stacked
+schemas for the same part run in order, and their outputs merge.
 
 ### Middleware and Handler
 
 Middleware and the handler receive the validated values as
 [handler arguments](/docs/route-builder#handler-arguments). Middleware wraps
-the handler: what `next()` resolves with is the handler's result, as a
-response with its status set.
+the handler. `next()` resolves with the handler's result, as a response with
+its status set.
 
 ### The Result
 
 The handler's return value becomes a status, headers and a body, by the
-defaults in [Responses](/docs/route-builder#responses). A returned `Response`
+[response defaults](/docs/route-builder#responses). A returned `Response`
 is sent as it is and skips the steps below.
 
-Defined responses are then validated. A headers schema's output is what's
-sent, so it decides which headers go out.
+Defined responses are then validated. The response sends a headers schema's
+output, so the schema decides which headers go out.
 
 ### Encoding
 
@@ -172,9 +173,9 @@ The client runs the same steps in reverse, with the same codecs:
 
 - **Request**: params fill the path, the query is serialized, and the body is
   encoded by the codec for its `content-type`, JSON by default.
-- **Success**: the status must be one the route defines, if it defines any,
-  and a stream must arrive for a stream response and only for one. The body
-  is decoded by its content type.
+- **Success**: if the route defines statuses, the status must be one of them.
+  A stream response must arrive as a stream, and other responses must not.
+  The body is decoded by its content type.
 - **Error**: a JSON body with a `code` becomes a `RouteError`, typed when the
   route defines that code with that status.
 

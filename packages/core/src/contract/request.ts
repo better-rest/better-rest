@@ -69,7 +69,7 @@ type DefinedRequest<E> = E extends { request: infer TRequest }
 	? TRequest
 	: EmptyObject;
 
-// A defined path includes the prefix; a path derived from tree keys adds only
+// A defined path includes the prefix; a path from the route's keys adds only
 // static segments to it.
 type ParamsPath<E> = E extends { path: infer TPath extends string }
 	? TPath

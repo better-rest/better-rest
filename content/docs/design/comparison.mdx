@@ -12,10 +12,10 @@ validation, responses, typed errors, and a client that knows all of them.
 - **Just HTTP.** Methods, paths, params, query, headers and statuses are
   declared on the route, so there's no RPC model to learn and any HTTP client
   can call it.
-- **Primitives over features.** rest-rpc ships what needs the route's types:
-  validation, typed errors, the client, TanStack Query options, OpenAPI and MCP
-  tools. Authentication and caching are a few lines of
-  [middleware](/docs/middleware), and CORS and rate limits of an
+- **Primitives over features.** rest-rpc ships the features that need the
+  route's types: validation, typed errors, the client, TanStack Query options,
+  OpenAPI and MCP tools. Authentication and caching take a few lines of
+  [middleware](/docs/middleware). CORS and rate limits take a few lines in an
   [interceptor](/docs/server/interceptors#recipes).
 - **Fits what you have.** Serve routes with `createApp`, or from Hono, Express
   or Fastify. It works with the runtime's own `Request` and `Response`, and has
@@ -27,8 +27,8 @@ rest-rpc's API is closely inspired by oRPC: the builder, typed errors,
 middleware with `next()` and contract-first all come from there, and moving an
 oRPC app is mostly mechanical. The difference is the model. oRPC is RPC first,
 with REST through a separate OpenAPI handler and one input per procedure.
-rest-rpc is HTTP first, with params, query, headers and body apart, and a
-smaller API.
+rest-rpc is HTTP first, with params, query, headers and body kept separate,
+and a smaller API.
 
 Pick oRPC for a more mature project, a larger ecosystem of integrations, or
 transports other than HTTP.
@@ -66,7 +66,7 @@ Differences under about 5% are within run-to-run noise.
 <BenchmarkResults name="typecheck" />
 
 rest-rpc's types carry more per route than oRPC's: params, query, headers and
-body apart, and a response per status and error.
+body separately, and a response for each status and error.
 
 ### Bundle Size
 

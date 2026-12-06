@@ -41,9 +41,10 @@ type Result = {
 };
 ```
 
-Anything else rejects. See [Errors](/docs/errors#handle-errors-on-the-client)
-for handling them typed, and [Server-Sent Events](/docs/server-sent-events#read-events)
-for streams.
+Any other response rejects with an error, which
+[`safe()`](/docs/errors#with-safe) or `isDefinedError()` can type. For a
+[stream](/docs/server-sent-events#read-events), `body` is an async iterable of
+events.
 
 ### Headers
 
@@ -59,8 +60,7 @@ await client.posts.get({
 await client.health({ headers: { "x-trace-id": traceId } }); // a route without input
 ```
 
-Defined headers keep their types, and a call's headers win over the client's
-`headers`.
+A call's headers override the client's `headers`.
 
 ## Fetch Options
 
@@ -91,10 +91,11 @@ type CreateClientOptions = {
 	mountPath?: `/${string}`;
 	/**
 	 * Headers added to every request: values, promises, or functions called
-	 * for each request. Route headers they always set become optional in calls.
+	 * for each request. A route header that these always set becomes optional
+	 * in calls.
 	 */
 	headers?: ClientHeaders;
-	/** Functions around each request. See Interceptors. */
+	/** Functions that run around each request. */
 	interceptors?: readonly ClientInterceptor[];
 	/** Fetch options for every request. Per-call options override them. */
 	fetchOptions?: Omit<FetchOptions, "signal">;
@@ -134,9 +135,9 @@ const client = createClient(router, {
 
 ## Interceptors
 
-An interceptor wraps each request, for logging, retries, timeouts or
-refreshing credentials. These retry with a refreshed token after a `401`, and
-abort a call that takes too long:
+An interceptor wraps each request. Use one for logging, retries, timeouts or
+refreshing credentials. The interceptors below retry with a refreshed token
+after a `401`, and abort a call that takes too long:
 
 ```ts
 import { clientInterceptor, createClient } from "@rest-rpc/core";
@@ -165,12 +166,13 @@ const client = createClient(getContract(), {
 });
 ```
 
-- Interceptors run in order, the first outermost.
+- Interceptors run in order, with the first one outermost.
 - `next()` sends the request, or another one you pass, and can be called more
   than once.
 - `route` is the called route's definition, with its
   [metadata](/docs/middleware#metadata).
-- They see error responses too, since they run before the response is read.
+- Interceptors see error responses too, since they run before the response is
+  read.
 
 ## Response Validation
 
@@ -182,7 +184,7 @@ const client = createClient(contract, { validateResponses: true });
 ```
 
 - A response that fails validation rejects with an `Error`.
-- It has no effect on an extracted contract, which has no schemas.
+- The option has no effect on an extracted contract, which has no schemas.
 
 :::warning
 The client validates what the server sent, which is the schema's output. A
@@ -212,7 +214,8 @@ type InferClientStreamData<Route>;
 type ClientFor<Router>;
 ```
 
-- Each takes a client route, a route, or a whole tree, which returns a tree of
-  types: `InferClientResponse<typeof client>["posts"]["get"]`.
-- For a route rather than a client, pass the type of the client's `headers` as
-  `InferClientRequest`'s second argument to make the headers they set optional.
+- Each one accepts a client route, a route, or a whole tree. A tree returns a
+  tree of types: `InferClientResponse<typeof client>["posts"]["get"]`.
+- When you pass a route, pass the type of the client's `headers` as
+  `InferClientRequest`'s second argument. The headers that the client sets
+  then become optional.

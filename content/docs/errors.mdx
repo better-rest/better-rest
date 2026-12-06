@@ -3,8 +3,8 @@ title: Errors
 description: Define errors on routes, throw them, and handle them typed on the client.
 ---
 
-Errors are thrown, not returned. An error a route defines is typed on the
-client, with its code and `data`.
+Handlers and middleware throw errors. The client types each error that a route
+defines, with its code and `data`.
 
 ## Define and Throw
 
@@ -35,8 +35,8 @@ type ErrorOptions = {
 };
 ```
 
-Throwing takes these options, all optional unless the definition has a schema
-for them:
+An error takes these options when you throw it. Each one is optional unless
+the definition has a schema for it:
 
 ```ts
 throw errors.POST_NOT_FOUND({
@@ -48,9 +48,9 @@ throw errors.POST_NOT_FOUND({
 });
 ```
 
-- `data` and headers are validated when the error is created. Invalid values
-  throw an `INTERNAL_SERVER_ERROR` instead.
-- Error schemas must be synchronous, and are validated even with
+- Creating an error validates its `data` and headers. If they're invalid, an
+  `INTERNAL_SERVER_ERROR` is thrown instead.
+- Error schemas must be synchronous. Errors are validated even with
   `disableResponseValidation`.
 
 ### Outside Handlers
@@ -78,7 +78,7 @@ const get = route
 	.handler(({ params }) => findPost(params.id));
 ```
 
-- Adding the same definition twice, such as on a base and a route, is fine.
+- You can add the same definition twice, such as on a base and on a route.
 - Adding a different error with the same code throws.
 
 ## What's Sent
@@ -99,39 +99,38 @@ Content-Type: application/json
 
 ## Defined and Undefined Errors
 
-Only errors the route defines are typed on the client. Any other `RouteError`
-is still sent with its status, code and `data`, and the client receives it
+The client types only the errors a route defines. Any other `RouteError` is
+still sent with its status, code and `data`, and the client receives it
 untyped:
 
 ```ts
 throw new RouteError("RATE_LIMITED", { status: 429 });
 ```
 
-Define the errors callers handle per call, such as `POST_NOT_FOUND`. Leave
-errors every caller handles the same way, such as a rate limit, undefined and
-handle them in one place, such as a
+Define the errors that callers handle on each call, such as `POST_NOT_FOUND`.
+Errors that every caller handles the same way, such as a rate limit, can stay
+undefined. Handle those in one place, such as a
 [client interceptor](/docs/client/fetch-client#interceptors). To type an error
 on many routes, define it on the builder they're built from.
 
 :::note
-A `RouteError` with the same code as a defined error is not the defined error.
-Throw the definition itself, `errors.CODE()` or `new PostNotFound()`, for the
-client to see it typed.
+For the client to type an error, throw its definition: `errors.CODE()` or
+`new PostNotFound()`. A `new RouteError()` with the same code stays untyped.
 :::
 
 ## Built-in Errors
 
-The server sends these itself, at the steps the
-[request pipeline](/docs/design/architecture#request-pipeline) shows, untyped
-unless a route defines them:
+The server sends these errors itself, at the steps shown in the
+[request pipeline](/docs/design/architecture#request-pipeline). They're
+untyped unless a route defines them:
 
 - `REQUEST_VALIDATION_FAILED` (`400`): request validation failed. `data` has
   the issues by `body`, `query`, `params` and `headers`.
 - `MALFORMED_REQUEST_BODY` (`400`): the body can't be decoded.
 - `UNSUPPORTED_MEDIA_TYPE` (`415`): the route doesn't accept the request's
   content type.
-- `INTERNAL_SERVER_ERROR` (`500`): a response failed validation, or anything
-  else was thrown and the app sends it.
+- `INTERNAL_SERVER_ERROR` (`500`): a response failed validation, or
+  `createApp` caught a thrown value that isn't a `RouteError`.
 - `NOT_FOUND` (`404`): no route matches, with `createApp`.
 
 Add a built-in error to a route to type its `data`:
@@ -146,14 +145,14 @@ const create = route
 	.handler(({ body }) => createPost(body));
 ```
 
-### Other Thrown Errors
+## Other Thrown Errors
 
-A thrown value that isn't a `RouteError`, such as a plain `Error`:
+When code throws something other than a `RouteError`, such as a plain `Error`,
+[interceptors](/docs/server/interceptors) receive it and can log it. Then:
 
-- With `createApp`, is sent as `INTERNAL_SERVER_ERROR`.
-- With [framework handlers](/docs/server/framework-integration), rejects for
-  the framework to handle.
-- Reaches [interceptors](/docs/server/interceptors), so they can log it.
+- `createApp` sends it as `INTERNAL_SERVER_ERROR`.
+- [Framework handlers](/docs/server/framework-integration) reject with it, and
+  the framework handles it.
 
 ## Handle Errors on the Client
 
@@ -205,8 +204,8 @@ if (isDefinedError(error) && error.code === "POST_NOT_FOUND") {
 
 :::note
 `safe()` reads the error type from the call itself. A call wrapped in an
-`async` function or `.then()` loses it, so return the call directly and
-annotate the wrapper with `ClientPromise`.
+`async` function or `.then()` loses that type. To keep it, return the call
+directly and annotate the wrapper with `ClientPromise`.
 :::
 
 ### With try/catch
@@ -256,12 +255,13 @@ class RouteError extends Error {
 }
 ```
 
-Everything else rejects with a plain `Error`:
+These responses reject with a plain `Error`:
 
-- Other error responses, such as a proxy's error page. Its `cause` holds the
-  received response.
-- Responses the route doesn't allow, such as an undefined 2xx status, a body
-  that can't be decoded, or one that fails
+- An error response without a JSON `code`, such as a proxy's error page. The
+  error's `cause` holds the response.
+- A response the route doesn't allow, such as an undefined 2xx status, a body
+  that can't be decoded, or a body that fails
   [response validation](/docs/client/fetch-client#response-validation).
-- No response at all, such as a network failure, timeout or abort, rejects
-  with the original error.
+
+When there's no response, such as on a network failure, timeout or abort, the
+call rejects with the original error.

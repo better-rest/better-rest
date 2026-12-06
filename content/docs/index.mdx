@@ -253,7 +253,7 @@ export const tools = createToolsFromRoutes(router);
 <Tab title="HTTP">
 
 ```http wrap
-# No method or path defined: POST, at the path of the route's keys.
+# A route without a method is a POST, and gets its path from its keys.
 POST /posts/create HTTP/1.1
 Content-Type: application/json
 
@@ -297,8 +297,8 @@ Content-Type: application/json
 
 ## Mistakes Fail to Compile
 
-A request that doesn't match the route or a read of a field it doesn't return
-is a type error, in every client of the route:
+Sending a request the route doesn't accept, or reading a field it doesn't
+return, is a type error in every client of the route:
 
 ```ts twoslash
 // @errors: 2353 2551
@@ -358,14 +358,13 @@ console.log(response.body.titel);
 ```
 
 Rename a field the handler returns, and every client and query that reads it
-stops compiling until it's updated. For a coding agent, `tsc` is the check
-that its change is complete. [Type Safety](/docs/design/type-safety) covers
-what the types protect, and where they stop.
+stops compiling until it's updated. A coding agent can run `tsc` to check that
+its change is complete.
 
 ## Write Shared Logic Once
 
-A builder holds what a group of routes shares, such as context, errors and
-middleware. Every route built from it inherits them, typed:
+Put what a group of routes shares, such as context, errors and middleware, in a
+builder. Every route built from it inherits them, with their types:
 
 ```ts
 const authenticated = route
@@ -389,16 +388,17 @@ const router = {
 
 ## Fits What You Have
 
-- **Just HTTP**: methods, paths, query, headers, statuses and content types
-  are what they look like. Any HTTP client can call the routes.
+- **Just HTTP**: routes use ordinary methods, paths, query strings, headers,
+  statuses and content types. Any HTTP client can call them.
 - **Any runtime**: Bun, Deno, Cloudflare Workers and Node.
 - **Any framework or none**: serve routes with `createApp`, or from Hono,
   Express, Fastify and others. Routes are the same either way.
 - **Any schema library**: Zod, Valibot, ArkType or any Standard Schema.
 - **Primitives over features**: authentication, caching and dependency
-  injection are a few lines of [middleware](/docs/middleware) and context, and
-  CORS and rate limits of an [interceptor](/docs/server/interceptors#recipes),
-  written your way instead of built-in features to configure.
+  injection take a few lines of [middleware and context](/docs/middleware).
+  CORS and rate limits take a few lines in an
+  [interceptor](/docs/server/interceptors#recipes). You write them the way your
+  app needs.
 
 ## Get Started
 
@@ -424,9 +424,9 @@ Help me with rest-rpc, a TypeScript framework for type-safe REST APIs. Before
 writing code, read its cheatsheet: node_modules/@rest-rpc/server/README.md if
 it's installed, since it matches that version, or else
 https://rest-rpc.vercel.app/docs/cheatsheet.md. The other docs are listed at
-https://rest-rpc.vercel.app/llms.txt. rest-rpc ships no skill, so for later
-sessions, suggest noting where the installed cheatsheet is in this project's
-agent instructions, such as AGENTS.md.
+https://rest-rpc.vercel.app/llms.txt. For later sessions, suggest noting where
+the installed cheatsheet is in this project's agent instructions, such as
+AGENTS.md.
 ```
 
 ## Common Questions
@@ -439,18 +439,18 @@ agent instructions, such as AGENTS.md.
 		they're useful.
 	</AccordionItem>
 	<AccordionItem title="Do I need a server framework?">
-		No, any framework or none works. `createApp` serves routes without one, and
-		any framework can serve them instead. Routes don't change, so you can switch
-		later.
+		No. `createApp` serves routes on its own, or any framework can serve them.
+		The routes are the same either way, so you can switch later.
 	</AccordionItem>
 	<AccordionItem title="How is it different from oRPC, Hono or tRPC?">
-		It's plain HTTP with types end to end, and ships only what needs the route's
-		types. See [Comparison](/docs/design/comparison/) for each one, and when to
-		pick it instead.
+		It's plain HTTP with types end to end. It only ships features that need the
+		route's types, and leaves the rest to you. The
+		[comparison](/docs/design/comparison/) covers each one, and when to pick it
+		instead.
 	</AccordionItem>
 	<AccordionItem title="Can I have a separate contract?">
-		Yes. Define the interface on its own, implement it on the server, and share
-		it with clients. See [Contract-first](/docs/contract-first/).
+		Yes. Define a [contract](/docs/contract-first/) on its own, implement it on
+		the server, and share it with clients.
 	</AccordionItem>
 	<AccordionItem title="What makes it good for coding agents?">
 		A type check shows whether a change is complete, and the API has one obvious

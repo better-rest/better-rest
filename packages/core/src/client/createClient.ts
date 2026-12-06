@@ -55,11 +55,10 @@ export type ClientFor<
 		};
 
 /**
- * Options used to create a typed fetch client.
+ * Options of `createClient()`.
  *
- * @remarks Literal keys in `headers` make matching defined
- * headers optional at individual call sites. A call's `fetchOptions` override
- * the defaults from `fetchOptions`.
+ * @remarks A defined header that `headers` sets becomes optional in calls. A
+ * call's `fetchOptions` override `fetchOptions`.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/client/fetch-client#client-options}
  */
@@ -86,7 +85,7 @@ export type CreateClientOptions<
 	 */
 	bodyCodecs?: readonly BodyCodec[];
 	/**
-	 * Sends each request, the `Request` the last interceptor sends.
+	 * Sends each request after the interceptors.
 	 *
 	 * @default `globalThis.fetch`
 	 */
@@ -98,13 +97,13 @@ export type CreateClientOptions<
 	fetchOptions?: ClientFetchOptions;
 	/**
 	 * Headers added to every request, each a value, a promise of one, or a
-	 * function called for each request. Defined headers they set are optional
-	 * at call sites.
+	 * function called for each request. A defined header that these set
+	 * becomes optional in calls.
 	 */
 	headers?: TClientHeaders;
 	/**
-	 * Functions around each HTTP exchange, the first outermost, such as for
-	 * logging, retries or refreshing credentials.
+	 * Functions that run around each request, with the first one outermost,
+	 * such as for logging, retries or refreshing credentials.
 	 */
 	interceptors?: readonly ClientInterceptor[];
 	/** Options of Server-Sent Event responses. */
@@ -121,8 +120,8 @@ export type CreateClientOptions<
 	validateResponses?: boolean;
 };
 
-// A trailing slash is ignored, and a path throws when the client is created
-// instead of sending requests under it, since it belongs in `mountPath`.
+// A trailing slash is ignored. A path throws when the client is created, since
+// it belongs in `mountPath`.
 const toOrigin = (origin: string) => {
 	const url = new URL(origin);
 	if (url.pathname !== "/" || url.search || url.hash) {

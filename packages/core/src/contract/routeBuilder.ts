@@ -165,9 +165,9 @@ export interface RouteBuilderKind extends BuilderKind {
 }
 
 // The `[T] extends [unknown] ? ... : never` return types wait for the call's
-// type arguments. Without them, TypeScript also instantiates the return type
-// for each builder state alone, which only shared builders such as `route`
-// reuse, so methods mostly called on a route's own builder defer it.
+// type arguments. Otherwise TypeScript also instantiates the return type for
+// each builder state on its own. Only shared builders such as `route` reuse
+// that work, so methods mostly called on a route's own builder defer it.
 /** Immutable route builder whose methods return a new builder typed by `TKind`. */
 export class RouteBuilder<
 	TState extends BuilderState = RootBuilderState,
@@ -396,10 +396,10 @@ export class RouteBuilder<
 }
 
 /**
- * Entry point for defining contract-first routes.
+ * Builds contract-first routes.
  *
- * @remarks Every builder method returns a new route value, so partially built
- * routes can be reused safely across definitions.
+ * @remarks Every builder method returns a new builder, so a partial route can
+ * be a base for other routes.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/route-builder}
  */

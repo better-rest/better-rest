@@ -117,13 +117,12 @@ const callRoute = async (
 };
 
 /**
- * Calls a route handler locally, without HTTP serialization.
+ * Runs a route in the same process, without HTTP.
  *
- * @remarks The input is the request a client call takes, with the route's
- * initial `context` and a `signal`, the values an HTTP request would provide.
- * Rejects like the fetch client: with the `RouteError` that would be
- * sent, marked as defined when the route defines its code. Other errors
- * thrown by the handler reject unchanged.
+ * @remarks The input is the request a client call takes, plus the route's
+ * initial `context` and a `signal`. Like the fetch client, it rejects with the
+ * `RouteError` that would be sent, marked as defined when the route defines
+ * its code. Other thrown errors reject unchanged.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/client/local-calls}
  */

@@ -4,9 +4,9 @@ description: Run code around every request the app serves.
 ---
 
 An interceptor wraps every request the app serves, before it's validated.
-What an app needs around its routes, such as CORS or rate limiting, is an
-interceptor you write, and the [recipes](#recipes) are starting points to
-adapt. For per-route logic with typed input and context, use
+Write interceptors for what the app needs around its routes, such as CORS or
+rate limiting. The recipes below are starting points to adapt. For
+per-route logic with typed input and context, use
 [middleware](/docs/middleware#middleware-or-interceptor).
 
 ## Write an Interceptor
@@ -41,8 +41,8 @@ type Interceptor = (args: {
 }) => Response | Promise<Response>;
 ```
 
-- Interceptors run in order, the first outermost, after the route is matched
-  and before anything else, including the `context` function.
+- Interceptors run in order, with the first one outermost. They run after the
+  route is matched and before anything else, including the `context` function.
 - They run for unmatched requests too, but not for
   [static routes](/docs/route-builder#static-responses).
 - Return a `Response` without calling `next()` to answer the request
@@ -54,12 +54,12 @@ type Interceptor = (args: {
 `next()` rejects with any error thrown after the interceptor, including
 `NOT_FOUND` and request validation failures. A response that fails validation
 rejects with `INTERNAL_SERVER_ERROR`, with the issues as its `cause`. What no
-interceptor catches is sent as an [error response](/docs/errors).
+interceptor catches is sent as an [error response](/docs/errors#whats-sent).
 
-So where an interceptor is placed decides whether it sees an error as a
-rejection or as a response. `errorResponse` turns a rejection into the
-response the app would send, and the interceptors before it see that
-response. With the [recipes](#recipes) below:
+An interceptor's position decides whether it sees an error as a rejection or
+as a response. `errorResponse` turns a rejection into the response the app
+would send, so the interceptors before it see that response. Using the
+recipes below:
 
 ```ts
 import { createApp, errorResponse, interceptor } from "@rest-rpc/server";
@@ -75,16 +75,16 @@ createApp(router, {
 ```
 
 :::note
-An error an interceptor throws isn't checked against the route. To send an
-error the route defines, throw the route's own error class.
+An error that an interceptor throws isn't validated against the route's
+definitions. To send an error the route defines, throw that error's own class,
+which validates its `data` when it's created.
 :::
 
 ### Report Errors
 
-`onError()` is the one built-in interceptor, because a `try`/`catch` around
-`next()` misses a streamed body that fails after the response started.
-`onError()` also watches the stream, calls back with every error thrown after
-it, and rethrows it:
+`onError()` calls back with every error thrown after it, then rethrows the
+error. It also watches streamed bodies, which a `try`/`catch` around `next()`
+misses when they fail after the response started:
 
 ```ts
 import { onError } from "@rest-rpc/server";
@@ -96,11 +96,12 @@ const report = onError((error, { request, route }) => {
 
 ## Recipes
 
-Simplified for Fetch runtimes. On Node, see [Node](#node).
+These recipes are simplified, and written for Fetch runtimes.
 
 ### CORS
 
-Preflight requests match no route, which interceptors still run for:
+Preflight `OPTIONS` requests match no route, but interceptors still run for
+them:
 
 ```ts
 import { interceptor } from "@rest-rpc/server";
@@ -144,12 +145,12 @@ const rateLimit = interceptor(({ request, next }) => {
 });
 ```
 
-`x-forwarded-for` is the client's address as a proxy in front sets it. With
-several instances, count in a shared store.
+`x-forwarded-for` holds the client's address when a proxy in front of the
+server sets it. If you run several instances, count in a shared store.
 
 ### Body Size Limit
 
-Without a limit from the runtime or a framework:
+If neither the runtime nor a framework limits the body size:
 
 ```ts
 import { interceptor, routeError } from "@rest-rpc/server";
@@ -201,5 +202,5 @@ const sendErrors = interceptor(({ response, next }) =>
   the response and don't call `next()`.
 - `onError` reports bodies that fail while streaming. On Fetch, it only
   reports failing Server-Sent Events streams.
-- The [recipes](#recipes) read `request.headers` as an object instead, and
+- To adapt the recipes, read `request.headers` as an object, and
   set CORS headers on `response` before `next()`.

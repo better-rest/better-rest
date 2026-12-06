@@ -108,15 +108,13 @@ const createCallTool = <TContext extends object>(
 });
 
 /**
- * Merges tools into two, `find_routes` and `call_route`, so a model can use
- * every route without a tool for each. `find_routes` lists the tools by name
- * and description and returns the definitions a model asks for, and
- * `call_route` calls a tool by name. Their definitions stay the same size
- * however many tools there are.
+ * Merges tools into two, `find_routes` and `call_route`, whose definitions
+ * stay the same size however many tools there are. `find_routes` lists tools
+ * and returns the definitions a model asks for. `call_route` calls a tool by
+ * name.
  *
  * @remarks `find_routes` lists the tools whose name, title or description
- * contains every word of the query, ignoring case, so it finds what routes are
- * named and described as. Tool names identify the tools, so two with the same
+ * contains every word of the query, ignoring case. Two tools with the same
  * name throw.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/tooling/mcp-tools#merge-tools}

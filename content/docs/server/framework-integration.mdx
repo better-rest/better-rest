@@ -65,17 +65,17 @@ type RouteHandler = {
 };
 ```
 
-- Routes come with static segments first, so routers that match in order,
-  such as Express, match `/posts/latest` before `/posts/:id`.
+- Routes with static segments come first, so a router that matches in order,
+  such as Express's, matches `/posts/latest` before `/posts/:id`.
 - Rewrite `:name` params for a router that uses another syntax.
-- The framework's router handles methods: a method no route has, `HEAD` and
-  `OPTIONS` get what the framework gives them.
+- The framework's router answers `HEAD`, `OPTIONS` and methods that no route
+  uses.
 
 ## Catch-All Handler
 
-`createCatchAllHandler()` handles every request under one framework route,
-and leaves the ones it doesn't match, such as a method no route at the path
-has, to the framework:
+`createCatchAllHandler()` handles every request under one framework route. It
+passes the requests it doesn't match back to the framework, such as a request
+whose method no route at its path uses:
 
 <Tabs>
 <Tab title="Hono">
@@ -119,15 +119,15 @@ app.use("/api", (req, res, next) => {
 </Tab>
 </Tabs>
 
-- Pass the full `mountPath` the handler is mounted under. On Node it's read
-  from `req.originalUrl`, which Express keeps.
+- Pass the full path the handler is mounted under as `mountPath`. On Node, the
+  handler reads the URL from `req.originalUrl`, which Express keeps.
 - The Fetch handler resolves to `{ matched: true, response }` or
   `{ matched: false }`. The Node one writes to `res` and resolves to
   `{ matched }`.
 
 ## Handle Options
 
-Both take these per request:
+Both kinds of handler take these options on each request:
 
 ```ts
 type HandleOptions = {
@@ -150,21 +150,21 @@ type HandleOptions = {
 ```
 
 :::warning
-If a body parser ran, pass its result as `body`. A route can't read a body
-that was already read, and rejects.
+If a body parser already read the body, pass its result as `body`. Otherwise
+the route can't read the body, and the handler rejects.
 :::
 
-When created, both take the same `interceptors`, `bodyCodecs`, validation and
+When you create them, both take the same `interceptors`, `bodyCodecs`, validation and
 `sse` options as [`createApp`](/docs/server/overview#options).
 
 ## Errors and Interceptors
 
 - [Route errors](/docs/errors) are sent as error responses.
-- Anything else thrown rejects `handle` or the handler, for the framework's
-  error handling.
-- Framework middleware only sees the error response, not the error. To log
-  errors, add [interceptors](/docs/server/interceptors), which run around each
-  matched route:
+- Anything else thrown rejects `handle` or the catch-all handler, and the
+  framework's error handling takes over.
+- Framework middleware sees only the error response. To log the errors
+  themselves, add [interceptors](/docs/server/interceptors), which run around
+  each matched route:
 
 ```ts
 const handlers = createRouteHandlers(router, {

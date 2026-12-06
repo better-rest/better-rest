@@ -18,7 +18,7 @@ import { errorResponse, intercept, type Interceptor } from "./interceptor.ts";
 import { respondTo } from "./response.ts";
 
 /**
- * Customizes the routes, request parsing and interceptors of an app.
+ * Options of `createApp()`.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/server/overview#options}
  */
@@ -32,9 +32,9 @@ export type CreateAppOptions<
 	 */
 	mountPath?: AbsolutePath;
 	/**
-	 * Functions around everything the app does for a request, the first
-	 * outermost. They run after the route is matched and before it runs, for
-	 * Bun's native `routes` too.
+	 * Functions that run around everything the app does for a request, with
+	 * the first one outermost. They run after the route is matched and before
+	 * it runs, also for Bun's native `routes`.
 	 */
 	interceptors?: readonly Interceptor[];
 	/**
@@ -95,12 +95,11 @@ export type App<TArgs extends unknown[] = []> = {
 /**
  * Creates a Fetch app that serves a route tree.
  *
- * @remarks Errors no interceptor catches are sent as `errorResponse()` sends
- * them: `RouteError`s as error responses, and other thrown values, such
- * as errors thrown by handlers, as `INTERNAL_SERVER_ERROR` responses with the
- * thrown value as `cause`. Use {@link createRouteHandlers} and
- * {@link createCatchAllHandler} instead to serve the routes from an existing
- * server or framework.
+ * @remarks Errors that no interceptor catches are sent with `errorResponse()`:
+ * a `RouteError` as its error response, and any other thrown value as an
+ * `INTERNAL_SERVER_ERROR` with the value as `cause`. To serve the routes from
+ * a framework, use {@link createRouteHandlers} or
+ * {@link createCatchAllHandler}.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/server/overview#create-an-app}
  */

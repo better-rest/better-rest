@@ -4,9 +4,8 @@ description: Give agents your routes as MCP server tools or agent SDK tools.
 ---
 
 `createToolsFromRoutes()` turns routes into tools that agents can call. A
-route already has a name, schemas and a handler, so there's nothing to write
-by hand, and each tool call runs the route with its validation and
-middleware.
+route already has a name, schemas and a handler, so the tools need no extra
+code. Each tool call runs the route with its validation and middleware.
 
 ```ts tools.ts
 import { createToolsFromRoutes } from "@rest-rpc/server";
@@ -16,8 +15,8 @@ export const tools = createToolsFromRoutes(router);
 ```
 
 :::warning[JSON only]
-Tool arguments and results are JSON. Routes declaring other content types are
-left out, and so are routes that declare a returned `Response` with
+Tool arguments and results are JSON. Routes that declare other content types
+are left out, and so are routes that declare a returned `Response` with
 [`raw()`](/docs/route-builder#raw-responses), such as file downloads or
 streams of another protocol. A route without a response schema that returns a
 non-JSON body fails the call with `INTERNAL_SERVER_ERROR`.
@@ -46,7 +45,7 @@ type ToolFromRoute = {
 		name: string;
 		/** The `.openAPI()` summary. */
 		title?: string;
-		/** The `.openAPI()` description, otherwise the summary, otherwise `GET /posts/search`. */
+		/** The `.openAPI()` description, or the summary, or the method and path. */
 		description?: string;
 		/** An object of the route's `params`, `query`, `headers` and `body`. */
 		inputSchema: JsonSchema;
@@ -122,9 +121,9 @@ export default {
 };
 ```
 
-The MCP handler is served next to the app, not as one of its routes, so the
-app's interceptors and middleware don't run for the MCP request itself. Each
-tool call runs its route's middleware.
+The MCP handler is served next to the app, so the app's interceptors and
+middleware don't run for the MCP request itself. Each tool call still runs its
+route's middleware.
 
 ```ts
 type ToolCallOptions = {
@@ -139,17 +138,17 @@ type ToolCallOptions = {
 
 A tool call runs the route's middleware with the context it's given, so the
 middleware that authorizes HTTP requests authorizes tool calls too. The example
-above passes the MCP request's headers as the context a
-[`$context<{ headers: Headers }>()`](/docs/middleware#context) route reads its
-`authorization` from.
+above passes the MCP request's headers as context, so a route that declares
+[`$context<{ headers: Headers }>()`](/docs/middleware#context) reads
+`authorization` from them.
 
-A credential in a route's headers schema would instead become a tool argument,
-asking the model for a value the MCP request already carries. Reading it from
-context leaves it out of the tool's input schema.
+Read credentials from context. A header in a route's headers schema becomes a
+tool argument, so the model would have to supply a value that the MCP request
+already carries.
 
-Middleware rejects calls the caller isn't allowed to make. To also leave those
-tools out of what the caller lists, filter them while registering, with `user`
-authenticated from the MCP request:
+Middleware rejects calls that the caller isn't allowed to make. To also hide
+those tools from the caller's tool list, filter them while registering. Here,
+`user` is authenticated from the MCP request:
 
 ```ts
 for (const { definition, call, route } of tools) {
@@ -197,9 +196,9 @@ A tool call returns an MCP `CallToolResult` with the response body. Status,
 headers and cookies are left out, so return what an agent needs, such as a
 created post's ID, in the body.
 
-- A body is `structuredContent`, and JSON text in `content`.
-- No body is an empty `content`.
-- A `RouteError` is `isError`, with the error as JSON, so the model can fix
+- A body is returned as `structuredContent`, and as JSON text in `content`.
+- A response without a body has an empty `content`.
+- A `RouteError` sets `isError`, with the error as JSON, so the model can fix
   its arguments:
 
 ```json
@@ -212,14 +211,14 @@ created post's ID, in the body.
 }
 ```
 
-- Any other error is `isError` with `INTERNAL_SERVER_ERROR` and no details.
+- Any other error sets `isError`, with `INTERNAL_SERVER_ERROR` and no details.
   Log it with the `onError` option.
 
 ## Merge Tools
 
 A model reads every tool's definition before calling any, so a large API
-fills its context. `mergeTools()` replaces them with two tools whose size
-doesn't grow:
+fills its context. `mergeTools()` replaces them with two tools, which stay the
+same size however many routes there are:
 
 ```ts
 const { findRoutes, callRoute } = mergeTools(tools);
@@ -242,7 +241,7 @@ with `callRoute`.
 type CreateToolsFromRoutesOptions = {
 	/**
 	 * Converts schemas that don't implement Standard JSON Schema. An argument
-	 * neither converts accepts any value.
+	 * that neither this nor the schema's library converts accepts any value.
 	 */
 	schemaConverter?: (
 		schema: StandardSchemaV1,

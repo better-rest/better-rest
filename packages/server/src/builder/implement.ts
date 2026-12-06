@@ -58,7 +58,8 @@ const createImplementer = (contract: Contract): object => {
 };
 
 /**
- * Converts a contract into an implementer, used to implement each route in the contract in type-safe way.
+ * Turns a contract route, or a tree of them, into server routes that need only
+ * a handler. Add context and middleware to the result.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/contract-first}
  */

@@ -43,16 +43,10 @@ the handler run.
   the handler doesn't run.
 - Params, query and headers arrive as strings, so their schemas coerce.
 
-:::warning
-A schema that keeps unknown keys, such as `z.looseObject()`, passes on
-anything the request sent, `__proto__` included. Don't deep-merge such a body
-into another object.
-:::
-
 ## Responses
 
-- Responses defined with `.response()` are validated before they're sent, and
-  stream events as they're yielded.
+- Responses defined with `.response()` are validated before they're sent.
+  Stream events are validated as they're yielded.
 - A failure is a server bug, so the client gets a plain
   `INTERNAL_SERVER_ERROR`, and the issues stay on the server.
 - Responses inferred from the handler are type-checked but not validated.
@@ -79,17 +73,18 @@ did. With the route above, `query.page` would be the string `"1"`, or
 
 ## Types Without Validation
 
-`type<T>()` is a schema that only carries a type:
+`type<T>()` is a schema that types a value and accepts it as it is, unless you
+pass a function that checks or converts it, such as
+`type((id: number) => String(id))`. Use it where a route needs a defined
+response but a runtime check adds nothing, such as a response your own code
+already types correctly. A contract route, for example, needs a response, and
+a server that returns rows from a typed ORM doesn't need them checked again:
 
-```ts
-import { type } from "@rest-rpc/server";
+```ts contract.ts
+import { route, type } from "@rest-rpc/core";
 
-const create = route
-	.post("/posts")
-	.body(type<{ title: string; body: string }>()) // accepted as is
-	.handler(({ body }) => createPost(body));
-
-const idToString = type((id: number) => String(id)); // input number, output string
+const get = route.get("/posts/:id").response(type<Post>());
 ```
 
-The optional function maps input to output, and may be async.
+- The handler is still type-checked against `Post`.
+- OpenAPI documents the response as `{}`, since `type<T>()` has no JSON Schema.

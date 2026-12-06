@@ -401,12 +401,11 @@ export type ReservedKeyCheck<T> = T extends ClientRoute
 			: unknown) & { [K in keyof T]: ReservedKeyCheck<T[K]> };
 
 /**
- * Infers the generated TanStack Query util tree for a client.
+ * Infers the TanStack Query utils for a client.
  *
- * @remarks The util tree mirrors the client, created with `createClient`.
- * Each route exposes query, mutation, query-key, and
- * mutation-key utils; eligible streaming routes also expose streamed query
- * options.
+ * @remarks The utils have the same shape as the client. Each route has query
+ * and mutation options and keys, and a streaming route also has streamed
+ * query options.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/client/tanstack-query}
  */

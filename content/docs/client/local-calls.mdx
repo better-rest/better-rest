@@ -21,11 +21,11 @@ const get = route
 const response = await call(get, { params: { id: 1 } });
 ```
 
-- It takes the same request and returns the same result as a client call,
-  with the route's initial `context` and a `signal` in the same object.
+- It takes the same request as a client call, plus the route's initial
+  `context` and a `signal`, and returns the same result.
 - The request and response are validated, and middleware runs, as over HTTP.
 - Nothing is encoded or decoded, so the result is the handler's validated
-  output, not what JSON would make of it.
+  output. A `Date` stays a `Date`, for example.
 - It rejects like a client call, so [`safe()`](/docs/errors#with-safe) works
   with it.
 

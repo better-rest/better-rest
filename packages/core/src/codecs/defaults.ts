@@ -34,9 +34,9 @@ const builtIn = <TSerialized extends BodyValue, TDecoded>(
  * serializes any value `JSON.stringify` encodes, and throws for others, such
  * as `undefined`.
  *
- * @remarks Types don't change with what JSON can represent. The receiving
- * side's type is the schema's output, or the handler's return type without a
- * schema, but it receives what `JSON.stringify` made of the value: a `Date` is
+ * @remarks The receiving side's type is the schema's output, or the handler's
+ * return type without a schema, but it receives what `JSON.stringify` made of
+ * the value: a `Date` is
  * typed as a `Date` and arrives as a string, a `Map` or `Set` as `{}`, and an
  * `undefined` property is left out. A `bigint` throws, which fails the
  * request. Use schemas whose output JSON can represent, or a codec for a

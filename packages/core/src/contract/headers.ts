@@ -30,9 +30,9 @@ export type LowercaseHeadersOptionCheck<TOptions> = TOptions extends {
 	: unknown;
 
 // A body's content type is its `content-type` header. A `const` or `enum`
-// lists it, a header without a readable value allows any, and without one a
-// response body is JSON, and a request body JSON or multipart, as the server
-// accepts.
+// schema lists the allowed types, and a schema without a readable value allows
+// any. Without the header, a response body is JSON, and a request body is JSON
+// or multipart, which is what the server accepts.
 export const contentTypesOf = (
 	headers: readonly StandardSchemaV1[],
 	converter: SchemaConverter | undefined,

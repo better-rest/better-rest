@@ -534,8 +534,8 @@ export type ReusableMiddlewareRequest<
 
 /**
  * Middleware defined with `route.middleware()`. It carries the context it
- * reads as a type-only field, so `.use()` can add the context it reads and the
- * route lacks to the route's initial context.
+ * reads as a type-only field. `.use()` adds the part of that context the route
+ * doesn't have yet to the route's initial context.
  */
 export type ReusableMiddleware<
 	TRequest extends RequestFields,

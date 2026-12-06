@@ -30,20 +30,21 @@ body, responses and errors.
 - Each defined error is a JSON response for its status. Errors that share a
   status are documented as one response with a `oneOf`.
 - Built-in errors are documented only when the route defines them.
-- Streams are `text/event-stream` responses, and raw responses `default`.
-- Body content types come from the `content-type` in the headers schema. A
-  request body without one is `application/json` and `multipart/form-data`.
+- Streams are documented as `text/event-stream` responses, and raw responses
+  as `default`.
+- Body content types come from the `content-type` in the headers schema.
+  Without one, a request body is documented as `application/json` and
+  `multipart/form-data`.
 - `content-type`, `accept` and `authorization` aren't listed as header
   parameters. Describe credentials with `security`.
-- Query arrays are `name[]`, or repeated `name` keys when
-  [the server receives them without `[]`](/docs/http-behavior/encoding#params-query-and-headers).
+- Query arrays are `name[]` keys, or repeated `name` keys when the query schema
+  implements [Standard JSON Schema](https://standardschema.dev/json-schema).
 
 ## Schemas
 
-Schemas that implement [Standard JSON Schema](https://standardschema.dev/json-schema)
-are converted by their library. For others, pass a `schemaConverter`. A schema
-it returns `undefined` for falls back to its library, and a schema neither
-converts is documented as `{}`.
+Schemas that implement Standard JSON Schema are converted by their library. For others, pass a `schemaConverter`. When it
+returns `undefined`, the schema's library converts the schema. A schema that
+neither converts is documented as `{}`.
 
 - Request schemas convert in `"input"` mode and response schemas in
   `"output"` mode.
@@ -123,8 +124,8 @@ const create = authenticated
 ## Transform Operations
 
 `transformOperation` changes each generated operation. It receives the route
-with its [metadata](/docs/middleware#metadata), so the rule middleware
-enforces can also be documented:
+with its [metadata](/docs/middleware#metadata), so you can document the same
+rules that middleware enforces:
 
 ```ts
 const document = createOpenApiDocument(router, {

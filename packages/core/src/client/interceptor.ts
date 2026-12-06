@@ -15,14 +15,15 @@ export type InterceptedRoute = RouteDefinition & {
 };
 
 /**
- * A function around each HTTP exchange of a client, for logging, retries or
- * refreshing credentials. It returns the response the call reads.
+ * A function that runs around each request a client sends, such as for
+ * logging, retries or refreshing credentials. The call reads the response it
+ * returns.
  *
- * @remarks `next()` sends the request with `fetch`, or the client's `fetch`
- * option, and `next(request)` sends another one. It may be called more than
- * once, such as to retry, and a request with a body must then be cloned
- * before each send but the last. The response is not decoded yet, so error
- * responses arrive too.
+ * @remarks `next()` sends the request with the client's `fetch`, and
+ * `next(request)` sends another one. Call it more than once to retry. A body
+ * can only be sent once, so clone a request with a body before each send
+ * except the last. Interceptors run before the response is decoded, so they
+ * see error responses too.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/client/fetch-client#interceptors}
  */
@@ -36,8 +37,8 @@ export type ClientInterceptor = (args: {
 }) => Response | Promise<Response>;
 
 /**
- * Types a client interceptor, to pass in `interceptors` to `createClient`. It
- * returns the function unchanged.
+ * Types a client interceptor for `createClient`'s `interceptors` option.
+ * Returns the function unchanged.
  *
  * @example
  * ```ts

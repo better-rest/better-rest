@@ -3,8 +3,8 @@ title: Route Builder
 description: Define a route's method, path, request, responses and handler.
 ---
 
-A route is a chain of builder calls that ends with `.handler()`. Schemas are
-any Standard Schema, such as Zod, Valibot or ArkType.
+A route is a chain of builder calls that ends with `.handler()`. Schemas can
+be any Standard Schema, such as Zod, Valibot or ArkType.
 
 ## Defaults
 
@@ -19,8 +19,9 @@ const create = route
 export const router = { posts: { create } }; // POST /posts/create
 ```
 
-- No method means `POST`.
-- No path means the route's keys in the route tree, such as `/posts/create`.
+- A route without a method is a `POST`.
+- A route without a path gets its path from its keys in the route tree, such
+  as `/posts/create`.
 - A returned value is a JSON body with status `200`.
 - Route trees are plain objects, so split them into modules and combine them
   however you like.
@@ -35,13 +36,13 @@ const search = route
 
 const get = route
 	.get("/posts/:id")
-	.handler(({ params }) => findPost(params.id));
+	.handler(({ params }) => findPost(params.id)); // params: { id: string }, from the path
 
 const list = route.get().handler(() => listPosts()); // GET, path from its keys
 ```
 
 - The methods are `.get()`, `.post()`, `.put()`, `.patch()` and `.delete()`.
-- `:name` segments are string params unless `.params()` defines them.
+- A `.params()` schema replaces the types inferred from the path.
 - Wildcards and regular expressions aren't supported.
 
 ## Request
@@ -58,15 +59,22 @@ const update = route
 	);
 ```
 
-- Params, query and headers arrive as strings, so their schemas coerce. See
-  [Content Types](/docs/http-behavior/encoding#params-query-and-headers).
-- `.params()` keys can't be optional, and need matching `:name` segments.
+- Params, query and headers arrive as strings, so their schemas coerce.
+- Each `.params()` key needs a matching `:name` segment, and can't be
+  optional.
 - `GET` routes have no `.body()`.
-- Header names are lowercase. An uppercase name is a type error.
+- Write header names in lowercase. An uppercase name is a type error.
 
 ## Responses
 
-Return the body, or `respond()` to also set the status, headers or cookies:
+A route's responses are inferred from its handler, or defined with
+`.response()`.
+
+### Inferred Responses
+
+By default, the response is whatever the handler returns, and it isn't
+validated. Return the body, or `respond()` to also set the status, headers or
+cookies:
 
 ```ts
 const create = route
@@ -82,30 +90,17 @@ const create = route
 	});
 ```
 
-What a handler returns decides the response:
+The returned value becomes:
 
 - `undefined`: no body.
 - An async iterable: a [stream](/docs/server-sent-events).
-- A Fetch `Response`: sent as it is. See [Raw Responses](#raw-responses).
-- Anything else: a JSON body. An object with a `status` field is still just a
-  body; only `respond()` sets the status.
-
-Errors are thrown, not returned. See [Errors](/docs/errors).
-
-### Inferred Responses
-
-Without `.response()`, the client's result type is whatever the handler
-returns. Nothing is validated at runtime.
-
-:::note
-A value built in a variable before it's returned loses literal types such as
-`"draft"`. Use `as const` or an annotation to keep them.
-:::
+- A Fetch `Response`: sent as it is.
+- Anything else: a JSON body.
 
 ### Defined Responses
 
-`.response(schema, options)` defines a response. It types the handler and the
-client, and is validated before it's sent:
+`.response(schema, options)` defines a response. The schema types the handler
+and the client, and validates the response before it's sent:
 
 ```ts
 route
@@ -130,11 +125,11 @@ route
 - A response without a body takes only options: `.response()` or
   `.response({ status: 204 })`.
 - With one defined response, the handler can return the body directly. With
-  several, it uses `respond()` with one of their statuses.
-- A `headers` schema decides which headers are sent: `z.object()` sends only
-  the ones it declares.
+  several, it returns `respond()` with one of their statuses.
+- The response sends the headers that its `headers` schema outputs, so
+  `z.object()` sends only the ones it declares.
 
-## Raw Responses
+### Raw Responses
 
 Return a Fetch `Response` for what the builder can't describe, such as a
 redirect or a file download:
@@ -149,13 +144,13 @@ route
 
 - The request is still validated and middleware still runs.
 - The response is sent as it is, without validation.
-- Returning a `Response` on any path makes the route's result untyped:
-  `status: number` and `body: unknown`. Defined errors stay typed.
-- Declare it with `.response(raw({ description }))` to describe it in
+- If the handler can return a `Response`, the client types the route's
+  response as `status: number` and `body: unknown`. Defined errors stay typed.
+- Declare the response with `.response(raw({ description }))` to describe it in
   [OpenAPI](/docs/tooling/openapi). A [contract](/docs/contract-first) route
-  has to declare it.
+  must declare it.
 
-## Static Responses
+### Static Responses
 
 `.static(value)` completes a route whose response never changes. It's
 validated and serialized once, at startup:
@@ -174,14 +169,14 @@ Static routes skip middleware and interceptors, so use them only for public
 content. Put headers such as CORS in the response itself.
 :::
 
-- It can't be a function, promise or stream, and the route can't read the
+- The value can't be a function, promise or stream, so it can't depend on the
   request.
-- Its schemas and codecs have to be synchronous.
+- The route's schemas and codecs must be synchronous.
 
 ## Stacking Calls
 
-Every call returns a new builder, so a partial route is a base that routes
-build on without affecting each other:
+Every call returns a new builder, so you can use a partial route as a base.
+Routes built on the same base don't affect each other:
 
 ```ts
 const tenant = route
@@ -201,15 +196,15 @@ const get = tenant
 - `.prefix()` comes before the method, and several prefixes join in order.
   Clients and OpenAPI see the full path.
 - `.params()`, `.query()`, `.headers()` and `.body()` can repeat. Their outputs
-  merge, so each has to output an object, and a strict schema such as
-  `z.strictObject()` rejects the other schema's keys.
-- Once a route has a `.params()` schema, its schemas have to cover every
-  `:name` segment, the prefix's included.
+  merge, so each schema must output an object. A strict schema such as
+  `z.strictObject()` rejects the keys that the other schemas define.
+- Once a route has a `.params()` schema, its params schemas must cover every
+  `:name` segment, including the prefix's.
 - `.use()` middleware runs in the order it's added.
 - `.meta()` values merge, and a later value for the same key wins.
-- A method is chosen once per route, and each `.response()` status and
-  `.error()` code is defined once. Adding the same error definition again,
-  such as on a base and a route, is fine.
+- A route sets its method once, and defines each `.response()` status and
+  `.error()` code once. You can add the same error definition twice, such as
+  on a base and on a route.
 
 ## Handler Arguments
 
@@ -220,7 +215,7 @@ type HandlerArgs = {
 	query: Query;
 	headers: Headers;
 	body: Body;
-	/** Values from the host and from middleware. See Middleware. */
+	/** Values from the host and from middleware. */
 	context: Context;
 	/** The route's definition: `method`, `path` and `meta`. */
 	route: RouteDefinition;
@@ -233,17 +228,17 @@ type HandlerArgs = {
 };
 ```
 
-The native request isn't passed. To use it,
-[put it in the context](/docs/middleware#context).
+To use the native request, put it in the
+[context](/docs/middleware#context).
 
-A route's definition is also readable outside handlers, from
-`get["~restrpc"]`. Its `path` is `undefined` until the route tree is served or
-given to a client, when routes without a path get theirs from their keys.
+Outside handlers, read a route's definition from `get["~restrpc"]`. A route
+without a path gets its path from its keys in the route tree when the tree is
+served or passed to a client. Until then, its `path` is `undefined`.
 
 ## Type Helpers
 
-Write a handler or service apart from its route by inferring types from the
-route before `.handler()`:
+To write a handler or a service separately from its route, infer its types
+from the route before `.handler()`:
 
 ```ts twoslash
 import { route, type InferServerHandler } from "@rest-rpc/server";

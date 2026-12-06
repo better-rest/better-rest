@@ -58,11 +58,9 @@ export type OpenApiDocument = {
 /**
  * Options for generating an OpenAPI document from a contract.
  *
- * @remarks The document fields are those of the document except `paths`,
- * which the routes produce, and are copied to it as they are. A schema
- * neither `schemaConverter` nor its library's Standard JSON Schema converts
- * becomes an empty OpenAPI Schema Object. `transformOperation` can adjust
- * each generated operation for project-specific conventions.
+ * @remarks Every document field except `paths`, which the routes produce, is
+ * copied to the document as it is. A schema that neither `schemaConverter`
+ * nor the schema's library converts becomes an empty schema, `{}`.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/tooling/openapi#document-options}
  */

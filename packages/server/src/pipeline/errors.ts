@@ -6,7 +6,7 @@ export { InternalServerError };
 import type { StandardSchemaV1 } from "@rest-rpc/core/standard-schema";
 
 /**
- * A Standard Schema validation issue surfaced by server request validation.
+ * A Standard Schema issue from server request validation.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/http-behavior/validation#requests}
  */
@@ -32,7 +32,7 @@ export type ResponseValidationLocation = "body" | "headers" | "stream" | "data";
  * The built-in error sent when request validation fails, with the issues as
  * its `data`.
  *
- * @remarks Define it with `.error()` to make clients recognize it.
+ * @remarks Add it to a route with `.error()` for the client to type it.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/errors#built-in-errors}
  */
@@ -45,7 +45,7 @@ export const RequestValidationFailed = routeError("REQUEST_VALIDATION_FAILED", {
 /**
  * The built-in error sent when the request body cannot be decoded.
  *
- * @remarks Define it with `.error()` to make clients recognize it.
+ * @remarks Add it to a route with `.error()` for the client to type it.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/errors#built-in-errors}
  */
@@ -59,7 +59,7 @@ export const MalformedRequestBody = routeError("MALFORMED_REQUEST_BODY", {
  * body is not one its headers schema declares, or not `application/json` or
  * `multipart/form-data` when it declares none.
  *
- * @remarks Define it with `.error()` to make clients recognize it.
+ * @remarks Add it to a route with `.error()` for the client to type it.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/errors#built-in-errors}
  */
@@ -72,7 +72,7 @@ export const UnsupportedMediaType = routeError("UNSUPPORTED_MEDIA_TYPE", {
  * The built-in error `createApp` sends by default for requests that match no
  * route.
  *
- * @remarks Define it with `.error()` to make clients recognize it.
+ * @remarks Add it to a route with `.error()` for the client to type it.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/errors#built-in-errors}
  */

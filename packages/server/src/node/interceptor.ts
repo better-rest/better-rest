@@ -5,21 +5,23 @@ import { serializeRouteErrorParts } from "../pipeline/serializeHttpRouteResult.t
 import { writeNodeResponse } from "./response.ts";
 
 /**
- * A function around everything a Node app does for a request, for work
- * before the route runs or on every response, such as API key checks, logging, or
- * CORS headers and preflights.
+ * A function that runs around everything a Node app does for a request. Use
+ * it for work before the route runs or on every response, such as API key
+ * checks, logging, or CORS headers and preflights.
  *
- * @remarks It receives every request, including ones that match no route,
- * except those a route completed with `.static()` serves. `next()` continues
- * with the app and resolves once the response is written, streams included.
- * It rejects with every error thrown after it: `RouteError`s with the status,
- * `data` and headers they are sent with, such as validation failures and
- * `NOT_FOUND`, other values unchanged, and stream failures. An interceptor
- * sends an error by throwing it. Headers set on `response` before `next()`
- * are sent with every response, and an interceptor that writes its own
- * response does not call `next()`. The app sends what reaches it with
- * {@link writeErrorResponse}, or closes the connection when the response
- * already started, and finishing without a response is an error.
+ * @remarks It runs for every request, including ones that match no route,
+ * except requests that a `.static()` route serves. `next()` continues with
+ * the app, and resolves once the response is written, including streams. It
+ * rejects with every error thrown after the interceptor, including stream
+ * failures. A `RouteError`, such as a validation failure or `NOT_FOUND`,
+ * arrives with the status, `data` and headers it's sent with, and any other
+ * value unchanged. Throw to send an error.
+ *
+ * Headers set on `response` before `next()` are sent with every response. To
+ * answer the request yourself, write the response and skip `next()`. The app
+ * writes the errors that reach it with {@link writeErrorResponse}, or closes
+ * the connection if the response already started. Finishing without writing
+ * a response is an error.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/server/interceptors#node}
  */
@@ -39,8 +41,8 @@ export type NodeInterceptor = (args: {
 }) => void | Promise<void>;
 
 /**
- * Types a Node interceptor, to pass in `interceptors` to the Node
- * `createApp`. It returns the function unchanged.
+ * Types a Node interceptor for the Node `createApp`'s `interceptors` option.
+ * Returns the function unchanged.
  *
  * @example
  * ```ts
@@ -85,11 +87,11 @@ export const intercept = (
  * anything else as an `INTERNAL_SERVER_ERROR` with the value as `cause`.
  * Clients decode it as a `RouteError`.
  *
- * @remarks An interceptor that catches with it turns errors into responses
- * for the interceptors before it. A `RouteError` thrown outside a route is
- * sent with its own status, `data` and headers, without validation. A
- * response that already started can't become an error response, so check
- * `response.headersSent` first.
+ * @remarks Catch errors with it in an interceptor, and the interceptors before
+ * that one receive responses instead of errors. A `RouteError` thrown outside
+ * a route is sent with its own status, `data` and headers, without
+ * validation. A response that already started can't become an error
+ * response, so check `response.headersSent` first.
  *
  * @example
  * ```ts
@@ -117,8 +119,9 @@ export function writeErrorResponse(
  * Creates an interceptor that calls `callback` with every error thrown after
  * it, stream failures included, then rethrows the error.
  *
- * @remarks Interceptors after one that turns errors into responses, such as
- * with {@link writeErrorResponse}, receive no errors, so place it after them.
+ * @remarks An interceptor listed before one that turns errors into responses,
+ * such as with {@link writeErrorResponse}, receives no errors, so list
+ * `onError()` after it.
  *
  * @example
  * ```ts

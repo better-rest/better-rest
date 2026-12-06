@@ -16,7 +16,7 @@ export type RouteMeta = object;
  * The default route metadata shape, which `.meta()` values must match. Augment
  * this interface with `declare module "@rest-rpc/core"`, or with
  * `declare module "@rest-rpc/server"` in server code. While it has no keys,
- * `.meta()` is unavailable until a shape is declared with `$meta()`.
+ * declare a shape with `$meta()` before calling `.meta()`.
  *
  * @default {}
  *
@@ -65,17 +65,18 @@ export type RouteErrors = {
 };
 
 /**
- * The contract information retained for one defined route.
- *
- * @remarks Applications normally create route definitions with `route`
- * instead of constructing this representation directly.
+ * The definition of one route: its method, path, schemas, responses, errors
+ * and metadata.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/route-builder}
  */
 export type RouteDefinition = {
-	/** The full path, including any prefix, or `undefined` to derive it from tree keys. */
+	/**
+	 * The full path, including any prefix. A route without a path gets its path
+	 * from its keys in the route tree, and it's `undefined` until then.
+	 */
 	path: AbsolutePath | undefined;
-	/** Prefix prepended to a path derived from tree keys. */
+	/** The prefix added before the path from the route's keys. */
 	prefix?: AbsolutePath;
 	method: HttpMethod;
 	request?: RouteRequestDefinition;

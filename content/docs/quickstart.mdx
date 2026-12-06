@@ -3,9 +3,8 @@ title: Quickstart
 description: Define routes, serve them, and call them from a typed client.
 ---
 
-This builds two routes with Bun and Zod. The same code runs on Deno and
-Cloudflare Workers, and [Node](/docs/server/overview) with a different
-import.
+This guide builds two routes with Bun and Zod. The same code runs on Deno and
+Cloudflare Workers. On Node, import `createApp` from `@rest-rpc/server/node`.
 
 ```package-install
 npm i @rest-rpc/core @rest-rpc/server zod
@@ -47,8 +46,8 @@ const get = route
 export const router = { posts: { create, get } };
 ```
 
-The schemas validate requests, and what the handler returns is what the
-client receives, typed.
+The schemas validate requests. The client receives what the handler returns,
+with its type.
 
 ## Serve Them
 
@@ -63,9 +62,9 @@ Run `bun server.ts` to serve it on port 3000.
 
 ## Call Them
 
-The client needs the routes' types and paths, but not their server code.
-`extractContract()` runs as a [Bun macro](https://bun.com/docs/bundler/macros)
-at build time, so only plain data ends up in the client bundle:
+The client needs the routes' types and paths. `extractContract()` runs as a
+[Bun macro](https://bun.com/docs/bundler/macros) at build time, so the client
+bundle gets them as plain data, without the server code:
 
 ```ts contract.ts
 import { extractContract } from "@rest-rpc/core";
@@ -102,8 +101,8 @@ if (!result.error) {
 }
 ```
 
-For Vite and other bundlers, see
-[Contract Extraction](/docs/client/contract-extraction).
+Vite and other bundlers run the macro with
+[`unplugin-macros`](/docs/client/contract-extraction#with-a-macro).
 
 ## Next Steps
 

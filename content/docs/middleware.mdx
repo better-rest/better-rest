@@ -3,9 +3,9 @@ title: Middleware and Context
 description: Run code around handlers, pass values to them, and describe routes with metadata.
 ---
 
-Middleware runs around a route's handler, for guards, transactions, timing or
-caching. It receives the same arguments as the handler and passes values to
-it through `context`.
+Middleware runs around a route's handler. Use it for guards, transactions,
+timing or caching. It receives the same arguments as the handler, and passes
+values to the handler through `context`.
 
 ## Add Middleware
 
@@ -35,8 +35,8 @@ const profile = route
   most once.
 - Return the response from `next()`, or `respond()` to answer without running
   the handler. Returning anything else is a type error.
-- Define request schemas and errors before `.use()` for middleware to see
-  their types.
+- Middleware sees the types of the request schemas and errors defined before
+  its `.use()`.
 - Errors thrown later in the chain come out of `next()`, so `try`/`finally`
   works.
 
@@ -82,8 +82,8 @@ const profile = withSession
 	.handler(({ context }) => context.user);
 ```
 
-The server passes initial context with its `context` option, as values or a
-function of the request:
+The server provides initial context through its `context` option, either as an
+object or as a function of the request:
 
 ```ts
 createApp(router, {
@@ -129,8 +129,8 @@ const withUserNotFound = route.error(UserNotFound).use(async ({ next }) => {
 });
 ```
 
-- `respond()` in middleware takes the statuses defined before it, so define
-  the responses of a route whose middleware responds.
+- In middleware, `respond()` accepts the statuses defined before it. If
+  middleware responds, define the route's responses before its `.use()`.
 - What middleware returns is validated and sent the same way as a handler's
   response.
 
@@ -154,8 +154,8 @@ Middleware sees the types of the builder it's defined on:
 - **Inline with `.use()`**: what the route declares before it.
 - **`.middleware()` on a builder**: what that builder declares. It can only be
   added to routes that have the same request schemas, errors and metadata.
-- **`route.middleware()` with a type argument**: the request fields it
-  requires without schemas, such as
+- **`route.middleware()` with a type argument**: the request fields that the
+  type argument declares, without schemas, such as
   `route.middleware<{ headers: { authorization: string } }>(...)`.
 
 ```ts
@@ -179,13 +179,13 @@ const profile = route
 	.handler(({ context }) => context.user);
 ```
 
-- Context the middleware reads that the route doesn't have yet becomes
-  initial context the server has to provide.
+If the middleware reads context that the route doesn't have yet, the server
+must provide it as initial context.
 
 ## Metadata
 
-Metadata is how a route describes itself to code that runs on many routes,
-such as an access check in middleware or an
+Metadata describes a route to code that runs on many routes, such as an access
+check in middleware or an
 [OpenAPI transform](/docs/tooling/openapi#transform-operations). Declare its shape
 with `$meta<T>()`, and set it with `.meta()`:
 

@@ -118,22 +118,22 @@ export type NodeRoute<TContext extends object = EmptyObject> = {
 };
 
 /**
- * Indicates whether the Node HTTP catch-all handler dispatched a request to a rest-rpc route.
+ * Whether the Node catch-all handler matched a route for the request.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/server/framework-integration#catch-all-handler}
  */
 export type NodeRouteHandlerResult = { matched: boolean };
 
 /**
- * Customizes the routes, request parsing and interceptors of Node route
- * handlers and the catch-all handler.
+ * Options of the Node `createRouteHandlers()` and `createCatchAllHandler()`.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/server/framework-integration#errors-and-interceptors}
  */
 export type NodeRouteHandlersOptions = CreateRouteHandlersOptions & {
 	/**
-	 * Functions around each route's `handle`, the first outermost. They run
-	 * after the framework routed the request, so `route` is always defined.
+	 * Functions that run around each route's `handle`, with the first one
+	 * outermost. They run after the framework routed the request, so `route`
+	 * is always defined.
 	 */
 	interceptors?: readonly NodeInterceptor[];
 };
@@ -193,10 +193,10 @@ export function createRouteHandlers<TRouter extends RuntimeImplementationTree>(
  * Creates a Node HTTP catch-all handler that routes requests to the routes of
  * a route tree.
  *
- * @remarks Unmatched requests are left untouched and reported with
- * `matched: false` so the surrounding server can provide fallback routing,
- * and interceptors only run for matched requests. Errors are handled as by
- * the `handle` of {@link createRouteHandlers}.
+ * @remarks An unmatched request is left untouched and resolves with
+ * `matched: false`, so the framework can handle it. Interceptors run only for
+ * matched requests. Errors are handled as in the `handle` of
+ * {@link createRouteHandlers}.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/server/framework-integration#catch-all-handler}
  */

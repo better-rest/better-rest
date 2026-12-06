@@ -55,10 +55,10 @@ export type SseFormat = {
 };
 
 /**
- * Defines the data format of Server-Sent Events, instead of JSON.
+ * Defines a data format for Server-Sent Events, to use in place of JSON.
  *
  * @remarks Pass the same format to the server and the client in their `sse`
- * option. It changes how data is sent, not its types.
+ * option. It changes only how data is encoded.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/server-sent-events#data-format}
  */

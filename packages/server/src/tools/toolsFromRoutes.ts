@@ -128,14 +128,15 @@ export type AgentTool<TContext extends object = EmptyObject> = {
 export type CreateToolsFromRoutesOptions = {
 	/**
 	 * Converts schemas that don't implement Standard JSON Schema into JSON
-	 * Schema. A segment neither converts accepts any value.
+	 * Schema. An argument that neither this nor the schema's library converts
+	 * accepts any value.
 	 */
 	schemaConverter?: CreateOpenApiDocumentOptions["schemaConverter"];
 	/**
 	 * Called with each error a tool call returns, as the `RouteError` the model
 	 * receives. An error that isn't a `RouteError` is sent as
-	 * `INTERNAL_SERVER_ERROR`, with the thrown value as its `cause`, and the
-	 * model receives none of it.
+	 * `INTERNAL_SERVER_ERROR`, with the thrown value as its `cause`, which the
+	 * model doesn't receive.
 	 */
 	onError?: (error: RouteError) => void;
 };

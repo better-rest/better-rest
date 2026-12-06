@@ -22,7 +22,8 @@ export type RawResponses = {
  * as it is.
  *
  * @remarks Pass it to `.response()` as the route's only response. The handler
- * must return a `Response`, and the client result is loosely typed.
+ * must return a `Response`, and the client types the result as
+ * `status: number` and `body: unknown`.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/route-builder#raw-responses}
  */

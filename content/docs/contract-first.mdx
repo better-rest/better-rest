@@ -36,8 +36,8 @@ export const contract = { posts: { create, get } };
 - Every route needs at least one `.response()`, since there's no handler to
   infer it from. Use `sse(schema)` for a stream, and `raw()` for a returned
   Fetch `Response`.
-- Metadata is part of the contract: set it with `$meta<T>()` and `.meta()`
-  here.
+- Metadata belongs to the contract, so set it here with `$meta<T>()` and
+  `.meta()`.
 
 ## Implement It
 

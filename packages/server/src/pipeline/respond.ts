@@ -66,11 +66,10 @@ export type RespondBodyCheck<TBody> = [Extract<TBody, Response>] extends [never]
 		};
 
 /**
- * Returns a response with a status or headers, such as a `content-type`, other
- * than the defaults of a plain return value.
+ * Builds a response with a status, headers such as a `content-type`, or
+ * cookies.
  *
- * @remarks Any other value a handler returns is the response body, so only
- * `respond()` results are read as responses. An `undefined` body sends no body.
+ * @remarks An `undefined` body sends no body.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/route-builder#responses}
  */

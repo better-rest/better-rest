@@ -7,9 +7,9 @@ description: Typed query and mutation options for TanStack Query.
 npm i @rest-rpc/tanstack-query
 ```
 
-`createTanstackQueryUtils()` takes a client and returns utils of the same
-shape, which create TanStack Query options and keys for any of its adapters,
-such as React Query (`@tanstack/react-query`):
+`createTanstackQueryUtils()` takes a client and returns utils with the same
+shape. The utils create options and keys for any TanStack Query adapter, such
+as React Query (`@tanstack/react-query`):
 
 ```ts client.ts
 import { createClient } from "@rest-rpc/core";
@@ -40,14 +40,14 @@ const create = useMutation(
 create.mutate({ body: { title: "Hello", body: "First post" } });
 ```
 
-- The query's data is the whole response, so `select` reads its `body`.
-- Options take any TanStack Query option, plus the call's input split in
-  two: `request`, which the query key is built from, and
-  [`fetchOptions`](/docs/client/fetch-client#fetch-options). A call
+- The query's data is the whole response, so use `select` to read its `body`.
+- Options accept any TanStack Query option, plus the call's input split into
+  `request`, which the query key is built from, and
+  [`fetchOptions`](/docs/client/fetch-client#fetch-options). For example,
   `client.posts.get({ params, fetchOptions })` becomes
   `queryOptions({ request: { params }, fetchOptions })`. TanStack Query passes
   the `signal` itself.
-- Pass `skipToken` as `request` to disable a query, typed.
+- Pass `skipToken` as `request` to disable a query and keep its types.
 - `error` is typed like [`safe()`](/docs/errors#with-safe)'s, so narrow it
   with `isDefinedError()`.
 
@@ -87,7 +87,8 @@ messages.data; // string | undefined
 
 ## Query Keys
 
-`key()` matches every query under a node, to invalidate them:
+`key()` matches every query under a node of the tree. Use it to invalidate
+them:
 
 ```ts
 queryClient.invalidateQueries({ queryKey: queryUtils.key() }); // everything
@@ -109,12 +110,12 @@ queryClient.setQueryData(
 );
 ```
 
-- A key is the route's path in the tree, then the request, headers included.
-  Set a header that changes with every request, such as a trace id, in an
-  [interceptor](/docs/client/fetch-client#interceptors) instead, so each
-  request doesn't get a new key.
-- Without a request, they return the key of every query of that kind for the
-  route.
+- A key holds the route's path in the tree, then the request, including its
+  headers. Set headers that change on every request, such as a trace ID, in an
+  [interceptor](/docs/client/fetch-client#interceptors) to keep them out of the
+  key.
+- Called without a request, these return a key that matches every query of
+  that kind for the route.
 - Pass `queryKey` in the options to use your own key instead.
 
 :::error[Reserved key]
@@ -124,9 +125,9 @@ queryClient.setQueryData(
 
 ### Key Prefix
 
-Keys hold the route and request, not what the client adds to every request.
-When such a value changes responses, such as a locale header, add it to every
-key with `prefix`, so different values don't share cache entries:
+Keys only hold the route and the request. When a header that the client adds
+to every request changes the response, such as a locale header, add it to
+every key with `prefix`. Then each value gets its own cache entries:
 
 ```ts
 const createQueryUtils = (locale: string) =>

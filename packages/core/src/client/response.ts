@@ -54,10 +54,10 @@ type DefinedErrorsOf<TError> = TError extends unknown
 /**
  * Infers a route's client result.
  *
- * @remarks Every route resolves with status-discriminated envelopes of its
- * successful responses. Pass a client route function, such as
+ * @remarks A call resolves with one of the route's successful responses, as a
+ * union narrowed by `status`. Pass a client route function, such as
  * `typeof client.users.get`, or a route. Pass a client or route tree to infer
- * a matching tree of results.
+ * a tree of results.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/client/fetch-client#type-helpers}
  * @see {@link https://rest-rpc.vercel.app/docs/client/fetch-client#call-routes}
@@ -78,9 +78,8 @@ export type InferClientResponse<T extends ClientTypeSource> =
  * with.
  *
  * @remarks Calls also reject with other `Error`s, such as when no response
- * arrived or it does not match the route contract. Pass a client route
- * function or a route. Pass a client or route tree to infer a matching tree of
- * types.
+ * arrives or the response doesn't match the route. Pass a client route
+ * function or a route. Pass a client or route tree to infer a tree of types.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/errors#handle-errors-on-the-client}
  */
@@ -112,9 +111,9 @@ export type DefinedErrorIn<T extends ClientTypeSource> = T extends
 /**
  * Infers the `data` of each event received from a streaming route.
  *
- * @remarks Unwraps the `SseEvent` values of stream responses. Routes without
- * a stream response infer `never`. Pass a client route function or a route.
- * Pass a client or route tree to infer a matching tree of event data types.
+ * @remarks Routes without a stream response infer `never`. Pass a client route
+ * function or a route. Pass a client or route tree to infer a tree of event
+ * data types.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/client/fetch-client#type-helpers}
  * @see {@link https://rest-rpc.vercel.app/docs/server-sent-events#read-events}

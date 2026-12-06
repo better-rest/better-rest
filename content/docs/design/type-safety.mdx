@@ -29,8 +29,8 @@ body.titel; // type error: did you mean title?
 
 - A call takes each schema's input, and a handler receives its output, so
   coercions and defaults are typed on both sides.
-- Segments the server always receives, such as an optional query, can be
-  left out of a call. A header the client's `headers` always send
+- A call can leave out a part of the request whose fields are all optional,
+  such as an optional query. A header that the client's `headers` always send
   becomes optional too.
 - A response with several defined statuses is a union, narrowed by `status`.
 
@@ -84,8 +84,8 @@ createApp({ me }); // type error: the routes require a user in context
 ### Errors Are Typed per Route
 
 A route's defined errors, with their codes, statuses and `data`, are typed on
-the client through `safe()`, `isDefinedError()` and TanStack Query's `error`.
-See [Errors](/docs/errors#handle-errors-on-the-client).
+the client through [`safe()`](/docs/errors#with-safe), `isDefinedError()` and
+TanStack Query's `error`.
 
 ### Mistakes Read Clearly
 
@@ -95,11 +95,12 @@ options don't apply to it."
 
 ## Where Types Stop
 
-Some gaps are limits of TypeScript. Others are deliberate, because a type
-costs more than it protects:
+Some gaps are limits of TypeScript. Others are deliberate, because a type can
+cost more than it protects. A type can be:
 
-- **Slow to check.** Route definitions keep schema types as they are instead
-  of expanding them, so large route trees stay fast to check.
+- **Slow to check.** Every type adds to check time. Route definitions keep
+  schema types as they are instead of expanding them, so large route trees
+  stay fast to check.
 - **Hard to satisfy or read.** A type that rejects valid code, or whose error
   takes longer to understand than the bug it prevents, gets in the way.
 - **Hard to build and maintain.** Some cases would need complex type-level
@@ -108,12 +109,9 @@ costs more than it protects:
 
 ### Limits of TypeScript
 
-- **Thrown errors aren't typed.** TypeScript doesn't track what a function
-  throws, so routes declare errors with `.error()`. Throwing one the route
-  doesn't define still compiles, and the client receives it untyped.
-- **Literals widen in variables.** TypeScript widens `"draft"` to `string`
-  in a variable, so a value built there before it's returned loses the
-  literal. See [Inferred Responses](/docs/route-builder#inferred-responses).
+TypeScript doesn't track what a function throws, so routes declare their
+errors with `.error()`. Throwing an error the route doesn't define still
+compiles, and the client receives it untyped.
 
 ### What the Wire Changes
 
@@ -124,11 +122,11 @@ Types describe the values you write, not how they travel:
   be sent as JSON, so a body with one fails. Modeling JSON in
   every type would make them harder to read, and wrong for
   [codecs](/docs/http-behavior/encoding) that do keep a `Date`.
-- **Text and binary**: a `text/*` body arrives as a string and a binary one
-  as a `Blob`, so a `Blob` sent as `text/csv` arrives as a string, and a
-  `Uint8Array` or stream as a `Blob`. The bytes don't say which one was sent. Keeping that would mean
-  replacing your content type, or adding a custom header with a hint that
-  browsers then need CORS to expose.
+- **Text and binary**: a `text/*` body arrives as a string, and a binary body
+  as a `Blob`. So a `Blob` sent as `text/csv` arrives as a string, and a
+  `Uint8Array` or a stream arrives as a `Blob`. The bytes don't record which
+  type was sent. Recording it would mean replacing your content type, or
+  adding a custom header that browsers can only read when CORS exposes it.
 - **Coercing schemas**: a schema whose input is `unknown`, such as Zod's
   `z.coerce.number()`, lets the client send any value.
 
@@ -159,12 +157,10 @@ handler returned them.
 
 ## Verifying the Types
 
-Types this complex can only be trusted to protect the runtime if they're
-verified the same way the runtime is. A type that silently accepts a mistake
-protects nothing, and nothing warns when it does. So each guarantee on this
-page has a type test, in a
-`*.test-d.ts` file next to the source, that Vitest type-checks with
-`vitest --typecheck`:
+Types this complex need tests, just like the runtime. A type that silently
+accepts a mistake protects nothing, and nothing warns you when it does. So
+each guarantee on this page has a type test in a `*.test-d.ts` file next to
+the source, which Vitest type-checks with `vitest --typecheck`:
 
 ```ts
 it("rejects a second response for the same status", () => {

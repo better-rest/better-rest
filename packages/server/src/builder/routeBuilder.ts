@@ -125,9 +125,9 @@ export interface ServerRouteBuilderKind<
 }
 
 /**
- * Core route builder extended with server handler and middleware attachment.
- * `TInitial` is the context the host provides, and `TContext` the context
- * middleware and the handler receive, including injected values.
+ * The route builder, with handlers and middleware. `TInitial` is the context
+ * the host provides, and `TContext` is the context that middleware and the
+ * handler receive, including values middleware adds.
  */
 export class ServerRouteBuilder<
 	TState extends BuilderState = RootBuilderState,
@@ -248,11 +248,10 @@ export class ServerRouteBuilder<
 }
 
 /**
- * Entry point for defining routes with handlers.
+ * Defines routes with handlers.
  *
- * @remarks Responses are inferred from the handler unless they are defined
- * before `.handler()`. Routes are runtime-independent: the same route works
- * with the Fetch and Node HTTP handlers.
+ * @remarks Without `.response()`, responses are inferred from the handler. The
+ * same route works with the Fetch and Node handlers.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/quickstart#define-routes}
  */

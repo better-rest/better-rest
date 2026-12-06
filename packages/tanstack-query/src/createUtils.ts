@@ -180,12 +180,11 @@ const mapClientRoutes = (node: unknown, path: readonly unknown[]): unknown =>
 			};
 
 /**
- * Creates a TanStack Query util tree that mirrors a client.
+ * Creates TanStack Query utils with the same shape as a client.
  *
- * @remarks Accepts a client created with `createClient`. Generated utils call the client's routes, create
- * options and stable query keys; they do not create a `QueryClient` or call
- * framework-specific hooks. Every node of the tree has `key()`, the key that
- * matches all of its queries, so `key` is reserved in the client tree.
+ * @remarks The utils create query and mutation options and keys for any
+ * TanStack Query adapter. Every node of the tree has `key()`, which matches
+ * all of its queries, so `key` can't be a route or group name in the client.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/client/tanstack-query}
  */

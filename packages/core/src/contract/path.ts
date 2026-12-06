@@ -13,7 +13,7 @@ export const joinPrefix = (
 ): AbsolutePath =>
 	prefix === undefined ? path : path === "/" ? prefix : `${prefix}${path}`;
 
-/** The defined path, which includes the prefix, or the path of the tree keys under the prefix. */
+/** The defined path, which includes the prefix, or the prefix followed by the path from the route's keys. */
 export const resolveRoutePath = (
 	route: Pick<RouteDefinition, "path" | "prefix">,
 	treePath: readonly string[],

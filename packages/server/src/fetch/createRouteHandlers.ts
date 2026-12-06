@@ -65,16 +65,15 @@ const fetchResponseWriter: ResponseWriter<undefined, Response> = {
 };
 
 /**
- * Customizes the routes, request parsing and interceptors of Fetch route
- * handlers and the catch-all handler.
+ * Options of the Fetch `createRouteHandlers()` and `createCatchAllHandler()`.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/server/framework-integration#errors-and-interceptors}
  */
 export type FetchRouteHandlersOptions = CreateRouteHandlersOptions & {
 	/**
-	 * Functions around each route's `handle`, the first outermost. They run
-	 * after the framework routed the request, so `route` is always defined,
-	 * and `args` is empty.
+	 * Functions that run around each route's `handle`, with the first one
+	 * outermost. They run after the framework routed the request, so `route`
+	 * is always defined and `args` is empty.
 	 */
 	interceptors?: readonly Interceptor[];
 };
@@ -193,10 +192,9 @@ export const compileFetchRoutes = (
  * Creates a Fetch catch-all handler that routes requests to the routes of a
  * route tree.
  *
- * @remarks An unmatched request is returned to the caller with `matched: false`
- * so the surrounding runtime can provide fallback routing, and interceptors
- * only run for matched requests. Errors are handled as by the `handle` of
- * {@link createRouteHandlers}.
+ * @remarks An unmatched request resolves with `matched: false`, so the
+ * framework can handle it. Interceptors run only for matched requests. Errors
+ * are handled as in the `handle` of {@link createRouteHandlers}.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/server/framework-integration#catch-all-handler}
  */

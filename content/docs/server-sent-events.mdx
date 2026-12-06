@@ -22,7 +22,7 @@ const notifications = route
 
 - `.response(sse(schema))` is optional. Without it, the event type is inferred
   from what the handler yields, and events aren't validated.
-- A status is either a stream or a regular body, not both.
+- Each status sends either a stream or a regular body.
 
 ## Read Events
 
@@ -187,5 +187,5 @@ createApp(router, { sse: { format: superjsonEvents } });
 createClient(getContract(), { sse: { format: superjsonEvents } });
 ```
 
-Streams don't use [body codecs](/docs/http-behavior/encoding), so a format is
-the only way to change how events are encoded.
+Streams ignore [body codecs](/docs/http-behavior/encoding), so use a format to
+change how events are encoded.

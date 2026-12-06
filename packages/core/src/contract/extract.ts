@@ -4,15 +4,15 @@ import { resolveRoutePath } from "./path.ts";
 import { mapContractRoutes } from "./traversal.ts";
 
 /**
- * Extracts the minimal JSON-compatible client contract from a route tree.
+ * Extracts the client contract from a route tree, as plain JSON-compatible
+ * data.
  *
- * @remarks Keeps only each route's method, resolved path, whether it has a
- * request body, its defined response statuses and whether each has a body or
- * a stream, and the status of each defined error code. The request body is an
- * empty schema list, and response bodies keep `null` schemas. Schemas,
- * metadata, and handlers are left out, so the result can be serialized and
- * shipped to a client without server code.
- * The return type keeps the route tree type for client inference.
+ * @remarks The contract keeps each route's method and resolved path, whether
+ * it has a request body, its response statuses and whether each has a body or
+ * a stream, and the status of each error code. Schemas, metadata and handlers
+ * are left out, so the contract can be serialized and shipped to a client
+ * without server code. The return type is the route tree's type, so the
+ * client is fully typed.
  *
  * Extraction runs the module that defines the routes, so call it at build
  * time, for example from a script or a bundler macro.
@@ -88,13 +88,12 @@ const assertExtractedContract = (value: unknown, keys: string[]): void => {
 };
 
 /**
- * Types a contract that {@link extractContract} wrote to JSON as the route
- * tree it was extracted from, to create a client from.
+ * Gives a contract that {@link extractContract} wrote to JSON the type of its
+ * route tree, so a client can be created from it.
  *
- * @remarks Checks that the value has the shape of an extracted contract,
- * routes with a method, path and responses, and throws a `TypeError` when it
- * doesn't. Pass the route tree's type, such as `typeof router`. A contract
- * created with a bundler macro is already typed and needs no conversion.
+ * @remarks Throws a `TypeError` when the value isn't shaped like an extracted
+ * contract. Pass the route tree's type, such as `typeof router`. A contract
+ * from a bundler macro is already typed.
  *
  * @example
  * ```ts

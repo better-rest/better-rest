@@ -3,8 +3,8 @@ import type { EmptyObject } from "@rest-rpc/core/utils";
 import type { SseOptions } from "./sse.ts";
 
 /**
- * Customizes request parsing and validation of route
- * handlers and catch-all handlers.
+ * Options of `createApp()`, `createRouteHandlers()` and
+ * `createCatchAllHandler()` for codecs, validation and streams.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/server/overview#options}
  */
@@ -15,26 +15,24 @@ export type CreateRouteHandlersOptions = {
 	 */
 	bodyCodecs?: readonly BodyCodec[];
 	/**
-	 * When set to `true`, disables request schema validation. Handlers receive
-	 * the defined request segments without schema validation. The schemas are
-	 * still used for type inference and OpenAPI generation.
+	 * Skips request validation. Handlers receive the request as it arrived, but
+	 * the types stay as if the schemas ran. The schemas still type the routes
+	 * and document them in OpenAPI.
 	 *
-	 * @remarks Do not disable request validation if you are using schemas that
-	 * transform or coerce values, as those transformations will not be applied to
-	 * the request segments. See {@link https://rest-rpc.vercel.app/docs/http-behavior/validation#disabling-validation}.
+	 * @remarks Coercions, transforms and defaults don't apply, so keep
+	 * validation on for schemas that change values. See {@link https://rest-rpc.vercel.app/docs/http-behavior/validation#disabling-validation}.
 	 *
 	 * @default false
 	 */
 	disableRequestValidation?: boolean;
 	/**
-	 * When set to `true`, disables response schema validation. Validation errors
-	 * will not be thrown, and the handler's output will be returned as-is.
-	 * The schemas are still used for type inference and OpenAPI generation.
+	 * Skips response validation. The handler's output is sent as it is. The
+	 * schemas still type the routes and document them in OpenAPI.
 	 *
-	 * @remarks Do not disable response validation if you are using schemas that
-	 * transform or coerce values, as those transformations will not be applied to
-	 * the response body. Errors are validated when they're created, so their
-	 * `data` and headers are validated either way. See {@link https://rest-rpc.vercel.app/docs/http-behavior/validation#disabling-validation}.
+	 * @remarks Coercions, transforms and defaults don't apply, so keep
+	 * validation on for schemas that change values. Errors are validated when
+	 * they're created, so their `data` and headers are validated either way.
+	 * See {@link https://rest-rpc.vercel.app/docs/http-behavior/validation#disabling-validation}.
 	 *
 	 * @default false
 	 */
@@ -61,22 +59,23 @@ export type ContextOption<TContext extends object> = object extends TContext
 		};
 
 /**
- * Per-request options for compiled routes and the catch-all handler.
+ * Options for each request a route handler or the catch-all handler handles.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/server/framework-integration#handle-options}
  */
 export type HandleOptions<TContext extends object = EmptyObject> =
 	ContextOption<TContext> & {
 		/**
-		 * Percent-decoded path params, for requests whose URL does not contain the
-		 * route path. When omitted, params a router set as `request.params`, as Bun
-		 * and Express do, are used, or else they are read from the request URL.
+		 * Percent-decoded path params, for requests whose URL doesn't contain the
+		 * route path. By default, the handler uses the params a router set as
+		 * `request.params`, as Bun and Express do, or else reads them from the
+		 * request URL.
 		 */
 		params?: Record<string, string>;
 		/**
 		 * An already decoded request body, such as one parsed by a framework's body
-		 * parser. When it is defined, the request body is not read. The value is
-		 * still validated against the route's body schema.
+		 * parser. The handler then skips reading the body, and validates this
+		 * value with the route's body schema.
 		 */
 		body?: unknown;
 	};

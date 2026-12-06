@@ -25,7 +25,7 @@ export type NodeAppContext<TContext extends object> =
 	| ((request: IncomingMessage) => TContext | Promise<TContext>);
 
 /**
- * Customizes the routes, request parsing and interceptors of a Node app.
+ * Options of the Node `createApp()`.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/server/overview#options}
  */
@@ -37,8 +37,9 @@ export type CreateNodeAppOptions<TContext extends object = EmptyObject> =
 		 */
 		mountPath?: AbsolutePath;
 		/**
-		 * Functions around everything the app does for a request, the first
-		 * outermost. They run after the route is matched and before it runs.
+		 * Functions that run around everything the app does for a request, with
+		 * the first one outermost. They run after the route is matched and
+		 * before it runs.
 		 */
 		interceptors?: readonly NodeInterceptor[];
 		/**
@@ -63,12 +64,12 @@ export type NodeApp = (
 /**
  * Creates a Node request listener that serves a route tree.
  *
- * @remarks Errors no interceptor catches are written as
- * `writeErrorResponse()` writes them: `RouteError`s as error responses, and
- * other thrown values, such as errors thrown by handlers, as
- * `INTERNAL_SERVER_ERROR` responses with the thrown value as `cause`. They
- * close the connection instead when the response already started. Use {@link createRouteHandlers} and
- * {@link createCatchAllHandler} instead to serve the routes from a framework.
+ * @remarks Errors that no interceptor catches are written with
+ * `writeErrorResponse()`: a `RouteError` as its error response, and any other
+ * thrown value as an `INTERNAL_SERVER_ERROR` with the value as `cause`. If the
+ * response already started, the connection is closed instead. To serve the
+ * routes from a framework, use {@link createRouteHandlers} or
+ * {@link createCatchAllHandler}.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/server/overview#create-an-app}
  */

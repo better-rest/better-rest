@@ -3,24 +3,22 @@ title: Serving Routes
 description: Serve routes with any framework or none, on Fetch runtimes or Node.
 ---
 
-Routes don't depend on how they're served, so switching later doesn't change
-them:
+Routes are the same however you serve them, so you can switch later:
 
-- **Without a framework**: `createApp` serves the routes and nothing else.
-  CORS, body limits, rate limiting and other app-wide needs are
-  [interceptors](/docs/server/interceptors#recipes) you write.
+- **Without a framework**: `createApp` serves the routes. Write CORS, body
+  limits, rate limiting and other app-wide needs as
+  [interceptors](/docs/server/interceptors#recipes).
 - **From a framework** such as Hono or Express, whose middleware applies too:
-  - A catch-all handler serves the requests under one of its routes, such as
-    `/api/*`.
-  - Route handlers register each route on the framework's router, so its
-    middleware can apply per route.
+  - A [catch-all handler](/docs/server/framework-integration#catch-all-handler)
+    serves the requests under one of its routes, such as `/api/*`.
+  - [Route handlers](/docs/server/framework-integration#route-handlers)
+    register each route on the framework's router, so its middleware can
+    apply per route.
 
-  See [Framework Integration](/docs/server/framework-integration).
-
-A server doesn't have to be made only of rest-rpc routes. A rest-rpc route is
-worth it when something uses what it declares, such as a typed client or an
-[OpenAPI](/docs/tooling/openapi) document. Pages, files and other libraries'
-handlers can be served next to the app by the runtime or the framework.
+Use a rest-rpc route when something uses what it declares, such as a typed
+client or an [OpenAPI](/docs/tooling/openapi) document. The runtime or the
+framework can serve pages, files and other libraries' handlers next to the
+app.
 
 ## Create an App
 
@@ -48,11 +46,11 @@ createServer(createApp(router)).listen(3000);
 </Tab>
 </Tabs>
 
-- [Errors](/docs/errors) are sent as error responses, and anything else thrown
+- [Route errors](/docs/errors) are sent as error responses, and anything else thrown
   as `INTERNAL_SERVER_ERROR`.
 - Requests that match no route get `NOT_FOUND`.
-- On Node, a response that already started, such as a stream that fails, is
-  closed instead.
+- On Node, an error after the response started, such as in a failing stream,
+  closes the response instead.
 
 ### Bun
 
@@ -98,15 +96,15 @@ type CreateAppOptions = {
 	context?:
 		| TContext
 		| ((request: Request, ...args: TArgs) => TContext | Promise<TContext>);
-	/** Functions around every request. See Interceptors. */
+	/** Functions that run around every request. */
 	interceptors?: readonly Interceptor[];
-	/** Codecs for other body formats. See Content Types and Codecs. */
+	/** Codecs for other body formats. */
 	bodyCodecs?: readonly BodyCodec[];
 	/** Skips request validation. The types stay as if the schemas ran. */
 	disableRequestValidation?: boolean;
 	/** Skips response validation. The types stay as if the schemas ran. */
 	disableResponseValidation?: boolean;
-	/** Keepalive and data format of event streams. See Server-Sent Events. */
+	/** Keepalive and data format of event streams. */
 	sse?: SseOptions;
 };
 ```
@@ -127,13 +125,13 @@ export default createApp(router, {
 - Static segments match before params, so `/posts/latest` wins over
   `/posts/:id`.
 - One trailing slash is ignored.
-- A request with a method no route at its path has gets `NOT_FOUND`, not
+- A request whose method has no route at its path gets `NOT_FOUND`, not
   `405 Method Not Allowed`.
 - A `HEAD` request is answered by the `GET` route, without the body.
 - An `OPTIONS` request matches no route, so it gets `NOT_FOUND` unless an
   interceptor answers it, as the [CORS recipe](/docs/server/interceptors#cors)
   does.
 
-`mountPath` is removed before matching, and isn't part of the routes. A path
-that clients and OpenAPI should see on every route, such as `/v1`, belongs in
-the routes as a [prefix](/docs/route-builder#stacking-calls).
+`mountPath` is removed before matching, and isn't part of the routes. Put a
+path that clients and OpenAPI should see on every route, such as `/v1`, in the
+routes as a [prefix](/docs/route-builder#stacking-calls).

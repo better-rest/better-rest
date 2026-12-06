@@ -39,9 +39,8 @@ export type FetchLike = (
 ) => Promise<Response>;
 
 /**
- * Transport headers added by the client outside the defined route input. A
- * function is a provider called for each request, whose awaited result is the
- * value, and a promise is awaited.
+ * Headers the client adds to every request: values, promises, or functions
+ * called for each request.
  */
 export type ClientHeaders = Record<string, unknown>;
 
@@ -70,14 +69,12 @@ type ClientHeaderKeys<TClientHeaders extends ClientHeaders> = {
 /**
  * Infers the request passed to a client route call.
  *
- * @remarks The headers take the route's defined headers and any other
- * header with a lowercase name, and a route without request input takes only
- * those. A call's `fetchOptions` are not part of the request. Pass a client
- * route function, such as
- * `typeof client.users.get`, whose headers that the client's `headers`
- * provide are already optional. When passing a route instead, pass the type of
- * the client's `headers` as the second argument to make those headers
- * optional. Pass a client or route tree to infer a matching tree of request
+ * @remarks `headers` accepts the route's defined headers and any other header
+ * with a lowercase name. A route without request input takes only headers.
+ * Pass a client route function, such as `typeof client.users.get`, and the
+ * headers that the client's `headers` set are optional. When you pass a route
+ * instead, pass the type of the client's `headers` as the second argument for
+ * the same result. Pass a client or route tree to infer a tree of request
  * types.
  *
  * @see {@link https://rest-rpc.vercel.app/docs/client/fetch-client#type-helpers}
@@ -283,8 +280,8 @@ export const executeRequest = async (
 	} = constructBaseRequest(options.origin, options.mountPath, route, input);
 
 	const clientHeaders = await resolveHeaders(options.headers ?? {});
-	// The call's headers override the client's, `content-type` included, so the
-	// codec sees every header but those interceptors add.
+	// The call's headers override the client's, `content-type` included. The
+	// codec sees every header except those that interceptors add.
 	const outgoingHeaders: Record<string, string> = {
 		...normalizeHeaders(clientHeaders),
 		...requestHeaders,

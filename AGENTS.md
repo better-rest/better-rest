@@ -34,13 +34,14 @@
 - Document how to use the library, not edge cases or misuse nobody would look up.
 - Name an invariant or caveat with the term people search for, in the prose where it reads naturally. Don't add search keywords for terms the page doesn't use.
 - Document options as a type whose fields carry the source's TSDoc, without its links.
+- Link a technical term where it first appears on a page, when the reader may not know it yet. Don't link within the same page or write "See [...]", "see below" or "for more details".
 - A call resolves only with a successful response, so check `status` only to narrow between success statuses.
 
 ### Cheatsheet
 
 - The root `README.md` is the cheatsheet. Edit only it, then run `pnpm run readme:sync`, which writes the package READMEs and `content/docs/cheatsheet.mdx` and regenerates `## Contents`. Update it when a public API change affects an example; otherwise a docs task means `content/docs/`.
 - Keep it valid MDX: no HTML comments, and no `<` or `{` in prose outside code.
-- Each section is a task: a sentence or two, a `See [...]` link to the docs, and an example that type-checks when copied, imports included. Nothing checks this automatically, so type-check a changed example yourself.
+- Each section is a task: a sentence or two, a line of links to the docs pages it summarizes, and an example that type-checks when copied, imports included. Nothing checks this automatically, so type-check a changed example yourself.
 - An example shows only its subject: a response the client sees uses an in-process app and client with `fetch: app.fetch` and logs the result; a route or type shows only the routes; serving shows only the serving code; client code builds on the Browser Clients files. Show every file when the file split is the point.
 - Name a file in a first-line `// file.ts` comment, which the sync turns into the block title.
 

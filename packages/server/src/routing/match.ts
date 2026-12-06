@@ -122,7 +122,7 @@ export function toRuntimeImplementation(
 	const { handler, middleware, static: isStatic, ...route } = definition;
 	if (
 		route.request?.params?.length &&
-		// A path derived from tree keys adds no dynamic segments to the prefix.
+		// A path from the route's keys adds no dynamic segments to the prefix.
 		getPathParamNames(route.path ?? route.prefix ?? "").length === 0
 	) {
 		throw new Error(

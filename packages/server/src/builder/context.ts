@@ -3,7 +3,6 @@ import type { Merge } from "@rest-rpc/core/utils";
 /**
  * The default initial context of every route: values the host provides for
  * each request. Augment this interface with `declare module "@rest-rpc/server"`.
- * Defaults to an empty object if not extended.
  *
  * @default {}
  */

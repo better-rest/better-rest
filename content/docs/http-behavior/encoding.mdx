@@ -80,8 +80,8 @@ await client.posts.upload({ params: { id: "post_1" }, body: form });
   `enctype="multipart/form-data"`. Its default,
   `application/x-www-form-urlencoded`, is accepted only when the route's
   headers schema declares it, and the body is then `URLSearchParams`.
-- The value doesn't choose the content type. A `Blob` returned without a
-  `content-type` header is sent as JSON.
+- Only the `content-type` header chooses the encoding. A `Blob` returned
+  without one is sent as JSON.
 - A request body's content type comes from the call's `content-type` header,
   then the client's headers, then JSON.
 - A response body's content type comes from the `content-type` header set with
@@ -106,14 +106,14 @@ route
   and answers anything else with `UNSUPPORTED_MEDIA_TYPE` (`415`).
 - The schema sees the media type without parameters, such as
   `multipart/form-data` without its boundary.
-- A request without a `content-type` has no body. The rest-rpc client sets it
-  for you, but other clients have to: `curl -d` sends
+- A request without a `content-type` has no body. The rest-rpc client sets the
+  header. Other clients must set it too, since `curl -d`, for example, sends
   `application/x-www-form-urlencoded`.
 
 ## What the Client Receives
 
-The client's types are the schema's output, or the handler's return type, but
-the value went through JSON on the way:
+The client's types are the schema's output or the handler's return type, but
+the value has been through JSON:
 
 ```ts
 const get = route
@@ -127,7 +127,7 @@ body.publishedAt; // typed as Date, but the string "2026-11-17T12:00:00.000Z"
 :::warning
 
 - Use schemas whose output is what JSON sends, such as `z.iso.datetime()`,
-  or a [codec](#custom-codecs) that keeps the types.
+  or a codec that keeps the types.
 - Type text bodies as `string` and binary bodies as `Blob`, which is what
   they arrive as, whatever was sent.
 - Bodies are read whole before the call resolves. To stream a large body, use
@@ -212,10 +212,10 @@ type IncomingBody = {
   matches. An exact string match wins over a pattern.
 - `serialize` and `deserialize` are chosen separately, so a codec with only
   one leaves the other to the built-in codec.
-- A body `deserialize` fails on is answered with `MALFORMED_REQUEST_BODY`
-  (`400`), unless it throws a `RouteError`, which is sent as thrown.
+- If `deserialize` throws, the request gets `MALFORMED_REQUEST_BODY` (`400`).
+  A thrown `RouteError` is sent as it is instead.
 - To receive request bodies in the format, declare its content type in the
-  route's [headers schema](#accepted-content-types).
+  route's headers schema.
 
 ### Codec Headers
 

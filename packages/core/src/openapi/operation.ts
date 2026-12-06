@@ -142,9 +142,9 @@ const createParameters = (
 			...describedBy(propertySchema),
 			schema: propertySchema,
 		};
-		// Query arrays are repeated keys, documented without `[]` when the
-		// server also receives those as arrays, and as the `name[]` keys the
-		// client sends otherwise.
+		// Query arrays are repeated keys. They're documented without `[]` when
+		// the server also receives them that way, and otherwise as the `name[]`
+		// keys the client sends.
 		if (arrayKeys?.has(name)) {
 			return { ...parameter, style: "form", explode: true };
 		}

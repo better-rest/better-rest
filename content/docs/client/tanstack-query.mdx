@@ -8,7 +8,8 @@ npm i @rest-rpc/tanstack-query
 ```
 
 `createTanstackQueryUtils()` takes a client and returns utils of the same
-shape, which create TanStack Query options and keys:
+shape, which create TanStack Query options and keys for any of its adapters,
+such as React Query (`@tanstack/react-query`):
 
 ```ts client.ts
 import { createClient } from "@rest-rpc/core";
@@ -52,7 +53,7 @@ create.mutate({ body: { title: "Hello", body: "First post" } });
 
 ## Infinite Queries
 
-`request` maps each page param to the request for that page:
+For pagination, `request` maps each page param to the request for that page:
 
 ```tsx
 const posts = useInfiniteQuery(

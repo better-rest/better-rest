@@ -127,6 +127,12 @@ export default createApp(router, {
 - Static segments match before params, so `/posts/latest` wins over
   `/posts/:id`.
 - One trailing slash is ignored.
+- A request with a method no route at its path has gets `NOT_FOUND`, not
+  `405 Method Not Allowed`.
+- A `HEAD` request is answered by the `GET` route, without the body.
+- An `OPTIONS` request matches no route, so it gets `NOT_FOUND` unless an
+  interceptor answers it, as the [CORS recipe](/docs/server/interceptors#cors)
+  does.
 
 `mountPath` is removed before matching, and isn't part of the routes. A path
 that clients and OpenAPI should see on every route, such as `/v1`, belongs in

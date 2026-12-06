@@ -67,5 +67,6 @@ For documentation related tasks:
   - Relative imports in server-side files (`router.ts`, `server.ts`, `contract.ts`, scripts) end in `.ts`, since runtimes such as Node and Deno run them directly. Client files that a bundler compiles omit the extension, except a macro import such as `./contract.ts` with `{ type: "macro" }`, which `unplugin-macros` runs in the bundler's runtime, where Node needs the extension.
 - Examples use a blog API: posts `{ id, title, body }`, users, and notifications for streams. Show only what the example is about: JSON unless the section is about content types, and status 200 unless it is about statuses.
 - Keep comments in examples only when they say what the code does not show, such as the resulting request, an inferred type or an output.
+- Name an invariant or caveat with the term people search for, such as "side effects" or "body size limit", in the prose where it reads naturally. Don't add search keywords for terms the page doesn't use.
 - Document options as a type whose fields carry TSDoc comments, based on the TSDoc in the source without its links, rather than as a prose list after the type.
 - Library is currently pre v1.0.0 and is not yet stable. Breaking changes are expected until v1.0.0 is released.

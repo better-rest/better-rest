@@ -120,7 +120,8 @@ costs more than it protects:
 Types describe the values you write, not how they travel:
 
 - **JSON**: a `Date` is typed as a `Date` and arrives as a string. A `Map`
-  arrives as `{}`, and `undefined` properties are left out. Modeling JSON in
+  arrives as `{}`, `undefined` properties are left out, and a `BigInt` can't
+  be sent as JSON, so a body with one fails. Modeling JSON in
   every type would make them harder to read, and wrong for
   [codecs](/docs/http-behavior/encoding) that do keep a `Date`.
 - **Text and binary**: a `text/*` body arrives as a string and a binary one

@@ -68,11 +68,14 @@ type RouteHandler = {
 - Routes come with static segments first, so routers that match in order,
   such as Express, match `/posts/latest` before `/posts/:id`.
 - Rewrite `:name` params for a router that uses another syntax.
+- The framework's router handles methods: a method no route has, `HEAD` and
+  `OPTIONS` get what the framework gives them.
 
 ## Catch-All Handler
 
 `createCatchAllHandler()` handles every request under one framework route,
-and leaves the ones it doesn't match to the framework:
+and leaves the ones it doesn't match, such as a method no route at the path
+has, to the framework:
 
 <Tabs>
 <Tab title="Hono">

@@ -80,11 +80,11 @@ isn't an extracted contract.
 ## Things to Know
 
 :::warning[Extraction imports your server code]
-The build imports `router.ts` and everything it imports. A module that throws
-on import, such as one that checks environment variables, fails the build. One
-that opens a database connection or a timer keeps it from finishing. Create
-such services in the server and pass them as
-[context](/docs/middleware#context).
+The build imports `router.ts` and everything it imports, so keep them free of
+side effects. A module that throws on import, such as one that checks
+environment variables, fails the build. One that opens a database connection
+or a timer keeps it from finishing. Create such services in the server and pass
+them as [context](/docs/middleware#context).
 :::
 
 - The extracted contract has no schemas, so the client can't validate

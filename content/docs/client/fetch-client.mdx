@@ -134,8 +134,9 @@ const client = createClient(router, {
 
 ## Interceptors
 
-An interceptor wraps each request, for logging, retries or refreshing
-credentials:
+An interceptor wraps each request, for logging, retries, timeouts or
+refreshing credentials. These retry with a refreshed token after a `401`, and
+abort a call that takes too long:
 
 ```ts
 import { clientInterceptor, createClient } from "@rest-rpc/core";

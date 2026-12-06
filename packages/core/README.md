@@ -23,6 +23,7 @@ OpenAPI operation and a tool for MCP servers and agent SDKs. Below are the commo
 - [Errors](#errors)
 - [Shared Errors](#shared-errors)
 - [Middleware, Context and Metadata](#middleware-context-and-metadata)
+- [Type Helpers](#type-helpers)
 - [Server-Sent Events](#server-sent-events)
 - [Content Types](#content-types)
 - [Codecs](#codecs)
@@ -30,7 +31,6 @@ OpenAPI operation and a tool for MCP servers and agent SDKs. Below are the commo
 - [Interceptors](#interceptors)
 - [Node](#node)
 - [Frameworks](#frameworks)
-- [Routes Outside rest-rpc](#routes-outside-rest-rpc)
 - [Browser Clients](#browser-clients)
 - [Client Options](#client-options)
 - [TanStack Query](#tanstack-query)
@@ -38,7 +38,6 @@ OpenAPI operation and a tool for MCP servers and agent SDKs. Below are the commo
 - [Local Calls](#local-calls)
 - [OpenAPI](#openapi)
 - [MCP Tools](#mcp-tools)
-- [Type Helpers](#type-helpers)
 
 ## Hello World
 
@@ -301,6 +300,68 @@ export default createApp(router, {
 });
 ```
 
+## Type Helpers
+
+Types inferred from a route, to write a handler or a service apart from it, or
+to type client code. Each also takes a route tree, and returns a tree of types.
+
+See [Type Helpers](https://rest-rpc.vercel.app/docs/route-builder#type-helpers)
+and [Client Type Helpers](https://rest-rpc.vercel.app/docs/client/fetch-client#type-helpers)
+
+```ts
+import type {
+	ClientFor,
+	InferClientError,
+	InferClientRequest,
+	InferClientResponse,
+	InferClientStreamData,
+} from "@rest-rpc/core";
+import {
+	route,
+	type InferServerHandler,
+	type InferServerRequest,
+	type InferServerResponse,
+} from "@rest-rpc/server";
+import * as z from "zod";
+
+const post = z.object({ id: z.string(), title: z.string(), body: z.string() });
+
+const updateDefinition = route
+	.patch("/posts/:id")
+	.body(z.object({ title: z.string(), body: z.string() }))
+	.response(post)
+	.error("POST_NOT_FOUND", { status: 404 });
+
+/** The full handler signature. */
+const updatePost: InferServerHandler<typeof updateDefinition> = ({
+	params,
+	body,
+}) => ({ id: params.id, ...body });
+
+const router = {
+	posts: { update: updateDefinition.handler(updatePost) },
+	notifications: route.get("/notifications").handler(async function* () {
+		yield { message: "Ada liked your post" };
+	}),
+};
+type Update = typeof router.posts.update;
+
+/** The object a handler receives, with every handler argument. */
+type UpdateArgs = InferServerRequest<Update>;
+/** What a handler can return for the responses `.response()` defines. */
+type UpdateResult = InferServerResponse<Update>;
+/** What a call takes. */
+type UpdateRequest = InferClientRequest<Update>;
+/** Every response a call resolves with. */
+type UpdateResponse = InferClientResponse<Update>;
+/** The route's defined errors. */
+type UpdateError = InferClientError<Update>;
+/** The `data` of each event of a stream. */
+type Notification = InferClientStreamData<typeof router.notifications>;
+/** The type of a whole client. */
+type Client = ClientFor<typeof router>;
+```
+
 ## Server-Sent Events
 
 Return an async iterable to stream events. The client iterates them.
@@ -443,7 +504,8 @@ Interceptors run around every request before it's validated, for app-wide
 work such as logging, CORS or rate limits. Work that needs a route's
 typed input or adds context is middleware.
 
-See [Middleware or Interceptor](https://rest-rpc.vercel.app/docs/middleware#middleware-or-interceptor)
+See [Interceptor Recipes](https://rest-rpc.vercel.app/docs/server/interceptors#recipes)
+and [Middleware or Interceptor](https://rest-rpc.vercel.app/docs/middleware#middleware-or-interceptor)
 
 ```ts
 import { createApp, interceptor, onError, route } from "@rest-rpc/server";
@@ -463,24 +525,32 @@ export default createApp(router, {
 
 ## Node
 
-`@rest-rpc/server/node` serves the same routes with `node:http`.
+`@rest-rpc/server/node` serves the same routes with `node:http`. Its
+interceptors come from there too, and write to the `ServerResponse`.
 
 See [Serving Routes](https://rest-rpc.vercel.app/docs/server/overview)
 
 ```ts
 import { createServer } from "node:http";
 import { route } from "@rest-rpc/server";
-import { createApp } from "@rest-rpc/server/node";
+import { createApp, interceptor } from "@rest-rpc/server/node";
 
 const router = { hello: route.get("/hello").handler(() => "Hello") };
 
-createServer(createApp(router)).listen(3000);
+const requestId = interceptor(({ response, next }) => {
+	response.setHeader("x-request-id", crypto.randomUUID());
+	return next();
+});
+
+createServer(createApp(router, { interceptors: [requestId] })).listen(3000);
 ```
 
 ## Frameworks
 
 Serve the same routes from any framework: under one of its routes, or each
-registered on its router.
+registered on its router. Pages, files and other libraries' handlers are
+served next to them by the framework or the runtime, without the app's
+interceptors and middleware.
 
 See [Framework Integration](https://rest-rpc.vercel.app/docs/server/framework-integration)
 
@@ -500,30 +570,24 @@ app.all("/api/*", async (c) => {
 export default app;
 ```
 
-## Routes Outside rest-rpc
-
-A rest-rpc route is worth it when something uses what it declares, such as a
-typed client or an OpenAPI document. Serve pages, files and other libraries'
-handlers next to the app with the runtime or framework. The app's interceptors
-and middleware don't run for them.
-
-See [Serving Routes](https://rest-rpc.vercel.app/docs/server/overview#bun)
-
 ```ts
-// server.ts
-import { createApp } from "@rest-rpc/server";
-import { router } from "./router.ts";
+import express from "express";
+import { route } from "@rest-rpc/server";
+import { createRouteHandlers } from "@rest-rpc/server/node";
 
-const app = createApp(router);
+const router = { hello: route.get("/hello").handler(() => "Hello") };
 
-Bun.serve({
-	...app,
-	routes: {
-		...app.routes,
-		"/": new Response(Bun.file("public/index.html")),
-		"/robots.txt": new Response("User-agent: *\nDisallow: /api/\n"),
-	},
-});
+const app = express();
+for (const { method, path, handle } of createRouteHandlers(router)) {
+	const key = method.toLowerCase() as
+		| "get"
+		| "post"
+		| "put"
+		| "patch"
+		| "delete";
+	app[key](path, (req, res) => handle(req, res));
+}
+app.listen(3000);
 ```
 
 ## Browser Clients
@@ -532,6 +596,11 @@ A bundler macro runs `extractContract()` at build time, so the client gets the
 routes' types without any server code. Bun runs macros itself, and Vite and
 other bundlers with `unplugin-macros`. The client sections below use these
 files.
+
+The build imports `router.ts` and what it imports, so keep them free of side
+effects: create services such as a database in the server and pass them as
+context. The extracted contract has no schemas, so the client can't validate
+responses.
 
 See [Contract Extraction](https://rest-rpc.vercel.app/docs/client/contract-extraction)
 
@@ -610,7 +679,7 @@ const logging = clientInterceptor(async ({ request, next }) => {
 
 export const client = createClient(getContract(), {
 	origin: "https://api.example.com",
-	mountPath: "/api",
+	mountPath: "/api", // the same as the server's
 	headers: {
 		authorization: () => `Bearer ${localStorage.getItem("token")}`,
 	},
@@ -830,40 +899,8 @@ const mcp = createMcpHandler(() => {
 
 const app = createApp(router);
 
-export default {
-	fetch: (request: Request) =>
-		new URL(request.url).pathname === "/mcp"
-			? mcp.fetch(request)
-			: app.fetch(request),
-};
-```
-
-## Type Helpers
-
-Reuse a route's types outside it, such as in a handler written apart from its
-route.
-
-See [Type Helpers](https://rest-rpc.vercel.app/docs/route-builder#type-helpers)
-
-```ts
-import type { InferClientResponse } from "@rest-rpc/core";
-import { route, type InferServerRequest } from "@rest-rpc/server";
-import * as z from "zod";
-
-const updateDefinition = route
-	.patch("/posts/:id")
-	.body(z.object({ title: z.string(), body: z.string() }));
-
-const updatePost = ({
-	params,
-	body,
-}: InferServerRequest<typeof updateDefinition>) => ({
-	id: params.id,
-	title: body.title,
-	body: body.body,
+Bun.serve({
+	...app,
+	routes: { ...app.routes, "/mcp": (request) => mcp.fetch(request) },
 });
-
-const router = { posts: { update: updateDefinition.handler(updatePost) } };
-
-type UpdateResponse = InferClientResponse<typeof router.posts.update>; // { status: 200; body: { id; title; body }; ... }
 ```

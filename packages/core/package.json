@@ -1,6 +1,6 @@
 {
 	"name": "@rest-rpc/core",
-	"version": "0.9.2",
+	"version": "0.9.3",
 	"description": "Typed fetch client, route contracts and OpenAPI generation for rest-rpc.",
 	"keywords": [
 		"api-contract",

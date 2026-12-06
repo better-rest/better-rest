@@ -1,5 +1,12 @@
 # @rest-rpc/server
 
+## 0.9.3
+
+### Patch Changes
+
+- 7692be4: A `RouteError` a body codec's `deserialize` throws is sent as thrown instead of as `MALFORMED_REQUEST_BODY`, so a codec can answer with its own status, such as `413` for a body over its size limit.
+- 5b01fa0: A path param with a malformed percent escape, such as `/posts/50%`, is kept as it is instead of answered with `INTERNAL_SERVER_ERROR`. `createRouteHandlers` lists a route with a static segment before one with a param at that position, also when the routes name earlier params differently, so `/posts/:postId/comments` comes before `/posts/:id/:section`.
+
 ## 0.9.2
 
 ### Patch Changes

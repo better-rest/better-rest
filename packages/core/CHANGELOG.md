@@ -1,5 +1,12 @@
 # @rest-rpc/core
 
+## 0.9.3
+
+### Patch Changes
+
+- ebd72f8: The client throws a `TypeError` for a path param that is `""`, `"."` or `".."` instead of sending it. The URL drops or resolves such a segment, so the request reached another route, such as `/posts/..` reaching `/`.
+- 38af146: Body serializers are no longer cached by `content-type` header. The cache kept every distinct header for the lifetime of a client or app, so content types built from request data, such as an uploaded file's type or a random multipart boundary, grew memory without bound.
+
 ## 0.9.2
 
 No changes in this release.

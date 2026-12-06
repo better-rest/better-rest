@@ -1,6 +1,6 @@
 {
 	"name": "@rest-rpc/tanstack-query",
-	"version": "0.9.2",
+	"version": "0.9.3",
 	"description": "TanStack Query options and query keys for rest-rpc clients.",
 	"keywords": [
 		"contract-first",

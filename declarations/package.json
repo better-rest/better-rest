@@ -9,6 +9,6 @@
 		"@rest-rpc/core": "workspace:*",
 		"@rest-rpc/server": "workspace:*",
 		"@rest-rpc/tanstack-query": "workspace:*",
-		"@tanstack/query-core": "^5.104.5"
+		"@tanstack/query-core": "^5.108.5"
 	}
 }

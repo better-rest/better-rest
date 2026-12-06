@@ -10,7 +10,7 @@
 		"@rest-rpc/core": "workspace:*",
 		"@rest-rpc/server": "workspace:*",
 		"@rest-rpc/tanstack-query": "workspace:*",
-		"@tanstack/query-core": "^5.107.1",
+		"@tanstack/query-core": "^5.108.5",
 		"zod": "^4.6.7"
 	}
 }

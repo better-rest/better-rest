@@ -2,7 +2,7 @@
   <title>better-rest logo</title>
   <rect width="1024" height="1024" rx="132" fill="#1F5C4A" />
   <g fill="#FFFFFF">
-    <path id="r" fill-rule="evenodd" d="M169 285h225c66 0 119 53 119 119v34c0 66-53 119-119 119h-83l234 215H438L270 604h-22v168h-79V285Zm79 79v115h141c25 0 45-20 45-45v-25c0-25-20-45-45-45H248Z" clip-rule="evenodd" />
-    <use href="#r" transform="translate(390 0)" />
+    <path fill-rule="evenodd" d="M169 285h225c62 0 112 50 112 112s-50 112-112 112h20c66 0 119 53 119 119v25c0 66-53 119-119 119H169V285Zm79 79v106h136c24 0 43-19 43-43v-20c0-24-19-43-43-43H248Zm0 185v144h156c28 0 50-22 50-50v-44c0-28-22-50-50-50H248Z" clip-rule="evenodd" />
+    <path fill-rule="evenodd" d="M559 285h225c66 0 119 53 119 119v34c0 66-53 119-119 119h-83l234 215H828L660 604h-22v168h-79V285Zm79 79v115h141c25 0 45-20 45-45v-25c0-25-20-45-45-45H638Z" clip-rule="evenodd" />
   </g>
 </svg>

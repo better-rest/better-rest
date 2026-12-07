@@ -20,7 +20,7 @@ const results = z.object({
 export type Cell = z.infer<typeof cell>;
 export type Table = z.infer<typeof results>["tables"][number];
 
-/** The results files of https://github.com/simoalanne/rest-rpc-benchmarks. */
+/** The results files of https://github.com/better-rest/benchmarks. */
 export const contract = {
 	http: route.get("/http.json").response(results),
 	typecheck: route.get("/typecheck.json").response(results),
@@ -36,7 +36,7 @@ const githubJson = bodyCodec("text/plain", {
 
 const client = createClient(contract, {
 	origin: "https://raw.githubusercontent.com",
-	mountPath: "/simoalanne/rest-rpc-benchmarks/main/results",
+	mountPath: "/better-rest/benchmarks/main/results",
 	bodyCodecs: [githubJson],
 	// GitHub's CDN caches compressed copies apart, for 5 minutes, and can serve
 	// an old one after a push while the uncompressed copy is already new.
@@ -60,7 +60,7 @@ export const loadBenchmarks = () =>
 		}),
 		(error: unknown) => {
 			throw new Error(
-				"Reading the benchmark tables from rest-rpc-benchmarks/results/*.json on GitHub failed.",
+				"Reading the benchmark tables from better-rest/benchmarks/results/*.json on GitHub failed.",
 				{ cause: error },
 			);
 		},

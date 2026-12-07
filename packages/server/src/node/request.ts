@@ -1,4 +1,4 @@
-import type { IncomingBody } from "@rest-rpc/core/codecs";
+import type { IncomingBody } from "@better-rest/core/codecs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { bodyAlreadyRead, type RequestReader } from "../pipeline/dispatch.ts";
 

@@ -1,6 +1,6 @@
-import type { BodyCodecRegistry, IncomingBody } from "@rest-rpc/core/codecs";
-import { RouteError } from "@rest-rpc/core";
-import type { MaybePromise } from "@rest-rpc/core/utils";
+import type { BodyCodecRegistry, IncomingBody } from "@better-rest/core/codecs";
+import { RouteError } from "@better-rest/core";
+import type { MaybePromise } from "@better-rest/core/utils";
 import { MalformedRequestBody } from "./errors.ts";
 
 type DeserializedRequestBody =

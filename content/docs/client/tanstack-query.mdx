@@ -4,7 +4,7 @@ description: Typed query and mutation options for TanStack Query.
 ---
 
 ```package-install
-npm i @rest-rpc/tanstack-query
+npm i @better-rest/tanstack-query
 ```
 
 `createTanstackQueryUtils()` takes a client and returns utils with the same
@@ -12,8 +12,8 @@ shape. The utils create options and keys for any TanStack Query adapter, such
 as React Query (`@tanstack/react-query`):
 
 ```ts client.ts
-import { createClient } from "@rest-rpc/core";
-import { createTanstackQueryUtils } from "@rest-rpc/tanstack-query";
+import { createClient } from "@better-rest/core";
+import { createTanstackQueryUtils } from "@better-rest/tanstack-query";
 import { getContract } from "./contract.ts" with { type: "macro" };
 
 export const client = createClient(getContract());

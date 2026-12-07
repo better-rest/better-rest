@@ -39,8 +39,8 @@ describe("document", () => {
 	});
 	it("documents routes without defined responses with a default placeholder", () => {
 		const inferred = {
-			"~restrpc": {
-				...route.get("/").response({ status: 204 })["~restrpc"],
+			"~betterrest": {
+				...route.get("/").response({ status: 204 })["~betterrest"],
 				responses: {},
 			},
 		};

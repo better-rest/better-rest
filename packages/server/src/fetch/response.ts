@@ -1,5 +1,8 @@
-import { isAsyncIterable, type BodyCodecRegistry } from "@rest-rpc/core/codecs";
-import type { MaybePromise } from "@rest-rpc/core/utils";
+import {
+	isAsyncIterable,
+	type BodyCodecRegistry,
+} from "@better-rest/core/codecs";
+import type { MaybePromise } from "@better-rest/core/utils";
 import type { HttpRouteResult } from "../pipeline/handleHttpRoute.ts";
 import { cancelBody } from "../pipeline/headResponse.ts";
 import { mapMaybePromise } from "../pipeline/maybePromise.ts";
@@ -79,7 +82,7 @@ const withoutBody = (response: Response): Response => {
 /**
  * The response sent for a request. A `HEAD` request runs the `GET` route, so
  * its response is sent without the body. Applied once where a response leaves
- * rest-rpc, so interceptors see the same responses for both methods.
+ * better-rest, so interceptors see the same responses for both methods.
  */
 export const respondTo = <TResponse extends MaybePromise<Response>>(
 	request: Request,

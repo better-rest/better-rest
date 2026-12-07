@@ -1,6 +1,6 @@
-import type { AbsolutePath } from "@rest-rpc/core";
-import { joinPrefix, type HttpMethod } from "@rest-rpc/core/contract";
-import type { EmptyObject, MaybePromise } from "@rest-rpc/core/utils";
+import type { AbsolutePath } from "@better-rest/core";
+import { joinPrefix, type HttpMethod } from "@better-rest/core/contract";
+import type { EmptyObject, MaybePromise } from "@better-rest/core/utils";
 import type {
 	RuntimeImplementationTree,
 	TreeInitialContext,
@@ -20,7 +20,7 @@ import { respondTo } from "./response.ts";
 /**
  * Options of `createApp()`.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/server/overview#options}
+ * @see {@link https://better-rest.vercel.app/docs/server/overview#options}
  */
 export type CreateAppOptions<
 	TArgs extends unknown[] = [],
@@ -61,7 +61,7 @@ export type AppContext<TArgs extends unknown[], TContext extends object> =
  * Bun, Deno and Cloudflare Workers, serve it as is. Spread it into
  * `Bun.serve()` to set other server options.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/server/overview#create-an-app}
+ * @see {@link https://better-rest.vercel.app/docs/server/overview#create-an-app}
  */
 export type App<TArgs extends unknown[] = []> = {
 	/**
@@ -101,7 +101,7 @@ export type App<TArgs extends unknown[] = []> = {
  * a framework, use {@link createRouteHandlers} or
  * {@link createCatchAllHandler}.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/server/overview#create-an-app}
+ * @see {@link https://better-rest.vercel.app/docs/server/overview#create-an-app}
  */
 export function createApp<
 	TRouter extends RuntimeImplementationTree<EmptyObject>,
@@ -114,7 +114,7 @@ export function createApp<
  * Creates a Fetch app that serves a route tree whose routes require initial
  * context, so `context` is required.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/server/overview#create-an-app}
+ * @see {@link https://better-rest.vercel.app/docs/server/overview#create-an-app}
  */
 export function createApp<
 	TRouter extends RuntimeImplementationTree,

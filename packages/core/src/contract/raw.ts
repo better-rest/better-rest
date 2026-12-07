@@ -1,11 +1,11 @@
 import type { StandardSchemaV1 } from "../standard-schema/index.ts";
 
-const rawBrand = Symbol("rest-rpc.raw");
+const rawBrand = Symbol("better-rest.raw");
 
 /**
  * A response declared with {@link raw}.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/route-builder#raw-responses}
+ * @see {@link https://better-rest.vercel.app/docs/route-builder#raw-responses}
  */
 export type RawResponse = {
 	// Nested under the brand, so a raw response shares no key with response options.
@@ -25,7 +25,7 @@ export type RawResponses = {
  * must return a `Response`, and the client types the result as
  * `status: number` and `body: unknown`.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/route-builder#raw-responses}
+ * @see {@link https://better-rest.vercel.app/docs/route-builder#raw-responses}
  */
 export function raw(
 	options: {

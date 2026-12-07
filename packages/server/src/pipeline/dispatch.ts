@@ -1,12 +1,12 @@
-import type { InterceptedRoute } from "@rest-rpc/core";
+import type { InterceptedRoute } from "@better-rest/core";
 import {
 	createBodyCodecRegistry,
 	normalizeMediaType,
 	type BodyCodecRegistry,
 	type IncomingBody,
-} from "@rest-rpc/core/codecs";
-import type { AbsolutePath, HttpMethod } from "@rest-rpc/core/contract";
-import type { MaybePromise } from "@rest-rpc/core/utils";
+} from "@better-rest/core/codecs";
+import type { AbsolutePath, HttpMethod } from "@better-rest/core/contract";
+import type { MaybePromise } from "@better-rest/core/utils";
 import {
 	assertPathParams,
 	flattenRouteImplementations,

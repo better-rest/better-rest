@@ -8,8 +8,8 @@ import type {
 	ServerRequest,
 	ServerResponseBody,
 	ServerResponseHeaders,
-} from "@rest-rpc/core/contract";
-import type { StandardSchemaV1 } from "@rest-rpc/core/standard-schema";
+} from "@better-rest/core/contract";
+import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import type {
 	RespondBodyCheck,
 	RespondOptions,
@@ -28,7 +28,7 @@ import type {
 	IsUnion,
 	MaybePromise,
 	Merge,
-} from "@rest-rpc/core/utils";
+} from "@better-rest/core/utils";
 
 type InferredSchema<TInput, TOutput = TInput> = StandardSchemaV1<
 	TInput,
@@ -126,7 +126,7 @@ type EnvelopeOf<TResult> =
 			? { status: 200 }
 			: { status: 200; body: TResult };
 
-// rest-rpc frames SSE itself, so `text/event-stream` bodies must be streams.
+// better-rest frames SSE itself, so `text/event-stream` bodies must be streams.
 type InvalidStreamEnvelope<TEnvelope> = TEnvelope extends unknown
 	? ImplicitContentType<TEnvelope> extends "text/event-stream"
 		? TEnvelope extends { body: AsyncIterable<unknown> }
@@ -230,7 +230,7 @@ type HandlerResult<TRoute extends RouteDefinition> = MaybePromise<
  * The `respond` handlers and middleware receive: `respond()`, with `status`
  * limited to `TStatus`.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/route-builder#responses}
+ * @see {@link https://better-rest.vercel.app/docs/route-builder#responses}
  */
 export type RouteRespond<TStatus extends number = number> = <
 	TBody,
@@ -290,7 +290,7 @@ export type RouteHandler<
 
 /** A route, a route tree, or a contract implementer tree, whose `$context()` and `use()` are ignored. */
 export type HandlerTree =
-	| { readonly "~restrpc": RouteDefinition }
+	| { readonly "~betterrest": RouteDefinition }
 	| { readonly [key: string]: HandlerTree | ((...args: never) => unknown) };
 
 // Server routes and implementer leaves carry their handler context and the
@@ -334,10 +334,10 @@ type HandlerRouteOf<TRoute extends RouteDefinition> = Extract<
  * tree of handler types. The context is the one selected with `$context()`, or
  * `DefaultContext` for contract routes passed directly.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/route-builder#type-helpers}
+ * @see {@link https://better-rest.vercel.app/docs/route-builder#type-helpers}
  */
 export type InferServerHandler<T extends HandlerTree> = T extends {
-	readonly "~restrpc": infer TRoute extends RouteDefinition;
+	readonly "~betterrest": infer TRoute extends RouteDefinition;
 }
 	? RouteHandler<HandlerRouteOf<TRoute>, ContextOf<TRoute>>
 	: {
@@ -418,7 +418,7 @@ type HandlerResponses<T> = T extends (...args: never) => unknown
  * @remarks The first parameter of {@link InferServerHandler}. Pass a route
  * tree to infer a matching tree of request types.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/route-builder#type-helpers}
+ * @see {@link https://better-rest.vercel.app/docs/route-builder#type-helpers}
  */
 export type InferServerRequest<TRoute extends HandlerTree> = HandlerRequests<
 	InferServerHandler<TRoute>
@@ -430,7 +430,7 @@ export type InferServerRequest<TRoute extends HandlerTree> = HandlerRequests<
  * @remarks The awaited return type of {@link InferServerHandler}. Pass a route
  * tree to infer a matching tree of response types.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/route-builder#type-helpers}
+ * @see {@link https://better-rest.vercel.app/docs/route-builder#type-helpers}
  */
 export type InferServerResponse<TRoute extends HandlerTree> = HandlerResponses<
 	InferServerHandler<TRoute>
@@ -545,7 +545,7 @@ export type ReusableMiddleware<
 > = ((
 	request: ReusableMiddlewareRequest<TRequest, TContext, TMetaShape>,
 ) => TResult) & {
-	readonly "~restrpc": { readonly context?: TContext };
+	readonly "~betterrest": { readonly context?: TContext };
 };
 
 /** Any middleware defined with `route.middleware()`. */
@@ -553,7 +553,7 @@ export type ReusableMiddleware<
 export type AnyReusableMiddleware = ReusableMiddleware<any, any, any, any>;
 
 type MiddlewareContext<TMiddleware extends AnyReusableMiddleware> = NonNullable<
-	TMiddleware["~restrpc"]["context"]
+	TMiddleware["~betterrest"]["context"]
 >;
 
 // Context the middleware reads but the route does not have yet.

@@ -1,4 +1,4 @@
-import type { MaybePromise } from "@rest-rpc/core/utils";
+import type { MaybePromise } from "@better-rest/core/utils";
 
 // Pipeline steps stay synchronous when schemas, handlers and codecs are, so
 // such requests avoid microtask hops.

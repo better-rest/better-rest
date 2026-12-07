@@ -1,4 +1,4 @@
-import { raw, route, type } from "@rest-rpc/core";
+import { raw, route, type } from "@better-rest/core";
 import type { DefaultContext, ExtendContext } from "./context.ts";
 import { implement } from "./implement.ts";
 import { respond } from "../pipeline/respond.ts";
@@ -66,7 +66,7 @@ describe("implement types", () => {
 			.handler((request) => {
 				expectTypeOf(request).toEqualTypeOf<
 					RouteRequest<
-						(typeof transformed)["~restrpc"],
+						(typeof transformed)["~betterrest"],
 						{ requestId: string; tenant: string }
 					>
 				>();
@@ -75,9 +75,10 @@ describe("implement types", () => {
 	});
 
 	it("accepts separately typed handlers and extends context", () => {
-		const handler: RouteHandler<(typeof transformed)["~restrpc"], Values> = ({
-			params,
-		}) => respond(String(params.id));
+		const handler: RouteHandler<
+			(typeof transformed)["~betterrest"],
+			Values
+		> = ({ params }) => respond(String(params.id));
 		implementation.users.get.handler(handler);
 		implementation
 			.$context<{ count: number }>()

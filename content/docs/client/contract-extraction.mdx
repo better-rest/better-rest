@@ -11,7 +11,7 @@ this page.
 ## With a Macro
 
 ```ts contract.ts
-import { extractContract } from "@rest-rpc/core";
+import { extractContract } from "@better-rest/core";
 import { router } from "./router.ts";
 
 export function getContract() {
@@ -20,7 +20,7 @@ export function getContract() {
 ```
 
 ```ts client.ts
-import { createClient } from "@rest-rpc/core";
+import { createClient } from "@better-rest/core";
 import { getContract } from "./contract.ts" with { type: "macro" };
 
 export const client = createClient(getContract());
@@ -52,7 +52,7 @@ file in watch mode:
 
 ```ts scripts/extract-contract.ts
 import { writeFile } from "node:fs/promises";
-import { extractContract } from "@rest-rpc/core";
+import { extractContract } from "@better-rest/core";
 import { router } from "../router.ts";
 
 await writeFile("contract.json", JSON.stringify(extractContract(router)));
@@ -68,7 +68,7 @@ await writeFile("contract.json", JSON.stringify(extractContract(router)));
 ```
 
 ```ts client.ts
-import { contractFromJson, createClient } from "@rest-rpc/core";
+import { contractFromJson, createClient } from "@better-rest/core";
 import type { router } from "./router";
 import json from "./contract.json";
 

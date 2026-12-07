@@ -12,7 +12,7 @@ per-route logic with typed input and context, use
 ## Write an Interceptor
 
 ```ts
-import { createApp, interceptor } from "@rest-rpc/server";
+import { createApp, interceptor } from "@better-rest/server";
 
 const logging = interceptor(async ({ request, route, next }) => {
 	const response = await next();
@@ -62,7 +62,7 @@ would send, so the interceptors before it see that response. Using the
 recipes below:
 
 ```ts
-import { createApp, errorResponse, interceptor } from "@rest-rpc/server";
+import { createApp, errorResponse, interceptor } from "@better-rest/server";
 
 createApp(router, {
 	interceptors: [
@@ -87,7 +87,7 @@ error. It also watches streamed bodies, which a `try`/`catch` around `next()`
 misses when they fail after the response started:
 
 ```ts
-import { onError } from "@rest-rpc/server";
+import { onError } from "@better-rest/server";
 
 const report = onError((error, { request, route }) => {
 	logger.error({ method: request.method, path: route?.path, error });
@@ -104,7 +104,7 @@ Preflight `OPTIONS` requests match no route, but interceptors still run for
 them:
 
 ```ts
-import { interceptor } from "@rest-rpc/server";
+import { interceptor } from "@better-rest/server";
 
 const origin = "https://app.example.com";
 
@@ -129,7 +129,7 @@ const cors = interceptor(async ({ request, next }) => {
 ### Rate Limit
 
 ```ts
-import { interceptor, routeError } from "@rest-rpc/server";
+import { interceptor, routeError } from "@better-rest/server";
 
 const TooManyRequests = routeError("TOO_MANY_REQUESTS", { status: 429 });
 
@@ -153,7 +153,7 @@ server sets it. If you run several instances, count in a shared store.
 If neither the runtime nor a framework limits the body size:
 
 ```ts
-import { interceptor, routeError } from "@rest-rpc/server";
+import { interceptor, routeError } from "@better-rest/server";
 
 const PayloadTooLarge = routeError("PAYLOAD_TOO_LARGE", { status: 413 });
 
@@ -172,7 +172,7 @@ Streamed bodies have no `content-length`. Limit them in a
 ## Node
 
 Import `interceptor`, `onError` and `writeErrorResponse` from
-`@rest-rpc/server/node`. Node interceptors write to the `ServerResponse`
+`@better-rest/server/node`. Node interceptors write to the `ServerResponse`
 instead of returning a `Response`:
 
 ```ts
@@ -180,7 +180,7 @@ import {
 	createApp,
 	interceptor,
 	writeErrorResponse,
-} from "@rest-rpc/server/node";
+} from "@better-rest/server/node";
 
 const requestId = interceptor(({ response, next }) => {
 	response.setHeader("x-request-id", crypto.randomUUID());

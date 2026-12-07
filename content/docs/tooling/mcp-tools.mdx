@@ -8,7 +8,7 @@ route already has a name, schemas and a handler, so the tools need no extra
 code. Each tool call runs the route with its validation and middleware.
 
 ```ts tools.ts
-import { createToolsFromRoutes } from "@rest-rpc/server";
+import { createToolsFromRoutes } from "@better-rest/server";
 import { router } from "./router.ts";
 
 export const tools = createToolsFromRoutes(router);
@@ -84,7 +84,7 @@ import {
 	fromJsonSchema,
 	McpServer,
 } from "@modelcontextprotocol/server";
-import { createApp } from "@rest-rpc/server";
+import { createApp } from "@better-rest/server";
 import { router } from "./router.ts";
 import { tools } from "./tools.ts";
 
@@ -161,7 +161,7 @@ Each part of serving tools belongs to one layer:
 
 | Part                                                                            | Handled by       |
 | ------------------------------------------------------------------------------- | ---------------- |
-| Tool definitions, running the route with its validation and middleware, results | rest-rpc         |
+| Tool definitions, running the route with its validation and middleware, results | better-rest      |
 | Transport, sessions and OAuth discovery                                         | The MCP SDK      |
 | Authenticating the caller, which tools it lists, the context of each call       | Your MCP handler |
 | Calling the model and the tool loop                                             | An agent SDK     |

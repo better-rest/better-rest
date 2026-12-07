@@ -4,11 +4,11 @@ import {
 	type InferClientError,
 	type InferClientRequest,
 	type InferClientResponse,
-} from "@rest-rpc/core";
-import { createBodyCodecRegistry } from "@rest-rpc/core/codecs";
-import { readResponse } from "@rest-rpc/core/client";
-import { markDefined, type RouteDefinition } from "@rest-rpc/core/contract";
-import type { Merge } from "@rest-rpc/core/utils";
+} from "@better-rest/core";
+import { createBodyCodecRegistry } from "@better-rest/core/codecs";
+import { readResponse } from "@better-rest/core/client";
+import { markDefined, type RouteDefinition } from "@better-rest/core/contract";
+import type { Merge } from "@better-rest/core/utils";
 import type { InitialContextOf } from "../builder/routeBuilder.types.ts";
 import type { ContextOption } from "./handleOptions.ts";
 import {
@@ -25,7 +25,7 @@ import { toSseEvent } from "./sse.ts";
  */
 export type CallInput<TRoute extends ImplementedRoute> = Merge<
 	InferClientRequest<TRoute> &
-		ContextOption<InitialContextOf<TRoute["~restrpc"]>> & {
+		ContextOption<InitialContextOf<TRoute["~betterrest"]>> & {
 			/** Passed to the handler. Never aborts by default. */
 			signal?: AbortSignal;
 		}
@@ -86,7 +86,7 @@ const callRoute = async (
 	route: ImplementedRoute,
 	input: { context?: object; signal?: AbortSignal } | undefined,
 ) => {
-	const implementation = toRuntimeImplementation(route["~restrpc"]);
+	const implementation = toRuntimeImplementation(route["~betterrest"]);
 	// Over HTTP, a defined query and headers are at least `{}`.
 	const {
 		context,
@@ -124,7 +124,7 @@ const callRoute = async (
  * `RouteError` that would be sent, marked as defined when the route defines
  * its code. Other thrown errors reject unchanged.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/client/local-calls}
+ * @see {@link https://better-rest.vercel.app/docs/client/local-calls}
  */
 export function call<TRoute extends ImplementedRoute>(
 	route: TRoute,

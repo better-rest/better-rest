@@ -2,19 +2,19 @@ import {
 	isDefinedError,
 	RouteError,
 	type CreateOpenApiDocumentOptions,
-} from "@rest-rpc/core";
+} from "@better-rest/core";
 import {
 	contentTypesOf,
 	contractRouteEntries,
 	getPathParamNames,
 	type DefaultMeta,
 	type RouteDefinition,
-} from "@rest-rpc/core/contract";
+} from "@better-rest/core/contract";
 import {
 	withStandardJsonSchema,
 	type StandardSchemaV1,
-} from "@rest-rpc/core/standard-schema";
-import type { EmptyObject } from "@rest-rpc/core/utils";
+} from "@better-rest/core/standard-schema";
+import type { EmptyObject } from "@better-rest/core/utils";
 import { call } from "../pipeline/call.ts";
 import { InternalServerError } from "../pipeline/errors.ts";
 import type { ContextOption, OptionsArgs } from "../pipeline/handleOptions.ts";
@@ -39,7 +39,7 @@ export type JsonValue =
 /**
  * Hints about a tool's behavior, the `annotations` of an MCP tool.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/tooling/mcp-tools#tools}
+ * @see {@link https://better-rest.vercel.app/docs/tooling/mcp-tools#tools}
  */
 export type ToolAnnotations = {
 	/** A human-readable title of the tool. */
@@ -58,7 +58,7 @@ export type ToolAnnotations = {
  * A tool definition, shaped like the MCP `Tool` of protocol revision
  * 2026-07-28.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/tooling/mcp-tools#tools}
+ * @see {@link https://better-rest.vercel.app/docs/tooling/mcp-tools#tools}
  */
 export type ToolDefinition = {
 	/** The name the model calls the tool by. */
@@ -79,7 +79,7 @@ export type ToolDefinition = {
  * The result of a tool call, shaped like the MCP `CallToolResult` of protocol
  * revision 2026-07-28.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/tooling/mcp-tools#results}
+ * @see {@link https://better-rest.vercel.app/docs/tooling/mcp-tools#results}
  */
 export type ToolResult = {
 	/** The body as text: a string as it is, and other values as JSON. The error as JSON when `isError` is set. Empty when there is no body. */
@@ -94,7 +94,7 @@ export type ToolResult = {
  * Options of a tool call. `context` is required when the routes require
  * initial context.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/tooling/mcp-tools#serve-over-mcp}
+ * @see {@link https://better-rest.vercel.app/docs/tooling/mcp-tools#serve-over-mcp}
  */
 export type ToolCallOptions<TContext extends object = EmptyObject> =
 	ContextOption<TContext> & {
@@ -105,7 +105,7 @@ export type ToolCallOptions<TContext extends object = EmptyObject> =
 /**
  * A tool: its definition and a function that calls it.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/tooling/mcp-tools}
+ * @see {@link https://better-rest.vercel.app/docs/tooling/mcp-tools}
  */
 export type AgentTool<TContext extends object = EmptyObject> = {
 	/** The tool definition, as registered with an MCP server or agent SDK. */
@@ -123,7 +123,7 @@ export type AgentTool<TContext extends object = EmptyObject> = {
 /**
  * Options of `createToolsFromRoutes()`.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/tooling/mcp-tools#options}
+ * @see {@link https://better-rest.vercel.app/docs/tooling/mcp-tools#options}
  */
 export type CreateToolsFromRoutesOptions = {
 	/**
@@ -335,7 +335,7 @@ const createCall =
  * its key path joined with `_`, and two routes whose names are the same throw
  * when the tools are created.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/tooling/mcp-tools}
+ * @see {@link https://better-rest.vercel.app/docs/tooling/mcp-tools}
  */
 export function createToolsFromRoutes<
 	TRouter extends RuntimeImplementationTree,
@@ -365,7 +365,7 @@ export function createToolsFromRoutes<
 			throw new Error(`Two routes have the tool name "${definition.name}".`);
 		}
 		names.add(definition.name);
-		const leaf = { "~restrpc": route } as unknown as ImplementedRoute;
+		const leaf = { "~betterrest": route } as unknown as ImplementedRoute;
 		tools.push({
 			definition,
 			route,

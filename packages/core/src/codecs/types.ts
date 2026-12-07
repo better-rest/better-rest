@@ -16,7 +16,7 @@ export type BodyValue =
 /**
  * A body sent with its own headers, created with `serializedBody()`.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/http-behavior/encoding#codec-headers}
+ * @see {@link https://better-rest.vercel.app/docs/http-behavior/encoding#codec-headers}
  */
 export type SerializedBody = {
 	readonly body: BodyValue;
@@ -49,7 +49,7 @@ export type BodySerializer = (
  * that reads the request stream, so a codec should not rely on other
  * properties of `Request`.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/http-behavior/encoding#custom-codecs}
+ * @see {@link https://better-rest.vercel.app/docs/http-behavior/encoding#custom-codecs}
  */
 export type IncomingBody = {
 	/** Reads the body as UTF-8 text. */
@@ -95,7 +95,7 @@ export type BodyCodecOperations =
  * codec with a pattern that matches it. `serialize` and `deserialize` are
  * selected separately.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/http-behavior/encoding#custom-codecs}
+ * @see {@link https://better-rest.vercel.app/docs/http-behavior/encoding#custom-codecs}
  */
 export type BodyCodec = {
 	mediaTypes: readonly (string | RegExp)[];
@@ -105,7 +105,7 @@ export type BodyCodec = {
  * A built-in codec, such as `formDataCodec`, whose operations are both defined
  * and typed with what they return, so a custom codec can call them.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/http-behavior/encoding#built-in-codecs}
+ * @see {@link https://better-rest.vercel.app/docs/http-behavior/encoding#built-in-codecs}
  */
 export type BuiltInBodyCodec<TSerialized extends BodyValue, TDecoded> = {
 	readonly mediaTypes: readonly (string | RegExp)[];

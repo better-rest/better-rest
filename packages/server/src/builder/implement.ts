@@ -2,7 +2,7 @@ import {
 	isRouteLeaf,
 	mapContractRoutes,
 	type Contract,
-} from "@rest-rpc/core/contract";
+} from "@better-rest/core/contract";
 import type {
 	ContractImplementer,
 	ReservedImplementerKeyCheck,
@@ -16,7 +16,7 @@ import { ServerRouteBuilder } from "./routeBuilder.ts";
 
 const assertUnimplementedRoutes = (contract: Contract): void => {
 	if (isRouteLeaf(contract)) {
-		const state: ServerRouteBuilderState = contract["~restrpc"];
+		const state: ServerRouteBuilderState = contract["~betterrest"];
 		if (state.handler !== undefined) {
 			throw new Error("Cannot implement a route that already has a handler.");
 		}
@@ -61,7 +61,7 @@ const createImplementer = (contract: Contract): object => {
  * Turns a contract route, or a tree of them, into server routes that need only
  * a handler. Add context and middleware to the result.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/contract-first}
+ * @see {@link https://better-rest.vercel.app/docs/contract-first}
  */
 export function implement<const TContract extends Contract>(
 	contract: TContract & ReservedImplementerKeyCheck<TContract>,

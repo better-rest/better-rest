@@ -1,4 +1,4 @@
-import { type } from "@rest-rpc/core";
+import { type } from "@better-rest/core";
 import { route } from "../builder/routeBuilder.ts";
 import { createApp } from "./createApp.ts";
 import { interceptor } from "./interceptor.ts";

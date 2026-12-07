@@ -12,17 +12,17 @@ describe("routeBuilder types", () => {
 			.get("/users/:id")
 			.params(type<{ id: string }>())
 			.response(type<string>());
-		expectTypeOf(value["~restrpc"].method).toEqualTypeOf<"GET">();
-		expectTypeOf(value["~restrpc"].path).toEqualTypeOf<"/users/:id">();
+		expectTypeOf(value["~betterrest"].method).toEqualTypeOf<"GET">();
+		expectTypeOf(value["~betterrest"].path).toEqualTypeOf<"/users/:id">();
 		expectTypeOf<
-			keyof (typeof value)["~restrpc"]["responses"]
+			keyof (typeof value)["~betterrest"]["responses"]
 		>().toEqualTypeOf<200>();
 	});
 
 	it("normalizes definitions without expanding schemas", () => {
 		const schema = type<{ name: string }>();
 		const value = route.body(schema).response(schema);
-		expectTypeOf(value["~restrpc"]).toEqualTypeOf<{
+		expectTypeOf(value["~betterrest"]).toEqualTypeOf<{
 			readonly method: "POST";
 			readonly path: undefined;
 			request: {
@@ -39,14 +39,14 @@ describe("routeBuilder types", () => {
 		const schema = type<string>();
 		const headers = type<{ "x-cursor": string }>();
 		const output = route.response(schema, { description: "Name" });
-		expectTypeOf(output["~restrpc"].responses).toEqualTypeOf<{
+		expectTypeOf(output["~betterrest"].responses).toEqualTypeOf<{
 			200: { body: typeof schema };
 		}>();
 		const stream = route.get("/events").response(sse(schema), {
 			headers,
 			description: "Events",
 		});
-		expectTypeOf(stream["~restrpc"].responses).toEqualTypeOf<{
+		expectTypeOf(stream["~betterrest"].responses).toEqualTypeOf<{
 			200: {
 				sse: typeof schema;
 				headers: typeof headers;
@@ -77,12 +77,12 @@ describe("routeBuilder types", () => {
 			.openAPI({ tags: ["Posts"] })
 			.meta({ scope: "write" })
 			.openAPI({ summary: "List posts" });
-		expectTypeOf(value["~restrpc"].meta).toEqualTypeOf<{
+		expectTypeOf(value["~betterrest"].meta).toEqualTypeOf<{
 			readonly auth: "required";
 			readonly scope: "write";
 		}>();
 		expectTypeOf(
-			value["~restrpc"].openApi,
+			value["~betterrest"].openApi,
 		).toEqualTypeOf<OpenApiRouteOptions>();
 	});
 
@@ -104,10 +104,10 @@ describe("routeBuilder types", () => {
 			.response(type<string>())
 			.response({ status: 204 })
 			.response(sse(type<number>()), { status: 206 });
-		expectTypeOf<keyof (typeof value)["~restrpc"]["responses"]>().toEqualTypeOf<
-			200 | 204 | 206
-		>();
-		expectTypeOf(route.response()["~restrpc"].responses).toEqualTypeOf<{
+		expectTypeOf<
+			keyof (typeof value)["~betterrest"]["responses"]
+		>().toEqualTypeOf<200 | 204 | 206>();
+		expectTypeOf(route.response()["~betterrest"].responses).toEqualTypeOf<{
 			200: {};
 		}>();
 	});
@@ -116,11 +116,13 @@ describe("routeBuilder types", () => {
 		const Unauthorized = routeError("UNAUTHORIZED", { status: 401 });
 		const authed = route.error(Unauthorized);
 		const value = authed.get("/me").error("INVALID", { data: type<string>() });
-		expectTypeOf(value["~restrpc"].errors.UNAUTHORIZED).toEqualTypeOf<
+		expectTypeOf(value["~betterrest"].errors.UNAUTHORIZED).toEqualTypeOf<
 			typeof Unauthorized
 		>();
-		expectTypeOf(value["~restrpc"].errors.INVALID.status).toEqualTypeOf<400>();
-		expectTypeOf(value["~restrpc"].responses).toEqualTypeOf<{}>();
+		expectTypeOf(
+			value["~betterrest"].errors.INVALID.status,
+		).toEqualTypeOf<400>();
+		expectTypeOf(value["~betterrest"].responses).toEqualTypeOf<{}>();
 	});
 
 	it("allows raw() only as a route's only response", () => {
@@ -169,7 +171,7 @@ describe("routeBuilder types", () => {
 			.query(type<{ since: Date }>())
 			.headers(type<{ "x-count": unknown }>());
 		expectTypeOf<
-			NonNullable<(typeof value)["~restrpc"]["request"]>["params"]
+			NonNullable<(typeof value)["~betterrest"]["request"]>["params"]
 		>().toEqualTypeOf<readonly [typeof coerced]>();
 		// @ts-expect-error A query is an object of named values.
 		route.get("/").query(type<string>());

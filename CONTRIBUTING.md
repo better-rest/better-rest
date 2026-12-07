@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for your interest in improving `rest-rpc`. Read below for details on how to contribute to the project. All kinds of contributions are welcome, including bug reports, feature requests, documentation improvements, and code contributions.
+Thanks for your interest in improving `better-rest`. Read below for details on how to contribute to the project. All kinds of contributions are welcome, including bug reports, feature requests, documentation improvements, and code contributions.
 
 ## Requirements
 
@@ -28,7 +28,7 @@ git checkout -b my-feature-branch
 ## Public API
 
 The public API of each published package is its root entry point. The only public subpath is
-`@rest-rpc/server/node`. Other subpaths are internal, and their exports are not public API unless
+`@better-rest/server/node`. Other subpaths are internal, and their exports are not public API unless
 they are also re-exported from the package root. `scripts/check-public-api-docs.ts` lists the
 public subpaths.
 

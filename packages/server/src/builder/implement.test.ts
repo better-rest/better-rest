@@ -1,4 +1,4 @@
-import { route, type } from "@rest-rpc/core";
+import { route, type } from "@better-rest/core";
 import { implement } from "./implement.ts";
 import { call } from "../pipeline/call.ts";
 import { respond } from "../pipeline/respond.ts";

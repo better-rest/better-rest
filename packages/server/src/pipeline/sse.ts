@@ -1,6 +1,6 @@
-import type { SseEvent, SseFormat } from "@rest-rpc/core";
+import type { SseEvent, SseFormat } from "@better-rest/core";
 
-const sseBrand = Symbol("rest-rpc.sse");
+const sseBrand = Symbol("better-rest.sse");
 
 /** A branded SSE value yielded by server handlers when event metadata is needed. */
 export type SseServerEvent<T> = SseEvent<T> & {
@@ -39,7 +39,7 @@ export const toSseEvent = (value: unknown): SseEvent<unknown> => {
 /**
  * Options of Server-Sent Event responses.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/server-sent-events#stream-options}
+ * @see {@link https://better-rest.vercel.app/docs/server-sent-events#stream-options}
  */
 export type SseOptions = {
 	/** The data format of events, the same as the client's. JSON by default. */

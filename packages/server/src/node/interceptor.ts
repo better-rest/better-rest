@@ -1,4 +1,4 @@
-import type { InterceptedRoute } from "@rest-rpc/core";
+import type { InterceptedRoute } from "@better-rest/core";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { asRouteError } from "../pipeline/asRouteError.ts";
 import { serializeRouteErrorParts } from "../pipeline/serializeHttpRouteResult.ts";
@@ -23,7 +23,7 @@ import { writeNodeResponse } from "./response.ts";
  * the connection if the response already started. Finishing without writing
  * a response is an error.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/server/interceptors#node}
+ * @see {@link https://better-rest.vercel.app/docs/server/interceptors#node}
  */
 export type NodeInterceptor = (args: {
 	request: IncomingMessage;
@@ -54,7 +54,7 @@ export type NodeInterceptor = (args: {
  * });
  * ```
  *
- * @see {@link https://rest-rpc.vercel.app/docs/server/interceptors#node}
+ * @see {@link https://better-rest.vercel.app/docs/server/interceptors#node}
  */
 export function interceptor(interceptor: NodeInterceptor): NodeInterceptor {
 	return interceptor;
@@ -103,7 +103,7 @@ export const intercept = (
  * );
  * ```
  *
- * @see {@link https://rest-rpc.vercel.app/docs/server/interceptors#node}
+ * @see {@link https://better-rest.vercel.app/docs/server/interceptors#node}
  */
 export function writeErrorResponse(
 	response: ServerResponse,
@@ -132,7 +132,7 @@ export function writeErrorResponse(
  * });
  * ```
  *
- * @see {@link https://rest-rpc.vercel.app/docs/server/interceptors#node}
+ * @see {@link https://better-rest.vercel.app/docs/server/interceptors#node}
  */
 export function onError(
 	callback: (

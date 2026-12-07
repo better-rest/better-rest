@@ -1,5 +1,5 @@
-import { route, type } from "@rest-rpc/core";
-import type { StandardSchemaV1 } from "@rest-rpc/core/standard-schema";
+import { route, type } from "@better-rest/core";
+import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import {
 	parseQuery,
 	validateRequestSegments,
@@ -49,7 +49,7 @@ describe("validation", () => {
 	});
 
 	it("merges stacked schema outputs with later keys taking precedence", async () => {
-		const definition = route.post("/")["~restrpc"];
+		const definition = route.post("/")["~betterrest"];
 		const stacked = {
 			...definition,
 			request: {
@@ -67,14 +67,14 @@ describe("validation", () => {
 	});
 
 	it("ignores segments without schemas", async () => {
-		const definition = route.post("/")["~restrpc"];
+		const definition = route.post("/")["~betterrest"];
 		expect(
 			(await validateRequestSegments(definition, { body: "unused" })).body,
 		).toBeUndefined();
 	});
 
 	it("rejects nonobject stacked outputs", async () => {
-		const definition = route.post("/")["~restrpc"];
+		const definition = route.post("/")["~betterrest"];
 		await expect(async () =>
 			validateRequestSegments(
 				{
@@ -91,7 +91,7 @@ describe("validation", () => {
 	it("groups failures by request segment", async () => {
 		const issues = [{ message: "invalid" }];
 		const definition = {
-			...route.post("/")["~restrpc"],
+			...route.post("/")["~betterrest"],
 			request: {
 				body: [schema(() => ({ issues })), schema(() => ({ value: {} }))],
 				query: [

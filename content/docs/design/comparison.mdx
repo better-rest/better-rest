@@ -1,18 +1,18 @@
 ---
 title: Comparison
-description: How rest-rpc differs from oRPC, Hono, Elysia and tRPC, and when to pick one of them instead.
+description: How better-rest differs from oRPC, Hono, Elysia and tRPC, and when to pick one of them instead.
 ---
 
-rest-rpc is a typed HTTP framework. A route reads like a route in any HTTP
+better-rest is a typed HTTP framework. A route reads like a route in any HTTP
 framework, and the builder adds what's usually written by hand around it:
 validation, responses, typed errors, and a client that knows all of them.
 
-## Why rest-rpc
+## Why better-rest
 
 - **Just HTTP.** Methods, paths, params, query, headers and statuses are
   declared on the route, so there's no RPC model to learn and any HTTP client
   can call it.
-- **Primitives over features.** rest-rpc ships the features that need the
+- **Primitives over features.** better-rest ships the features that need the
   route's types: validation, typed errors, the client, TanStack Query options,
   OpenAPI and MCP tools. Authentication and caching take a few lines of
   [middleware](/docs/middleware). CORS and rate limits take a few lines in an
@@ -23,11 +23,11 @@ validation, responses, typed errors, and a client that knows all of them.
 
 ## oRPC
 
-rest-rpc's API is closely inspired by oRPC: the builder, typed errors,
+better-rest's API is closely inspired by oRPC: the builder, typed errors,
 middleware with `next()` and contract-first all come from there, and moving an
 oRPC app is mostly mechanical. The difference is the model. oRPC is RPC first,
 with REST through a separate OpenAPI handler and one input per procedure.
-rest-rpc is HTTP first, with params, query, headers and body kept separate,
+better-rest is HTTP first, with params, query, headers and body kept separate,
 and a smaller API.
 
 Pick oRPC for a more mature project, a larger ecosystem of integrations, or
@@ -37,7 +37,7 @@ transports other than HTTP.
 
 Both are mature and more opinionated, and each is the whole server: you build
 the app in it. Hono runs everywhere and ships many middleware. Elysia is built
-for Bun and compiles handlers ahead of time. rest-rpc can be the whole server
+for Bun and compiles handlers ahead of time. better-rest can be the whole server
 too, or run inside one of them.
 
 ## tRPC
@@ -65,7 +65,7 @@ Differences under about 5% are within run-to-run noise.
 
 <BenchmarkResults name="typecheck" />
 
-rest-rpc's types carry more per route than oRPC's: params, query, headers and
+better-rest's types carry more per route than oRPC's: params, query, headers and
 body separately, and a response for each status and error.
 
 ### Bundle Size
@@ -75,7 +75,7 @@ body separately, and a response for each status and error.
 ## When to Pick Something Else
 
 - You want a mature project with a large community and long-term guarantees.
-  rest-rpc is a small project before 1.0.
+  better-rest is a small project before 1.0.
 - You need WebSockets or a transport other than HTTP. oRPC and tRPC support
   them.
 - You want ready-made middleware for authentication, CORS or rate limiting.

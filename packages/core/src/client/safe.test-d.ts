@@ -15,7 +15,7 @@ describe("safe types", () => {
 		const result = await safe(client());
 		if (result.error) {
 			expectTypeOf(result.error).toEqualTypeOf<
-				ClientRouteError<(typeof definition)["~restrpc"]> | Error
+				ClientRouteError<(typeof definition)["~betterrest"]> | Error
 			>();
 			expectTypeOf(result.data).toEqualTypeOf<undefined>();
 		} else {
@@ -35,7 +35,7 @@ describe("safe types", () => {
 		const { error } = await safe(client());
 		if (isDefinedError(error)) {
 			expectTypeOf(error).toEqualTypeOf<
-				ClientRouteError<(typeof definition)["~restrpc"]>
+				ClientRouteError<(typeof definition)["~betterrest"]>
 			>();
 			if (error.code === "GONE") {
 				expectTypeOf(error.data).toEqualTypeOf<{ id: string }>();
@@ -43,7 +43,7 @@ describe("safe types", () => {
 		}
 		const other = route.get("/other").error("BUSY", { status: 503 });
 		const tree = createClient({ get: definition, other });
-		type Gone = ClientRouteError<(typeof definition)["~restrpc"]>;
+		type Gone = ClientRouteError<(typeof definition)["~betterrest"]>;
 		try {
 			await client();
 		} catch (caught) {
@@ -58,7 +58,7 @@ describe("safe types", () => {
 			}
 			if (isDefinedError(caught, tree)) {
 				expectTypeOf(caught).toEqualTypeOf<
-					Gone | ClientRouteError<(typeof other)["~restrpc"]>
+					Gone | ClientRouteError<(typeof other)["~betterrest"]>
 				>();
 			}
 		}

@@ -1,13 +1,13 @@
-import type { LowercaseHeadersOptionCheck } from "@rest-rpc/core/contract";
-import type { Merge } from "@rest-rpc/core/utils";
+import type { LowercaseHeadersOptionCheck } from "@better-rest/core/contract";
+import type { Merge } from "@better-rest/core/utils";
 import type { SseOptions } from "./sse.ts";
 
-const respondBrand = Symbol("rest-rpc.respond");
+const respondBrand = Symbol("better-rest.respond");
 
 /**
  * Options of a response returned with {@link respond}.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/route-builder#responses}
+ * @see {@link https://better-rest.vercel.app/docs/route-builder#responses}
  */
 export type RespondOptions = {
 	/**
@@ -33,7 +33,7 @@ export type RespondOptions = {
 /**
  * A response returned with {@link respond}.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/route-builder#responses}
+ * @see {@link https://better-rest.vercel.app/docs/route-builder#responses}
  */
 export type ResponseEnvelope<TBody, TOptions extends object> = TOptions &
 	ResponseEnvelopeBase<TBody>;
@@ -71,7 +71,7 @@ export type RespondBodyCheck<TBody> = [Extract<TBody, Response>] extends [never]
  *
  * @remarks An `undefined` body sends no body.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/route-builder#responses}
+ * @see {@link https://better-rest.vercel.app/docs/route-builder#responses}
  */
 export function respond<TBody, const TOptions extends RespondOptions = {}>(
 	body: TBody & RespondBodyCheck<TBody>,

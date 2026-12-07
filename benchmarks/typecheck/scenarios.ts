@@ -64,7 +64,7 @@ export const scenarios: Scenario[] = [
 	{
 		name: "contract",
 		description:
-			"Contract-first: `@rest-rpc/core` contracts implemented with `implement()`, and a client from the contract",
+			"Contract-first: `@better-rest/core` contracts implemented with `implement()`, and a client from the contract",
 		count: 40,
 		routes: 4,
 	},

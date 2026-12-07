@@ -1,10 +1,10 @@
 # AGENTS.md
 
-`rest-rpc` is a TypeScript framework for type-safe REST APIs. Implementation-first is the recommended approach and what the docs show; contract-first is also supported. It's before 1.0, so breaking changes are fine and need no compatibility shims.
+`better-rest` is a TypeScript framework for type-safe REST APIs. Implementation-first is the recommended approach and what the docs show; contract-first is also supported. It's before 1.0, so breaking changes are fine and need no compatibility shims.
 
-- `packages/core` (`@rest-rpc/core`): contracts, the client and OpenAPI.
-- `packages/server` (`@rest-rpc/server`): routes, serving, validation and codecs. Fetch handlers from the root, Node handlers from `@rest-rpc/server/node`.
-- `packages/tanstack-query` (`@rest-rpc/tanstack-query`): TanStack Query options and keys.
+- `packages/core` (`@better-rest/core`): contracts, the client and OpenAPI.
+- `packages/server` (`@better-rest/server`): routes, serving, validation and codecs. Fetch handlers from the root, Node handlers from `@better-rest/server/node`.
+- `packages/tanstack-query` (`@better-rest/tanstack-query`): TanStack Query options and keys.
 - `declarations/`: exports values built with the public API, and fails its typecheck when an exported type can't be named from a package entry point. Add a case when the public API gains a builder stage or result type.
 - `content/`: the docs, in MDX with [Blume](https://useblume.dev/).
 
@@ -17,7 +17,7 @@
 
 ## Public API
 
-- The public API is each package root, plus `@rest-rpc/server/node`. Other subpaths are internal.
+- The public API is each package root, plus `@better-rest/server/node`. Other subpaths are internal.
 - Export each public symbol by name, never with `export *`.
 - Each exported declaration has a TSDoc comment on the declaration itself, not the re-export.
 - Exported functions are `function` declarations, which the API reference needs. Other functions are arrow functions.

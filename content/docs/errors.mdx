@@ -61,7 +61,7 @@ To throw from domain code, define the error once with `routeError()`, add it
 to routes, and throw it with `new`:
 
 ```ts
-import { route, routeError } from "@rest-rpc/server";
+import { route, routeError } from "@better-rest/server";
 
 export const PostNotFound = routeError("POST_NOT_FOUND", {
 	status: 404,
@@ -138,7 +138,7 @@ untyped unless a route defines them:
 Add a built-in error to a route to type its `data`:
 
 ```ts
-import { RequestValidationFailed, route } from "@rest-rpc/server";
+import { RequestValidationFailed, route } from "@better-rest/server";
 
 const create = route
 	.post("/posts")
@@ -168,7 +168,7 @@ the route. Use it for errors you expect, such as a post that doesn't exist:
 ```ts twoslash
 // ---cut-start---
 // @filename: router.ts
-import { route } from "@rest-rpc/server";
+import { route } from "@better-rest/server";
 import * as z from "zod";
 
 const get = route
@@ -184,12 +184,12 @@ const get = route
 export const router = { posts: { get } };
 
 // @filename: client.ts
-import { createClient } from "@rest-rpc/core";
+import { createClient } from "@better-rest/core";
 import type { router } from "./router";
 declare function getContract(): typeof router;
 const client = createClient(getContract(), { origin: "http://localhost:3000" });
 // ---cut-end---
-import { isDefinedError, safe } from "@rest-rpc/core";
+import { isDefinedError, safe } from "@better-rest/core";
 
 const { error, data } = await safe(
 	client.posts.get({ params: { id: "post_1" } }),

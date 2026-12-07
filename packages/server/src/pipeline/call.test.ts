@@ -1,5 +1,5 @@
-import { RouteError, routeError, type } from "@rest-rpc/core";
-import type { StandardSchemaV1 } from "@rest-rpc/core/standard-schema";
+import { RouteError, routeError, type } from "@better-rest/core";
+import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import { call } from "./call.ts";
 import { RequestValidationFailed } from "./errors.ts";
 import { respond } from "./respond.ts";

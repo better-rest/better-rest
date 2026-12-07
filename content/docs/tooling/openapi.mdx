@@ -4,7 +4,7 @@ description: Generate an OpenAPI document from your routes.
 ---
 
 ```ts
-import { createOpenApiDocument } from "@rest-rpc/server";
+import { createOpenApiDocument } from "@better-rest/server";
 
 const document = createOpenApiDocument(router, {
 	info: { title: "Blog API", version: "1.0.0" },
@@ -12,7 +12,7 @@ const document = createOpenApiDocument(router, {
 });
 ```
 
-`createOpenApiDocument()` is also exported from `@rest-rpc/core`, for a shared
+`createOpenApiDocument()` is also exported from `@better-rest/core`, for a shared
 contract.
 
 :::warning

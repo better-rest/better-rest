@@ -9,7 +9,7 @@ import {
 	type InferClientRequest,
 	type InferClientResponse,
 	type SseEvent,
-} from "@rest-rpc/core";
+} from "@better-rest/core";
 import {
 	QueryClient,
 	skipToken,
@@ -17,7 +17,7 @@ import {
 	type QueryFunction,
 	type QueryKey,
 } from "@tanstack/query-core";
-import type { ExtraHeaders } from "@rest-rpc/core/contract";
+import type { ExtraHeaders } from "@better-rest/core/contract";
 import { createTanstackQueryUtils } from "./index.ts";
 
 const get = route

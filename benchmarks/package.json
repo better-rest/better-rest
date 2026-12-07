@@ -7,9 +7,9 @@
 		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
-		"@rest-rpc/core": "workspace:*",
-		"@rest-rpc/server": "workspace:*",
-		"@rest-rpc/tanstack-query": "workspace:*",
+		"@better-rest/core": "workspace:*",
+		"@better-rest/server": "workspace:*",
+		"@better-rest/tanstack-query": "workspace:*",
 		"@tanstack/query-core": "^5.108.5",
 		"zod": "^4.6.7"
 	}

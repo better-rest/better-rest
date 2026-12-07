@@ -6,7 +6,9 @@
 	"changelog": "./changelog-generator.ts",
 	"commit": false,
 	"ignore": [],
-	"fixed": [["@rest-rpc/core", "@rest-rpc/server", "@rest-rpc/tanstack-query"]],
+	"fixed": [
+		["@better-rest/core", "@better-rest/server", "@better-rest/tanstack-query"]
+	],
 	"linked": [],
 	"updateInternalDependencies": "patch"
 }

@@ -1,8 +1,8 @@
 // The tables of the benchmark repository's results, fetched from GitHub once
-// per build with a rest-rpc client of a contract for its results files.
+// per build with a better-rest client of a contract for its results files.
 // components/BenchmarkResults.astro renders them, and `agents.markdownComponents`
 // in blume.config.ts gives agents the same tables as Markdown.
-import { bodyCodec, createClient, jsonCodec, route } from "@rest-rpc/core";
+import { bodyCodec, createClient, jsonCodec, route } from "@better-rest/core";
 import * as z from "zod";
 
 const cell = z.union([z.string(), z.object({ code: z.string() })]);

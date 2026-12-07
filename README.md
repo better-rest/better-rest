@@ -1,17 +1,17 @@
-# rest-rpc
+# better-rest
 
 Type-safe REST APIs, for developers and agents. Write a route once, and it's a
 validated HTTP endpoint, a typed client call, TanStack Query options, an
 OpenAPI operation and a tool for MCP servers and agent SDKs. Each section
 below is a common task with a complete example. The
-[documentation](https://rest-rpc.vercel.app/docs/quickstart) covers the rest,
-and [llms.txt](https://rest-rpc.vercel.app/llms.txt) lists it for agents.
+[documentation](https://better-rest.vercel.app/docs/quickstart) covers the rest,
+and [llms.txt](https://better-rest.vercel.app/llms.txt) lists it for agents.
 
-- [`@rest-rpc/server`](https://npmx.dev/package/@rest-rpc/server): routes and
+- [`@better-rest/server`](https://npmx.dev/package/@better-rest/server): routes and
   serving. Server code, including tests, only needs this package.
-- [`@rest-rpc/core`](https://npmx.dev/package/@rest-rpc/core): the client,
+- [`@better-rest/core`](https://npmx.dev/package/@better-rest/core): the client,
   contracts and OpenAPI. Client code imports this package.
-- [`@rest-rpc/tanstack-query`](https://npmx.dev/package/@rest-rpc/tanstack-query):
+- [`@better-rest/tanstack-query`](https://npmx.dev/package/@better-rest/tanstack-query):
   TanStack Query options and keys.
 
 ## Contents
@@ -45,10 +45,10 @@ and [llms.txt](https://rest-rpc.vercel.app/llms.txt) lists it for agents.
 Define a route, serve it, and call it with a typed client. Here the client
 calls the app in the same process, which is also how you test it.
 
-[Quickstart](https://rest-rpc.vercel.app/docs/quickstart)
+[Quickstart](https://better-rest.vercel.app/docs/quickstart)
 
 ```ts
-import { createApp, createClient, route } from "@rest-rpc/server";
+import { createApp, createClient, route } from "@better-rest/server";
 
 const router = {
 	hello: route.get("/hello").handler(() => ({ message: "Hello" })),
@@ -69,10 +69,10 @@ console.log(status, body.message); // 200 "Hello", typed from the handler
 A route without a method is a `POST`. A route without a path gets its path
 from its keys in the route tree. `:name` segments are string params.
 
-[Route Builder](https://rest-rpc.vercel.app/docs/route-builder#method-and-path)
+[Route Builder](https://better-rest.vercel.app/docs/route-builder#method-and-path)
 
 ```ts
-import { route } from "@rest-rpc/server";
+import { route } from "@better-rest/server";
 import * as z from "zod";
 
 const base = route.prefix("/api");
@@ -101,11 +101,11 @@ A handler receives the validated `params`, `query`, `headers` and `body`, the
 statuses, headers and cookies, and a `signal` that aborts when the client
 disconnects. To read the native `Request`, put it in the context.
 
-[Validation](https://rest-rpc.vercel.app/docs/http-behavior/validation) and
-[Handler Arguments](https://rest-rpc.vercel.app/docs/route-builder#handler-arguments)
+[Validation](https://better-rest.vercel.app/docs/http-behavior/validation) and
+[Handler Arguments](https://better-rest.vercel.app/docs/route-builder#handler-arguments)
 
 ```ts
-import { route } from "@rest-rpc/server";
+import { route } from "@better-rest/server";
 import * as z from "zod";
 
 const search = route
@@ -130,10 +130,10 @@ const search = route
 
 Return the body, or `respond()` to also set the status, headers or cookies.
 
-[Responses](https://rest-rpc.vercel.app/docs/route-builder#responses)
+[Responses](https://better-rest.vercel.app/docs/route-builder#responses)
 
 ```ts
-import { createApp, createClient, route } from "@rest-rpc/server";
+import { createApp, createClient, route } from "@better-rest/server";
 import * as z from "zod";
 
 const create = route
@@ -171,10 +171,10 @@ console.log(status, headers.location); // 201 "/posts/..."
 By default, the response type is inferred from the handler. Define responses
 with `.response()` to validate them and document them in OpenAPI.
 
-[Defined Responses](https://rest-rpc.vercel.app/docs/route-builder#defined-responses)
+[Defined Responses](https://better-rest.vercel.app/docs/route-builder#defined-responses)
 
 ```ts
-import { route } from "@rest-rpc/server";
+import { route } from "@better-rest/server";
 import * as z from "zod";
 
 const post = z.object({ id: z.string(), title: z.string(), body: z.string() });
@@ -193,7 +193,7 @@ const create = route
 Handlers throw errors. The client types each error the route defines, with its
 code and `data`.
 
-[Errors](https://rest-rpc.vercel.app/docs/errors)
+[Errors](https://better-rest.vercel.app/docs/errors)
 
 ```ts
 import {
@@ -202,7 +202,7 @@ import {
 	isDefinedError,
 	route,
 	safe,
-} from "@rest-rpc/server";
+} from "@better-rest/server";
 import * as z from "zod";
 
 const posts = new Map([["1", { id: "1", title: "Hello", body: "First post" }]]);
@@ -238,10 +238,10 @@ else console.log(data.body.title);
 `routeError()` defines an error once. Throw it from any code, and add it to
 the routes that can throw it.
 
-[Errors Outside Handlers](https://rest-rpc.vercel.app/docs/errors#outside-handlers)
+[Errors Outside Handlers](https://better-rest.vercel.app/docs/errors#outside-handlers)
 
 ```ts
-import { route, routeError } from "@rest-rpc/server";
+import { route, routeError } from "@better-rest/server";
 import * as z from "zod";
 
 const PostNotFound = routeError("POST_NOT_FOUND", {
@@ -270,10 +270,10 @@ It receives the same arguments as the handler, plus `next`. Its types come from
 what the route declares before it. The server provides the initial context, and
 metadata lets shared middleware treat each route differently.
 
-[Middleware and Context](https://rest-rpc.vercel.app/docs/middleware)
+[Middleware and Context](https://better-rest.vercel.app/docs/middleware)
 
 ```ts
-import { createApp, route } from "@rest-rpc/server";
+import { createApp, route } from "@better-rest/server";
 
 const base = route
 	.$meta<{ access: "public" | "signed-in" }>()
@@ -307,8 +307,8 @@ These types are inferred from a route. Use them to write a handler or a
 service in another place than the route, or to type client code. Each one also
 accepts a route tree and returns a tree of types.
 
-[Type Helpers](https://rest-rpc.vercel.app/docs/route-builder#type-helpers)
-and [Client Type Helpers](https://rest-rpc.vercel.app/docs/client/fetch-client#type-helpers)
+[Type Helpers](https://better-rest.vercel.app/docs/route-builder#type-helpers)
+and [Client Type Helpers](https://better-rest.vercel.app/docs/client/fetch-client#type-helpers)
 
 ```ts
 import type {
@@ -317,13 +317,13 @@ import type {
 	InferClientRequest,
 	InferClientResponse,
 	InferClientStreamData,
-} from "@rest-rpc/core";
+} from "@better-rest/core";
 import {
 	route,
 	type InferServerHandler,
 	type InferServerRequest,
 	type InferServerResponse,
-} from "@rest-rpc/server";
+} from "@better-rest/server";
 import * as z from "zod";
 
 const post = z.object({ id: z.string(), title: z.string(), body: z.string() });
@@ -368,7 +368,7 @@ type Client = ClientFor<typeof router>;
 
 Return an async iterable to stream events. The client iterates them.
 
-[Server-Sent Events](https://rest-rpc.vercel.app/docs/server-sent-events)
+[Server-Sent Events](https://better-rest.vercel.app/docs/server-sent-events)
 
 ```ts
 import {
@@ -377,7 +377,7 @@ import {
 	route,
 	sse,
 	sseEvent,
-} from "@rest-rpc/server";
+} from "@better-rest/server";
 import * as z from "zod";
 
 const messages = ["Ada liked your post", "Grace commented on your post"];
@@ -409,10 +409,10 @@ for await (const event of body) console.log(event.id, event.data.message);
 A body is JSON unless its `content-type` header says otherwise. `FormData` is
 always sent as `multipart/form-data`, and a binary body arrives as a `Blob`.
 
-[Content Types and Codecs](https://rest-rpc.vercel.app/docs/http-behavior/encoding#bodies)
+[Content Types and Codecs](https://better-rest.vercel.app/docs/http-behavior/encoding#bodies)
 
 ```ts
-import { createApp, createClient, route } from "@rest-rpc/server";
+import { createApp, createClient, route } from "@better-rest/server";
 import * as z from "zod";
 
 const router = {
@@ -443,10 +443,10 @@ console.log(body); // "Got 1 file(s)"
 A codec sends another format, such as superjson to keep `Date` values. Pass
 the same codecs to the client and the server.
 
-[Custom Codecs](https://rest-rpc.vercel.app/docs/http-behavior/encoding#custom-codecs)
+[Custom Codecs](https://better-rest.vercel.app/docs/http-behavior/encoding#custom-codecs)
 
 ```ts
-import { bodyCodec, createApp, createClient, route } from "@rest-rpc/server";
+import { bodyCodec, createApp, createClient, route } from "@better-rest/server";
 import superjson from "superjson";
 
 const superjsonCodec = bodyCodec("application/vnd.superjson+json", {
@@ -483,10 +483,10 @@ Return a Fetch `Response` for what the builder can't describe, such as a
 redirect. Declare it with `raw()` to describe it in OpenAPI. Use `.static()`
 for a response that never changes; it's built once at startup.
 
-[Raw Responses](https://rest-rpc.vercel.app/docs/route-builder#raw-responses)
+[Raw Responses](https://better-rest.vercel.app/docs/route-builder#raw-responses)
 
 ```ts
-import { raw, route } from "@rest-rpc/server";
+import { raw, route } from "@better-rest/server";
 
 const download = route
 	.get("/images/:id")
@@ -504,11 +504,11 @@ Interceptors run around every request before it's validated. Use them for
 app-wide work such as logging, CORS or rate limits. Use middleware for work
 that needs a route's typed input or adds context.
 
-[Interceptor Recipes](https://rest-rpc.vercel.app/docs/server/interceptors#recipes)
-and [Middleware or Interceptor](https://rest-rpc.vercel.app/docs/middleware#middleware-or-interceptor)
+[Interceptor Recipes](https://better-rest.vercel.app/docs/server/interceptors#recipes)
+and [Middleware or Interceptor](https://better-rest.vercel.app/docs/middleware#middleware-or-interceptor)
 
 ```ts
-import { createApp, interceptor, onError, route } from "@rest-rpc/server";
+import { createApp, interceptor, onError, route } from "@better-rest/server";
 
 const logging = interceptor(async ({ request, next }) => {
 	const response = await next();
@@ -525,15 +525,15 @@ export default createApp(router, {
 
 ## Node
 
-`@rest-rpc/server/node` serves the same routes with `node:http`. Import
+`@better-rest/server/node` serves the same routes with `node:http`. Import
 interceptors from it too. They can write to the `ServerResponse`.
 
-[Serving Routes](https://rest-rpc.vercel.app/docs/server/overview)
+[Serving Routes](https://better-rest.vercel.app/docs/server/overview)
 
 ```ts
 import { createServer } from "node:http";
-import { route } from "@rest-rpc/server";
-import { createApp, interceptor } from "@rest-rpc/server/node";
+import { route } from "@better-rest/server";
+import { createApp, interceptor } from "@better-rest/server/node";
 
 const router = { hello: route.get("/hello").handler(() => "Hello") };
 
@@ -552,11 +552,11 @@ each one registered on the framework's router. The framework keeps serving
 its own pages and files, and the app's interceptors and middleware don't run
 for them.
 
-[Framework Integration](https://rest-rpc.vercel.app/docs/server/framework-integration)
+[Framework Integration](https://better-rest.vercel.app/docs/server/framework-integration)
 
 ```ts
 import { Hono } from "hono";
-import { createCatchAllHandler, route } from "@rest-rpc/server";
+import { createCatchAllHandler, route } from "@better-rest/server";
 
 const router = { hello: route.get("/hello").handler(() => "Hello") };
 const handler = createCatchAllHandler(router);
@@ -572,8 +572,8 @@ export default app;
 
 ```ts
 import express from "express";
-import { route } from "@rest-rpc/server";
-import { createRouteHandlers } from "@rest-rpc/server/node";
+import { route } from "@better-rest/server";
+import { createRouteHandlers } from "@better-rest/server/node";
 
 const router = { hello: route.get("/hello").handler(() => "Hello") };
 
@@ -602,11 +602,11 @@ effects: create services such as a database in the server and pass them as
 context. The extracted contract has no schemas, so the client can't validate
 responses.
 
-[Contract Extraction](https://rest-rpc.vercel.app/docs/client/contract-extraction)
+[Contract Extraction](https://better-rest.vercel.app/docs/client/contract-extraction)
 
 ```ts
 // router.ts
-import { route } from "@rest-rpc/server";
+import { route } from "@better-rest/server";
 import * as z from "zod";
 
 const posts = new Map([["1", { id: "1", title: "Hello", body: "First post" }]]);
@@ -635,7 +635,7 @@ export const router = {
 
 ```ts
 // contract.ts
-import { extractContract } from "@rest-rpc/core";
+import { extractContract } from "@better-rest/core";
 import { router } from "./router.ts";
 
 export function getContract() {
@@ -645,7 +645,7 @@ export function getContract() {
 
 ```ts
 // client.ts
-import { createClient } from "@rest-rpc/core";
+import { createClient } from "@better-rest/core";
 import { getContract } from "./contract.ts" with { type: "macro" };
 
 export const client = createClient(getContract()); // the page's origin, or pass { origin }
@@ -664,11 +664,11 @@ export default defineConfig({ plugins: [Macros()] });
 Set headers for every request, the server's mount path, and interceptors that
 run around each request.
 
-[Fetch Client](https://rest-rpc.vercel.app/docs/client/fetch-client#client-options)
+[Fetch Client](https://better-rest.vercel.app/docs/client/fetch-client#client-options)
 
 ```ts
 // client.ts
-import { clientInterceptor, createClient } from "@rest-rpc/core";
+import { clientInterceptor, createClient } from "@better-rest/core";
 import { getContract } from "./contract.ts" with { type: "macro" };
 
 const logging = clientInterceptor(async ({ request, next }) => {
@@ -692,12 +692,12 @@ export const client = createClient(getContract(), {
 Get query and mutation options for each route, with typed keys. Use `fetch()`
 to call a route outside a component, such as in a router loader.
 
-[TanStack Query](https://rest-rpc.vercel.app/docs/client/tanstack-query)
+[TanStack Query](https://better-rest.vercel.app/docs/client/tanstack-query)
 
 ```ts
 // client.ts
-import { createClient } from "@rest-rpc/core";
-import { createTanstackQueryUtils } from "@rest-rpc/tanstack-query";
+import { createClient } from "@better-rest/core";
+import { createTanstackQueryUtils } from "@better-rest/tanstack-query";
 import { getContract } from "./contract.ts" with { type: "macro" };
 
 export const client = createClient(getContract());
@@ -746,14 +746,14 @@ export async function loadPost(id: string) {
 
 ## Contract-first
 
-Define routes in a contract with `@rest-rpc/core`, and implement them on the
+Define routes in a contract with `@better-rest/core`, and implement them on the
 server. The client imports the contract directly.
 
-[Contract-first](https://rest-rpc.vercel.app/docs/contract-first)
+[Contract-first](https://better-rest.vercel.app/docs/contract-first)
 
 ```ts
 // contract.ts
-import { route } from "@rest-rpc/core";
+import { route } from "@better-rest/core";
 import * as z from "zod";
 
 export const contract = {
@@ -770,7 +770,7 @@ export const contract = {
 
 ```ts
 // server.ts
-import { createApp, implement } from "@rest-rpc/server";
+import { createApp, implement } from "@better-rest/server";
 import { contract } from "./contract.ts";
 
 const router = {
@@ -788,7 +788,7 @@ export default createApp(router);
 
 ```ts
 // client.ts
-import { createClient } from "@rest-rpc/core";
+import { createClient } from "@better-rest/core";
 import { contract } from "./contract";
 
 export const client = createClient(contract, { validateResponses: true });
@@ -799,10 +799,10 @@ export const client = createClient(contract, { validateResponses: true });
 `call()` runs one route with its validation and middleware, without HTTP. To
 test the whole app, pass `app.fetch` to the client as in Hello World.
 
-[Local Calls](https://rest-rpc.vercel.app/docs/client/local-calls)
+[Local Calls](https://better-rest.vercel.app/docs/client/local-calls)
 
 ```ts
-import { call, route } from "@rest-rpc/server";
+import { call, route } from "@better-rest/server";
 import * as z from "zod";
 
 const double = route
@@ -818,10 +818,10 @@ console.log(body); // 42
 
 Generate an OpenAPI document from the routes.
 
-[OpenAPI](https://rest-rpc.vercel.app/docs/tooling/openapi)
+[OpenAPI](https://better-rest.vercel.app/docs/tooling/openapi)
 
 ```ts
-import { createOpenApiDocument, route } from "@rest-rpc/server";
+import { createOpenApiDocument, route } from "@better-rest/server";
 import * as z from "zod";
 
 const router = {
@@ -850,7 +850,7 @@ SDK. Each call runs the route with its validation and middleware. Pass the MCP
 request's credentials as `context`, and routes authorize tool calls the same
 way they authorize HTTP requests.
 
-[MCP Tools](https://rest-rpc.vercel.app/docs/tooling/mcp-tools)
+[MCP Tools](https://better-rest.vercel.app/docs/tooling/mcp-tools)
 
 ```ts
 import {
@@ -858,7 +858,7 @@ import {
 	fromJsonSchema,
 	McpServer,
 } from "@modelcontextprotocol/server";
-import { createApp, createToolsFromRoutes, route } from "@rest-rpc/server";
+import { createApp, createToolsFromRoutes, route } from "@better-rest/server";
 import * as z from "zod";
 
 const posts = [{ id: "1", title: "Hello", body: "First post" }];

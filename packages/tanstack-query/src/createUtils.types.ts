@@ -1,4 +1,4 @@
-import type { FetchOptions } from "@rest-rpc/core";
+import type { FetchOptions } from "@better-rest/core";
 import type {
 	DataTag,
 	InfiniteData,
@@ -17,7 +17,7 @@ type ClientRoute = (...args: never[]) => Promise<unknown>;
 /**
  * A client tree created with `createClient`.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/client/tanstack-query}
+ * @see {@link https://better-rest.vercel.app/docs/client/tanstack-query}
  */
 export type TanstackQueryClient =
 	| ClientRoute
@@ -407,7 +407,7 @@ export type ReservedKeyCheck<T> = T extends ClientRoute
  * and mutation options and keys, and a streaming route also has streamed
  * query options.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/client/tanstack-query}
+ * @see {@link https://better-rest.vercel.app/docs/client/tanstack-query}
  */
 export type TanstackQueryUtilsFor<T> = T extends ClientRoute
 	? TanstackQueryRouteValue<T>

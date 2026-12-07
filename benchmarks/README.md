@@ -44,7 +44,7 @@ Pass case names, or parts of them, to run only those cases:
 pnpm bench:http query middleware
 ```
 
-Set `BENCH_RUNTIME` to serve the routes with `createApp()` from `@rest-rpc/server/node`
+Set `BENCH_RUNTIME` to serve the routes with `createApp()` from `@better-rest/server/node`
 instead of `createApp` on Bun's native router: `node` runs it on Node, and
 `bun-node` on Bun's `node:http`.
 

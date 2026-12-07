@@ -1,4 +1,4 @@
-import { routeError, type } from "@rest-rpc/core";
+import { routeError, type } from "@better-rest/core";
 import { route } from "../builder/routeBuilder.ts";
 import {
 	createRouteHandlers,

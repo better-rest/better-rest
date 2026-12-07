@@ -1,8 +1,8 @@
-import type { Merge } from "@rest-rpc/core/utils";
+import type { Merge } from "@better-rest/core/utils";
 
 /**
  * The default initial context of every route: values the host provides for
- * each request. Augment this interface with `declare module "@rest-rpc/server"`.
+ * each request. Augment this interface with `declare module "@better-rest/server"`.
  *
  * @default {}
  */

@@ -1,4 +1,4 @@
-import type { EmptyObject } from "@rest-rpc/core/utils";
+import type { EmptyObject } from "@better-rest/core/utils";
 import type {
 	AgentTool,
 	JsonValue,
@@ -117,7 +117,7 @@ const createCallTool = <TContext extends object>(
  * contains every word of the query, ignoring case. Two tools with the same
  * name throw.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/tooling/mcp-tools#merge-tools}
+ * @see {@link https://better-rest.vercel.app/docs/tooling/mcp-tools#merge-tools}
  */
 export function mergeTools<TContext extends object = EmptyObject>(
 	tools: readonly AgentTool<TContext>[],

@@ -1,11 +1,11 @@
 {
-	"name": "rest-rpc",
+	"name": "better-rest",
 	"private": true,
-	"homepage": "https://github.com/simoalanne/rest-rpc#readme",
+	"homepage": "https://github.com/better-rest/better-rest#readme",
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/simoalanne/rest-rpc.git"
+		"url": "git+https://github.com/better-rest/better-rest.git"
 	},
 	"type": "module",
 	"scripts": {

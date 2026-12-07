@@ -29,17 +29,17 @@ const mapObjectValues = <TLeaf>(
 
 export const isRouteLeaf = (
 	value: unknown,
-): value is { readonly "~restrpc": RouteDefinition } =>
-	typeof value === "object" && value !== null && "~restrpc" in value;
+): value is { readonly "~betterrest": RouteDefinition } =>
+	typeof value === "object" && value !== null && "~betterrest" in value;
 
 export const mapContractRoutes = (
 	contract: Contract,
 	mappingFn: (route: RouteDefinition, path: string[]) => unknown,
 ) =>
-	mapObjectValues<{ readonly "~restrpc": RouteDefinition }>(
+	mapObjectValues<{ readonly "~betterrest": RouteDefinition }>(
 		contract,
 		isRouteLeaf,
-		(route, path) => mappingFn(route["~restrpc"], path),
+		(route, path) => mappingFn(route["~betterrest"], path),
 	);
 
 export function* contractRouteEntries(
@@ -47,7 +47,7 @@ export function* contractRouteEntries(
 	path: string[] = [],
 ): Generator<ContractRouteEntry> {
 	if (isRouteLeaf(contract)) {
-		const definition = contract["~restrpc"];
+		const definition = contract["~betterrest"];
 		const route = {
 			...definition,
 			path: resolveRoutePath(definition, path),

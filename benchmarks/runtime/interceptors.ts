@@ -5,13 +5,13 @@ import {
 	interceptor,
 	onError,
 	type Interceptor,
-} from "@rest-rpc/server";
+} from "@better-rest/server";
 import {
 	interceptor as nodeInterceptor,
 	onError as nodeOnError,
 	writeErrorResponse,
 	type NodeInterceptor,
-} from "@rest-rpc/server/node";
+} from "@better-rest/server/node";
 
 const corsHeaders = {
 	"access-control-allow-origin": "*",

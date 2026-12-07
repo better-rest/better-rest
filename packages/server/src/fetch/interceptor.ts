@@ -1,5 +1,5 @@
-import type { InterceptedRoute } from "@rest-rpc/core";
-import { normalizeMediaType } from "@rest-rpc/core/codecs";
+import type { InterceptedRoute } from "@better-rest/core";
+import { normalizeMediaType } from "@better-rest/core/codecs";
 import { asRouteError } from "../pipeline/asRouteError.ts";
 import { serializeRouteErrorParts } from "../pipeline/serializeHttpRouteResult.ts";
 import { toFetchResponse } from "./response.ts";
@@ -19,7 +19,7 @@ import { toFetchResponse } from "./response.ts";
  * sent with, and any other value unchanged. Throw to send an error. The app
  * sends the errors that reach it with {@link errorResponse}.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/server/interceptors}
+ * @see {@link https://better-rest.vercel.app/docs/server/interceptors}
  */
 export type Interceptor = (args: {
 	request: Request;
@@ -57,7 +57,7 @@ export type Interceptor = (args: {
  * });
  * ```
  *
- * @see {@link https://rest-rpc.vercel.app/docs/server/interceptors}
+ * @see {@link https://better-rest.vercel.app/docs/server/interceptors}
  */
 export function interceptor(interceptor: Interceptor): Interceptor {
 	return interceptor;
@@ -106,7 +106,7 @@ export const intercept = (
  * });
  * ```
  *
- * @see {@link https://rest-rpc.vercel.app/docs/server/interceptors#errors}
+ * @see {@link https://better-rest.vercel.app/docs/server/interceptors#errors}
  */
 export function errorResponse(error: unknown): Response {
 	return toFetchResponse(serializeRouteErrorParts(asRouteError(error)));
@@ -139,7 +139,7 @@ const isEventStream = (response: Response) =>
  * });
  * ```
  *
- * @see {@link https://rest-rpc.vercel.app/docs/server/interceptors#report-errors}
+ * @see {@link https://better-rest.vercel.app/docs/server/interceptors#report-errors}
  */
 export function onError(
 	callback: (

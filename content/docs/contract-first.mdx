@@ -8,12 +8,12 @@ sidebar:
 A contract defines the HTTP interface without handlers, so clients can import
 it without any server code. It uses the same builder as
 [implementation-first routes](/docs/route-builder), imported from
-`@rest-rpc/core`.
+`@better-rest/core`.
 
 ## Define the Contract
 
 ```ts contract.ts
-import { route } from "@rest-rpc/core";
+import { route } from "@better-rest/core";
 import * as z from "zod";
 
 const postSchema = z.object({
@@ -47,7 +47,7 @@ export const contract = { posts: { create, get } };
 handler:
 
 ```ts server.ts
-import { createApp, implement } from "@rest-rpc/server";
+import { createApp, implement } from "@better-rest/server";
 import { contract } from "./contract.ts";
 
 const create = implement(contract.posts.create).handler(({ body }) =>
@@ -92,7 +92,7 @@ export const router = {
 Pass the contract to the client as it is:
 
 ```ts client.ts
-import { createClient } from "@rest-rpc/core";
+import { createClient } from "@better-rest/core";
 import { contract } from "./contract";
 
 const client = createClient(contract, { origin: "http://localhost:3000" });

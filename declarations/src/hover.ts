@@ -8,15 +8,15 @@ import {
 	type InferClientError,
 	type InferClientRequest,
 	type InferClientResponse,
-} from "@rest-rpc/core";
+} from "@better-rest/core";
 import {
 	route,
 	routeError,
 	sse,
 	type,
 	type InferServerRequest,
-} from "@rest-rpc/server";
-import { createTanstackQueryUtils } from "@rest-rpc/tanstack-query";
+} from "@better-rest/server";
+import { createTanstackQueryUtils } from "@better-rest/tanstack-query";
 
 const PostNotFound = routeError("POST_NOT_FOUND", {
 	status: 404,

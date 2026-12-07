@@ -13,7 +13,7 @@ sidebar:
 ```ts twoslash
 // ---cut-start---
 // @filename: router.ts
-import { respond, route } from "@rest-rpc/server";
+import { respond, route } from "@better-rest/server";
 import * as z from "zod";
 
 declare function createPost(
@@ -44,7 +44,7 @@ const get = route
 				...post,
 				body: query.preview === "true" ? post.body.slice(0, 40) : post.body,
 			},
-			{ headers: { "x-powered-by": "rest-rpc" } },
+			{ headers: { "x-powered-by": "better-rest" } },
 		);
 	});
 
@@ -59,7 +59,7 @@ export const router = { posts: { create, get } };
 // @allowImportingTsExtensions
 // @noEmit
 // @filename: router.ts
-import { respond, route } from "@rest-rpc/server";
+import { respond, route } from "@better-rest/server";
 import * as z from "zod";
 
 declare function createPost(
@@ -90,7 +90,7 @@ const get = route
 				...post,
 				body: query.preview === "true" ? post.body.slice(0, 40) : post.body,
 			},
-			{ headers: { "x-powered-by": "rest-rpc" } },
+			{ headers: { "x-powered-by": "better-rest" } },
 		);
 	});
 
@@ -102,7 +102,7 @@ export declare function getContract(): typeof router;
 
 // @filename: client.ts
 // ---cut-end---
-import { createClient } from "@rest-rpc/core";
+import { createClient } from "@better-rest/core";
 // getContract() runs extractContract(router) at build time.
 import { getContract } from "./contract.ts" with { type: "macro" };
 
@@ -128,7 +128,7 @@ console.log(response.body.title);
 // @allowImportingTsExtensions
 // @noEmit
 // @filename: router.ts
-import { respond, route } from "@rest-rpc/server";
+import { respond, route } from "@better-rest/server";
 import * as z from "zod";
 
 declare function createPost(
@@ -159,7 +159,7 @@ const get = route
 				...post,
 				body: query.preview === "true" ? post.body.slice(0, 40) : post.body,
 			},
-			{ headers: { "x-powered-by": "rest-rpc" } },
+			{ headers: { "x-powered-by": "better-rest" } },
 		);
 	});
 
@@ -172,8 +172,8 @@ export declare function getContract(): typeof router;
 // @filename: client.tsx
 import { getContract } from "./contract.ts" with { type: "macro" };
 // ---cut-end---
-import { createClient } from "@rest-rpc/core";
-import { createTanstackQueryUtils } from "@rest-rpc/tanstack-query";
+import { createClient } from "@better-rest/core";
+import { createTanstackQueryUtils } from "@better-rest/tanstack-query";
 import { useQuery, useMutation } from "@tanstack/react-query";
 
 const queryUtils = createTanstackQueryUtils(
@@ -202,7 +202,7 @@ create.mutate({ body: { title: "Hello", body: "First post" } });
 // @allowImportingTsExtensions
 // @noEmit
 // @filename: router.ts
-import { respond, route } from "@rest-rpc/server";
+import { respond, route } from "@better-rest/server";
 import * as z from "zod";
 
 declare function createPost(
@@ -233,7 +233,7 @@ const get = route
 				...post,
 				body: query.preview === "true" ? post.body.slice(0, 40) : post.body,
 			},
-			{ headers: { "x-powered-by": "rest-rpc" } },
+			{ headers: { "x-powered-by": "better-rest" } },
 		);
 	});
 
@@ -241,7 +241,7 @@ export const router = { posts: { create, get } };
 
 // @filename: tools.ts
 // ---cut-end---
-import { createToolsFromRoutes } from "@rest-rpc/server";
+import { createToolsFromRoutes } from "@better-rest/server";
 import { router } from "./router.ts";
 
 // posts_create and posts_get, to register on an MCP server or an agent SDK.
@@ -275,7 +275,7 @@ X-Request-Id: req_1
 ```http wrap
 HTTP/1.1 200 OK
 Content-Type: application/json
-X-Powered-By: rest-rpc
+X-Powered-By: better-rest
 
 { "id": "post_1", "title": "Hello", "body": "Routes return data and clients call them" }
 ```
@@ -306,7 +306,7 @@ return, is a type error in every client of the route:
 // @allowImportingTsExtensions
 // @noEmit
 // @filename: router.ts
-import { respond, route } from "@rest-rpc/server";
+import { respond, route } from "@better-rest/server";
 import * as z from "zod";
 
 declare function createPost(
@@ -337,7 +337,7 @@ const get = route
 				...post,
 				body: query.preview === "true" ? post.body.slice(0, 40) : post.body,
 			},
-			{ headers: { "x-powered-by": "rest-rpc" } },
+			{ headers: { "x-powered-by": "better-rest" } },
 		);
 	});
 
@@ -348,7 +348,7 @@ import type { router } from "./router";
 export declare function getContract(): typeof router;
 
 // @filename: client.ts
-import { createClient } from "@rest-rpc/core";
+import { createClient } from "@better-rest/core";
 import { getContract } from "./contract.ts" with { type: "macro" };
 const client = createClient(getContract(), { origin: "http://localhost:3000" });
 // ---cut-end---
@@ -395,11 +395,11 @@ its change is complete.
 To get started with a coding agent, paste this prompt:
 
 ```md
-Help me with rest-rpc, a TypeScript framework for type-safe REST APIs. Before
-writing code, read its cheatsheet: node_modules/@rest-rpc/server/README.md if
+Help me with better-rest, a TypeScript framework for type-safe REST APIs. Before
+writing code, read its cheatsheet: node_modules/@better-rest/server/README.md if
 it's installed, since it matches that version, or else
-https://rest-rpc.vercel.app/docs/cheatsheet.md. The other docs are listed at
-https://rest-rpc.vercel.app/llms.txt. For later sessions, suggest noting where
+https://better-rest.vercel.app/docs/cheatsheet.md. The other docs are listed at
+https://better-rest.vercel.app/llms.txt. For later sessions, suggest noting where
 the installed cheatsheet is in this project's agent instructions, such as
 AGENTS.md.
 ```

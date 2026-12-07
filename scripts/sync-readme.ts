@@ -7,13 +7,13 @@ import process from "node:process";
 // is the same content with frontmatter, site-relative docs links, and no table
 // of contents, since the docs site renders its own.
 
-const docsUrl = "https://rest-rpc.vercel.app/docs/";
+const docsUrl = "https://better-rest.vercel.app/docs/";
 const cheatsheetPath = "content/docs/cheatsheet.mdx";
 const contentsHeading = "## Contents";
 
 const frontmatter = `---
 title: Cheatsheet
-description: Common rest-rpc patterns, each a complete example, with links to the documentation.
+description: Common better-rest patterns, each a complete example, with links to the documentation.
 sidebar:
   icon: scroll-text
 ---

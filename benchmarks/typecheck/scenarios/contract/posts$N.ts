@@ -1,4 +1,4 @@
-import { implement } from "@rest-rpc/server";
+import { implement } from "@better-rest/server";
 import { contract$N } from "./contract$N.ts";
 
 type Post = { id: string; title: string; body: string; score$N: number };

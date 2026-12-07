@@ -26,7 +26,7 @@ describe("extractContract", () => {
 		expect(extractContract(routes)).toEqual({
 			users: {
 				get: {
-					"~restrpc": {
+					"~betterrest": {
 						method: "GET",
 						path: "/users/:id",
 						responses: { 200: { body: null } },
@@ -34,7 +34,7 @@ describe("extractContract", () => {
 					},
 				},
 				create: {
-					"~restrpc": {
+					"~betterrest": {
 						method: "POST",
 						path: "/users/create",
 						request: { body: [] },
@@ -47,26 +47,29 @@ describe("extractContract", () => {
 			extractContract({ remove: route.delete("/").response({ status: 204 }) }),
 		).toEqual({
 			remove: {
-				"~restrpc": { method: "DELETE", path: "/", responses: { 204: {} } },
+				"~betterrest": { method: "DELETE", path: "/", responses: { 204: {} } },
 			},
 		});
 	});
 
 	it("leaves out handlers and survives JSON serialization", () => {
 		const withHandler = {
-			"~restrpc": { ...route.get("/health")["~restrpc"], handler: () => "ok" },
+			"~betterrest": {
+				...route.get("/health")["~betterrest"],
+				handler: () => "ok",
+			},
 		};
 		const contract = extractContract({ health: withHandler });
 		expect(contractFromJson(JSON.parse(JSON.stringify(contract)))).toEqual({
 			health: {
-				"~restrpc": { method: "GET", path: "/health", responses: {} },
+				"~betterrest": { method: "GET", path: "/health", responses: {} },
 			},
 		});
 		for (const json of [
 			null,
 			[],
 			{ health: "/health" },
-			{ health: { "~restrpc": {} } },
+			{ health: { "~betterrest": {} } },
 		]) {
 			expect(() => contractFromJson(json)).toThrow(TypeError);
 		}
@@ -117,7 +120,7 @@ describe("extractContract", () => {
 	it("resolves prefixed tree-derived paths", () => {
 		const api = route.prefix("/api");
 		expect(
-			extractContract({ posts: { list: api.get() } }).posts.list["~restrpc"],
+			extractContract({ posts: { list: api.get() } }).posts.list["~betterrest"],
 		).toEqual({ method: "GET", path: "/api/posts/list", responses: {} });
 	});
 });

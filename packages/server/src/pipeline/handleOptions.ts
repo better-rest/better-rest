@@ -1,12 +1,12 @@
-import type { AbsolutePath, BodyCodec } from "@rest-rpc/core";
-import type { EmptyObject } from "@rest-rpc/core/utils";
+import type { AbsolutePath, BodyCodec } from "@better-rest/core";
+import type { EmptyObject } from "@better-rest/core/utils";
 import type { SseOptions } from "./sse.ts";
 
 /**
  * Options of `createApp()`, `createRouteHandlers()` and
  * `createCatchAllHandler()` for codecs, validation and streams.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/server/overview#options}
+ * @see {@link https://better-rest.vercel.app/docs/server/overview#options}
  */
 export type CreateRouteHandlersOptions = {
 	/**
@@ -20,7 +20,7 @@ export type CreateRouteHandlersOptions = {
 	 * and document them in OpenAPI.
 	 *
 	 * @remarks Coercions, transforms and defaults don't apply, so keep
-	 * validation on for schemas that change values. See {@link https://rest-rpc.vercel.app/docs/http-behavior/validation#disabling-validation}.
+	 * validation on for schemas that change values. See {@link https://better-rest.vercel.app/docs/http-behavior/validation#disabling-validation}.
 	 *
 	 * @default false
 	 */
@@ -32,7 +32,7 @@ export type CreateRouteHandlersOptions = {
 	 * @remarks Coercions, transforms and defaults don't apply, so keep
 	 * validation on for schemas that change values. Errors are validated when
 	 * they're created, so their `data` and headers are validated either way.
-	 * See {@link https://rest-rpc.vercel.app/docs/http-behavior/validation#disabling-validation}.
+	 * See {@link https://better-rest.vercel.app/docs/http-behavior/validation#disabling-validation}.
 	 *
 	 * @default false
 	 */
@@ -61,7 +61,7 @@ export type ContextOption<TContext extends object> = object extends TContext
 /**
  * Options for each request a route handler or the catch-all handler handles.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/server/framework-integration#handle-options}
+ * @see {@link https://better-rest.vercel.app/docs/server/framework-integration#handle-options}
  */
 export type HandleOptions<TContext extends object = EmptyObject> =
 	ContextOption<TContext> & {
@@ -83,7 +83,7 @@ export type HandleOptions<TContext extends object = EmptyObject> =
 /**
  * Per-request options for the catch-all handler.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/server/framework-integration#catch-all-handler}
+ * @see {@link https://better-rest.vercel.app/docs/server/framework-integration#catch-all-handler}
  */
 export type CatchAllHandleOptions<TContext extends object = EmptyObject> =
 	HandleOptions<TContext> & {

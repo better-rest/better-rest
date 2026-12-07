@@ -1,5 +1,5 @@
-import type { AbsolutePath } from "@rest-rpc/core";
-import type { EmptyObject, MaybePromise } from "@rest-rpc/core/utils";
+import type { AbsolutePath } from "@better-rest/core";
+import type { EmptyObject, MaybePromise } from "@better-rest/core/utils";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { NotFound } from "../pipeline/errors.ts";
 import type { CreateRouteHandlersOptions } from "../pipeline/handleOptions.ts";
@@ -27,7 +27,7 @@ export type NodeAppContext<TContext extends object> =
 /**
  * Options of the Node `createApp()`.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/server/overview#options}
+ * @see {@link https://better-rest.vercel.app/docs/server/overview#options}
  */
 export type CreateNodeAppOptions<TContext extends object = EmptyObject> =
 	CreateRouteHandlersOptions & {
@@ -54,7 +54,7 @@ export type CreateNodeAppOptions<TContext extends object = EmptyObject> =
  * A Node request listener that serves a route tree, to pass to
  * `http.createServer()`.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/server/overview#create-an-app}
+ * @see {@link https://better-rest.vercel.app/docs/server/overview#create-an-app}
  */
 export type NodeApp = (
 	request: IncomingMessage,
@@ -71,7 +71,7 @@ export type NodeApp = (
  * routes from a framework, use {@link createRouteHandlers} or
  * {@link createCatchAllHandler}.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/server/overview#create-an-app}
+ * @see {@link https://better-rest.vercel.app/docs/server/overview#create-an-app}
  */
 export function createApp<
 	TRouter extends RuntimeImplementationTree<EmptyObject>,
@@ -83,7 +83,7 @@ export function createApp<
  * Creates a Node request listener that serves a route tree whose routes
  * require initial context, so `context` is required.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/server/overview#create-an-app}
+ * @see {@link https://better-rest.vercel.app/docs/server/overview#create-an-app}
  */
 export function createApp<TRouter extends RuntimeImplementationTree>(
 	router: TRouter,

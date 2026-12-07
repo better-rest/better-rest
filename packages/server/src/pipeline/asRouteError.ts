@@ -1,4 +1,4 @@
-import { RouteError } from "@rest-rpc/core";
+import { RouteError } from "@better-rest/core";
 import { InternalServerError } from "./errors.ts";
 
 /** The parts of an error response, as sent. */

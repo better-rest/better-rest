@@ -1,4 +1,4 @@
-import { route } from "@rest-rpc/server";
+import { route } from "@better-rest/server";
 import * as z from "zod";
 
 const post = z.object({

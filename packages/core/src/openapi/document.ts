@@ -16,7 +16,7 @@ type OpenApiPathItem = Partial<
 /**
  * The OpenAPI document shape returned by `createOpenApiDocument()`.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/tooling/openapi}
+ * @see {@link https://better-rest.vercel.app/docs/tooling/openapi}
  */
 export type OpenApiDocument = {
 	/** OpenAPI specification version for the generated document. */
@@ -62,7 +62,7 @@ export type OpenApiDocument = {
  * copied to the document as it is. A schema that neither `schemaConverter`
  * nor the schema's library converts becomes an empty schema, `{}`.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/tooling/openapi#document-options}
+ * @see {@link https://better-rest.vercel.app/docs/tooling/openapi#document-options}
  */
 export type CreateOpenApiDocumentOptions = Partial<
 	Omit<OpenApiDocument, "info" | "paths">
@@ -81,7 +81,7 @@ export type CreateOpenApiDocumentOptions = Partial<
 /**
  * Generates an OpenAPI document object from HTTP routes in a contract.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/tooling/openapi}
+ * @see {@link https://better-rest.vercel.app/docs/tooling/openapi}
  */
 export function createOpenApiDocument(
 	contract: Contract,

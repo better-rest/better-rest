@@ -100,7 +100,7 @@ createApp(router, {
 To require the same initial context on every route, augment `DefaultContext`:
 
 ```ts
-declare module "@rest-rpc/server" {
+declare module "@better-rest/server" {
 	interface DefaultContext {
 		db: Db;
 	}
@@ -209,10 +209,10 @@ base.post("/posts").meta({ access: "posts:delete" }); // type error
   none.
 
 To use one shape for every route, augment `DefaultMeta` instead. Augment
-`@rest-rpc/core` for routes defined with it:
+`@better-rest/core` for routes defined with it:
 
 ```ts
-declare module "@rest-rpc/server" {
+declare module "@better-rest/server" {
 	interface DefaultMeta {
 		access: Access;
 	}

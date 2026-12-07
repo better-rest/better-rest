@@ -1,4 +1,4 @@
-import type { EmptyObject, Merge } from "@rest-rpc/core/utils";
+import type { EmptyObject, Merge } from "@better-rest/core/utils";
 import {
 	contractRouteEntries,
 	getPathParamNames,
@@ -6,9 +6,9 @@ import {
 	isPathParamSegment,
 	isRouteLeaf,
 	type RouteDefinition,
-} from "@rest-rpc/core/contract";
-import type { RouteError } from "@rest-rpc/core";
-import { queryArrayKeys } from "@rest-rpc/core/standard-schema";
+} from "@better-rest/core/contract";
+import type { RouteError } from "@better-rest/core";
+import { queryArrayKeys } from "@better-rest/core/standard-schema";
 import type { RuntimeRouteHandler } from "../builder/routeBuilder.types.ts";
 import { readRequestPathname, stripMountPath } from "./requestUrl.ts";
 
@@ -63,7 +63,7 @@ export type RuntimeImplementation = {
 // `TContext` is the initial context the routes accept. By default they may
 // require any.
 export type ImplementedRoute<TContext extends object = never> = {
-	readonly "~restrpc": RouteDefinition & {
+	readonly "~betterrest": RouteDefinition & {
 		readonly handler: (...args: never[]) => unknown;
 		readonly middleware?: readonly RuntimeRouteHandler[];
 		readonly static?: true;
@@ -77,7 +77,7 @@ export type RuntimeImplementationTree<TContext extends object = never> =
 
 // The `initialContext` parameter types of the routes in a tree, as a union.
 type InitialContextParameters<T> = T extends {
-	readonly "~restrpc": { readonly initialContext?: infer TParameter };
+	readonly "~betterrest": { readonly initialContext?: infer TParameter };
 }
 	? NonNullable<TParameter>
 	: T extends object
@@ -98,9 +98,9 @@ export type TreeInitialContext<T> =
 export function isImplementedRoute(value: unknown): value is ImplementedRoute {
 	return (
 		isRouteLeaf(value) &&
-		typeof value["~restrpc"] === "object" &&
-		value["~restrpc"] !== null &&
-		"handler" in value["~restrpc"]
+		typeof value["~betterrest"] === "object" &&
+		value["~betterrest"] !== null &&
+		"handler" in value["~betterrest"]
 	);
 }
 
@@ -117,7 +117,7 @@ const createErrorFactories = (
 	);
 
 export function toRuntimeImplementation(
-	definition: ImplementedRoute["~restrpc"],
+	definition: ImplementedRoute["~betterrest"],
 ): RuntimeImplementation {
 	const { handler, middleware, static: isStatic, ...route } = definition;
 	if (
@@ -147,7 +147,7 @@ export function flattenRouteImplementations(
 ): RuntimeImplementation[] {
 	return [...contractRouteEntries(implementation)]
 		.map(({ route }) =>
-			toRuntimeImplementation(route as ImplementedRoute["~restrpc"]),
+			toRuntimeImplementation(route as ImplementedRoute["~betterrest"]),
 		)
 		.sort((left, right) => compareRouteSpecificity(left.route, right.route));
 }

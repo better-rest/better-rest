@@ -1,4 +1,4 @@
-import { isAsyncIterable, type BodyValue } from "@rest-rpc/core/codecs";
+import { isAsyncIterable, type BodyValue } from "@better-rest/core/codecs";
 import type { SerializedHttpResponse } from "./serializeHttpRouteResult.ts";
 
 /** Ends a stream body without reading it, so a generator that has not started never runs. */

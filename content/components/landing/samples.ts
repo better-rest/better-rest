@@ -1,9 +1,9 @@
 // The landing page's code samples. They match the examples on the docs
 // introduction, without its twoslash setup.
 
-export const install = "npm i @rest-rpc/core @rest-rpc/server zod";
+export const install = "npm i @better-rest/core @better-rest/server zod";
 
-export const heroRouter = `import { route } from "@rest-rpc/server";
+export const heroRouter = `import { route } from "@better-rest/server";
 import * as z from "zod";
 
 const get = route
@@ -37,12 +37,12 @@ const get = route
 	.handler(({ params, errors }) => {
 		const post = findPost(params.id);
 		if (!post) throw errors.POST_NOT_FOUND();
-		return respond(post, { headers: { "x-powered-by": "rest-rpc" } });
+		return respond(post, { headers: { "x-powered-by": "better-rest" } });
 	});
 
 export const router = { posts: { create, get } };`;
 
-export const client = `import { createClient } from "@rest-rpc/core";
+export const client = `import { createClient } from "@better-rest/core";
 // getContract() runs extractContract(router) at build time.
 import { getContract } from "./contract.ts" with { type: "macro" };
 
@@ -55,7 +55,7 @@ const response = await client.posts.get({ params: { id: created.body.id } });
 
 console.log(response.body.title);`;
 
-export const tanstackQuery = `import { createTanstackQueryUtils } from "@rest-rpc/tanstack-query";
+export const tanstackQuery = `import { createTanstackQueryUtils } from "@better-rest/tanstack-query";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 const queryUtils = createTanstackQueryUtils(client);
@@ -67,7 +67,7 @@ const create = useMutation(queryUtils.posts.create.mutationOptions());
 
 create.mutate({ body: { title: "Hello", body: "First post" } });`;
 
-export const tools = `import { createToolsFromRoutes } from "@rest-rpc/server";
+export const tools = `import { createToolsFromRoutes } from "@better-rest/server";
 import { router } from "./router.ts";
 
 // posts_create and posts_get, to register on an MCP server or an agent SDK.
@@ -77,7 +77,7 @@ export const http = `GET /posts/post_1 HTTP/1.1
 
 HTTP/1.1 200 OK
 Content-Type: application/json
-X-Powered-By: rest-rpc
+X-Powered-By: better-rest
 
 { "id": "post_1", "title": "Hello", "body": "First post" }
 
@@ -110,4 +110,4 @@ const me = authenticated
 	.handler(({ context }) => context.user);`;
 
 // One paragraph, which the page wraps.
-export const agentPrompt = `Help me with rest-rpc, a TypeScript framework for type-safe REST APIs. Before writing code, read its cheatsheet: node_modules/@rest-rpc/server/README.md if it's installed, since it matches that version, or else https://rest-rpc.vercel.app/docs/cheatsheet.md. The other docs are listed at https://rest-rpc.vercel.app/llms.txt. For later sessions, suggest noting where the installed cheatsheet is in this project's agent instructions, such as AGENTS.md.`;
+export const agentPrompt = `Help me with better-rest, a TypeScript framework for type-safe REST APIs. Before writing code, read its cheatsheet: node_modules/@better-rest/server/README.md if it's installed, since it matches that version, or else https://better-rest.vercel.app/docs/cheatsheet.md. The other docs are listed at https://better-rest.vercel.app/llms.txt. For later sessions, suggest noting where the installed cheatsheet is in this project's agent instructions, such as AGENTS.md.`;

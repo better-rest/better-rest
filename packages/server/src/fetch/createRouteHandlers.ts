@@ -1,5 +1,5 @@
-import type { HttpMethod } from "@rest-rpc/core/contract";
-import type { EmptyObject, MaybePromise } from "@rest-rpc/core/utils";
+import type { HttpMethod } from "@better-rest/core/contract";
+import type { EmptyObject, MaybePromise } from "@better-rest/core/utils";
 import { compileRouteTree, type ResponseWriter } from "../pipeline/dispatch.ts";
 import type {
 	CatchAllHandleOptions,
@@ -13,7 +13,7 @@ import {
 	type TreeInitialContext,
 } from "../routing/match.ts";
 import { fetchRequestReader } from "./request.ts";
-import { RouteError, type InterceptedRoute } from "@rest-rpc/core";
+import { RouteError, type InterceptedRoute } from "@better-rest/core";
 import { errorResponse, intercept, type Interceptor } from "./interceptor.ts";
 import {
 	respondTo,
@@ -27,7 +27,7 @@ import {
  * @remarks `matched` is `false` when no route matches, so the surrounding
  * runtime can provide fallback routing.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/server/framework-integration#catch-all-handler}
+ * @see {@link https://better-rest.vercel.app/docs/server/framework-integration#catch-all-handler}
  */
 export type FetchRouteHandlerResult =
 	| { matched: true; response: Response }
@@ -36,7 +36,7 @@ export type FetchRouteHandlerResult =
 /**
  * A compiled route ready to be registered on a framework's router.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/server/framework-integration#route-handlers}
+ * @see {@link https://better-rest.vercel.app/docs/server/framework-integration#route-handlers}
  */
 export type FetchRoute<TContext extends object = EmptyObject> = {
 	readonly method: HttpMethod;
@@ -67,7 +67,7 @@ const fetchResponseWriter: ResponseWriter<undefined, Response> = {
 /**
  * Options of the Fetch `createRouteHandlers()` and `createCatchAllHandler()`.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/server/framework-integration#errors-and-interceptors}
+ * @see {@link https://better-rest.vercel.app/docs/server/framework-integration#errors-and-interceptors}
  */
 export type FetchRouteHandlersOptions = CreateRouteHandlersOptions & {
 	/**
@@ -91,9 +91,9 @@ const toErrorResponse = (error: unknown) => {
  *
  * @remarks `handle` sends `RouteError`s as error responses, and rejects with
  * other thrown values, for the framework's error handling. Use
- * {@link createCatchAllHandler} to let rest-rpc do the routing instead.
+ * {@link createCatchAllHandler} to let better-rest do the routing instead.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/server/framework-integration#route-handlers}
+ * @see {@link https://better-rest.vercel.app/docs/server/framework-integration#route-handlers}
  */
 export function createRouteHandlers<TRouter extends RuntimeImplementationTree>(
 	router: TRouter,
@@ -196,7 +196,7 @@ export const compileFetchRoutes = (
  * framework can handle it. Interceptors run only for matched requests. Errors
  * are handled as in the `handle` of {@link createRouteHandlers}.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/server/framework-integration#catch-all-handler}
+ * @see {@link https://better-rest.vercel.app/docs/server/framework-integration#catch-all-handler}
  */
 export function createCatchAllHandler<
 	TRouter extends RuntimeImplementationTree,

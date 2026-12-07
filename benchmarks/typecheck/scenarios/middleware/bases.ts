@@ -1,4 +1,4 @@
-import { route, routeError } from "@rest-rpc/server";
+import { route, routeError } from "@better-rest/server";
 
 type User = { id: string; name: string; roles: string[] };
 type Db = { findUser: (token: string) => Promise<User | undefined> };

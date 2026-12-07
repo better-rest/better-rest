@@ -1,4 +1,4 @@
-import { createClient } from "@rest-rpc/core";
+import { createClient } from "@better-rest/core";
 import { router } from "../crud/router.ts";
 
 export const client = createClient(router, {

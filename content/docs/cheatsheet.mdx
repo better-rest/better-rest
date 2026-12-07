@@ -1,6 +1,6 @@
 ---
 title: Cheatsheet
-description: Common rest-rpc patterns, each a complete example, with links to the documentation.
+description: Common better-rest patterns, each a complete example, with links to the documentation.
 sidebar:
   icon: scroll-text
 ---
@@ -10,13 +10,13 @@ validated HTTP endpoint, a typed client call, TanStack Query options, an
 OpenAPI operation and a tool for MCP servers and agent SDKs. Each section
 below is a common task with a complete example. The
 [documentation](/docs/quickstart) covers the rest,
-and [llms.txt](https://rest-rpc.vercel.app/llms.txt) lists it for agents.
+and [llms.txt](https://better-rest.vercel.app/llms.txt) lists it for agents.
 
-- [`@rest-rpc/server`](https://npmx.dev/package/@rest-rpc/server): routes and
+- [`@better-rest/server`](https://npmx.dev/package/@better-rest/server): routes and
   serving. Server code, including tests, only needs this package.
-- [`@rest-rpc/core`](https://npmx.dev/package/@rest-rpc/core): the client,
+- [`@better-rest/core`](https://npmx.dev/package/@better-rest/core): the client,
   contracts and OpenAPI. Client code imports this package.
-- [`@rest-rpc/tanstack-query`](https://npmx.dev/package/@rest-rpc/tanstack-query):
+- [`@better-rest/tanstack-query`](https://npmx.dev/package/@better-rest/tanstack-query):
   TanStack Query options and keys.
 
 ## Hello World
@@ -27,7 +27,7 @@ calls the app in the same process, which is also how you test it.
 [Quickstart](/docs/quickstart)
 
 ```ts
-import { createApp, createClient, route } from "@rest-rpc/server";
+import { createApp, createClient, route } from "@better-rest/server";
 
 const router = {
 	hello: route.get("/hello").handler(() => ({ message: "Hello" })),
@@ -51,7 +51,7 @@ from its keys in the route tree. `:name` segments are string params.
 [Route Builder](/docs/route-builder#method-and-path)
 
 ```ts
-import { route } from "@rest-rpc/server";
+import { route } from "@better-rest/server";
 import * as z from "zod";
 
 const base = route.prefix("/api");
@@ -84,7 +84,7 @@ disconnects. To read the native `Request`, put it in the context.
 [Handler Arguments](/docs/route-builder#handler-arguments)
 
 ```ts
-import { route } from "@rest-rpc/server";
+import { route } from "@better-rest/server";
 import * as z from "zod";
 
 const search = route
@@ -112,7 +112,7 @@ Return the body, or `respond()` to also set the status, headers or cookies.
 [Responses](/docs/route-builder#responses)
 
 ```ts
-import { createApp, createClient, route } from "@rest-rpc/server";
+import { createApp, createClient, route } from "@better-rest/server";
 import * as z from "zod";
 
 const create = route
@@ -153,7 +153,7 @@ with `.response()` to validate them and document them in OpenAPI.
 [Defined Responses](/docs/route-builder#defined-responses)
 
 ```ts
-import { route } from "@rest-rpc/server";
+import { route } from "@better-rest/server";
 import * as z from "zod";
 
 const post = z.object({ id: z.string(), title: z.string(), body: z.string() });
@@ -181,7 +181,7 @@ import {
 	isDefinedError,
 	route,
 	safe,
-} from "@rest-rpc/server";
+} from "@better-rest/server";
 import * as z from "zod";
 
 const posts = new Map([["1", { id: "1", title: "Hello", body: "First post" }]]);
@@ -220,7 +220,7 @@ the routes that can throw it.
 [Errors Outside Handlers](/docs/errors#outside-handlers)
 
 ```ts
-import { route, routeError } from "@rest-rpc/server";
+import { route, routeError } from "@better-rest/server";
 import * as z from "zod";
 
 const PostNotFound = routeError("POST_NOT_FOUND", {
@@ -252,7 +252,7 @@ metadata lets shared middleware treat each route differently.
 [Middleware and Context](/docs/middleware)
 
 ```ts
-import { createApp, route } from "@rest-rpc/server";
+import { createApp, route } from "@better-rest/server";
 
 const base = route
 	.$meta<{ access: "public" | "signed-in" }>()
@@ -296,13 +296,13 @@ import type {
 	InferClientRequest,
 	InferClientResponse,
 	InferClientStreamData,
-} from "@rest-rpc/core";
+} from "@better-rest/core";
 import {
 	route,
 	type InferServerHandler,
 	type InferServerRequest,
 	type InferServerResponse,
-} from "@rest-rpc/server";
+} from "@better-rest/server";
 import * as z from "zod";
 
 const post = z.object({ id: z.string(), title: z.string(), body: z.string() });
@@ -356,7 +356,7 @@ import {
 	route,
 	sse,
 	sseEvent,
-} from "@rest-rpc/server";
+} from "@better-rest/server";
 import * as z from "zod";
 
 const messages = ["Ada liked your post", "Grace commented on your post"];
@@ -391,7 +391,7 @@ always sent as `multipart/form-data`, and a binary body arrives as a `Blob`.
 [Content Types and Codecs](/docs/http-behavior/encoding#bodies)
 
 ```ts
-import { createApp, createClient, route } from "@rest-rpc/server";
+import { createApp, createClient, route } from "@better-rest/server";
 import * as z from "zod";
 
 const router = {
@@ -425,7 +425,7 @@ the same codecs to the client and the server.
 [Custom Codecs](/docs/http-behavior/encoding#custom-codecs)
 
 ```ts
-import { bodyCodec, createApp, createClient, route } from "@rest-rpc/server";
+import { bodyCodec, createApp, createClient, route } from "@better-rest/server";
 import superjson from "superjson";
 
 const superjsonCodec = bodyCodec("application/vnd.superjson+json", {
@@ -465,7 +465,7 @@ for a response that never changes; it's built once at startup.
 [Raw Responses](/docs/route-builder#raw-responses)
 
 ```ts
-import { raw, route } from "@rest-rpc/server";
+import { raw, route } from "@better-rest/server";
 
 const download = route
 	.get("/images/:id")
@@ -487,7 +487,7 @@ that needs a route's typed input or adds context.
 and [Middleware or Interceptor](/docs/middleware#middleware-or-interceptor)
 
 ```ts
-import { createApp, interceptor, onError, route } from "@rest-rpc/server";
+import { createApp, interceptor, onError, route } from "@better-rest/server";
 
 const logging = interceptor(async ({ request, next }) => {
 	const response = await next();
@@ -504,15 +504,15 @@ export default createApp(router, {
 
 ## Node
 
-`@rest-rpc/server/node` serves the same routes with `node:http`. Import
+`@better-rest/server/node` serves the same routes with `node:http`. Import
 interceptors from it too. They can write to the `ServerResponse`.
 
 [Serving Routes](/docs/server/overview)
 
 ```ts
 import { createServer } from "node:http";
-import { route } from "@rest-rpc/server";
-import { createApp, interceptor } from "@rest-rpc/server/node";
+import { route } from "@better-rest/server";
+import { createApp, interceptor } from "@better-rest/server/node";
 
 const router = { hello: route.get("/hello").handler(() => "Hello") };
 
@@ -535,7 +535,7 @@ for them.
 
 ```ts
 import { Hono } from "hono";
-import { createCatchAllHandler, route } from "@rest-rpc/server";
+import { createCatchAllHandler, route } from "@better-rest/server";
 
 const router = { hello: route.get("/hello").handler(() => "Hello") };
 const handler = createCatchAllHandler(router);
@@ -551,8 +551,8 @@ export default app;
 
 ```ts
 import express from "express";
-import { route } from "@rest-rpc/server";
-import { createRouteHandlers } from "@rest-rpc/server/node";
+import { route } from "@better-rest/server";
+import { createRouteHandlers } from "@better-rest/server/node";
 
 const router = { hello: route.get("/hello").handler(() => "Hello") };
 
@@ -584,7 +584,7 @@ responses.
 [Contract Extraction](/docs/client/contract-extraction)
 
 ```ts router.ts
-import { route } from "@rest-rpc/server";
+import { route } from "@better-rest/server";
 import * as z from "zod";
 
 const posts = new Map([["1", { id: "1", title: "Hello", body: "First post" }]]);
@@ -612,7 +612,7 @@ export const router = {
 ```
 
 ```ts contract.ts
-import { extractContract } from "@rest-rpc/core";
+import { extractContract } from "@better-rest/core";
 import { router } from "./router.ts";
 
 export function getContract() {
@@ -621,7 +621,7 @@ export function getContract() {
 ```
 
 ```ts client.ts
-import { createClient } from "@rest-rpc/core";
+import { createClient } from "@better-rest/core";
 import { getContract } from "./contract.ts" with { type: "macro" };
 
 export const client = createClient(getContract()); // the page's origin, or pass { origin }
@@ -642,7 +642,7 @@ run around each request.
 [Fetch Client](/docs/client/fetch-client#client-options)
 
 ```ts client.ts
-import { clientInterceptor, createClient } from "@rest-rpc/core";
+import { clientInterceptor, createClient } from "@better-rest/core";
 import { getContract } from "./contract.ts" with { type: "macro" };
 
 const logging = clientInterceptor(async ({ request, next }) => {
@@ -669,8 +669,8 @@ to call a route outside a component, such as in a router loader.
 [TanStack Query](/docs/client/tanstack-query)
 
 ```ts client.ts
-import { createClient } from "@rest-rpc/core";
-import { createTanstackQueryUtils } from "@rest-rpc/tanstack-query";
+import { createClient } from "@better-rest/core";
+import { createTanstackQueryUtils } from "@better-rest/tanstack-query";
 import { getContract } from "./contract.ts" with { type: "macro" };
 
 export const client = createClient(getContract());
@@ -717,13 +717,13 @@ export async function loadPost(id: string) {
 
 ## Contract-first
 
-Define routes in a contract with `@rest-rpc/core`, and implement them on the
+Define routes in a contract with `@better-rest/core`, and implement them on the
 server. The client imports the contract directly.
 
 [Contract-first](/docs/contract-first)
 
 ```ts contract.ts
-import { route } from "@rest-rpc/core";
+import { route } from "@better-rest/core";
 import * as z from "zod";
 
 export const contract = {
@@ -739,7 +739,7 @@ export const contract = {
 ```
 
 ```ts server.ts
-import { createApp, implement } from "@rest-rpc/server";
+import { createApp, implement } from "@better-rest/server";
 import { contract } from "./contract.ts";
 
 const router = {
@@ -756,7 +756,7 @@ export default createApp(router);
 ```
 
 ```ts client.ts
-import { createClient } from "@rest-rpc/core";
+import { createClient } from "@better-rest/core";
 import { contract } from "./contract";
 
 export const client = createClient(contract, { validateResponses: true });
@@ -770,7 +770,7 @@ test the whole app, pass `app.fetch` to the client as in Hello World.
 [Local Calls](/docs/client/local-calls)
 
 ```ts
-import { call, route } from "@rest-rpc/server";
+import { call, route } from "@better-rest/server";
 import * as z from "zod";
 
 const double = route
@@ -789,7 +789,7 @@ Generate an OpenAPI document from the routes.
 [OpenAPI](/docs/tooling/openapi)
 
 ```ts
-import { createOpenApiDocument, route } from "@rest-rpc/server";
+import { createOpenApiDocument, route } from "@better-rest/server";
 import * as z from "zod";
 
 const router = {
@@ -826,7 +826,7 @@ import {
 	fromJsonSchema,
 	McpServer,
 } from "@modelcontextprotocol/server";
-import { createApp, createToolsFromRoutes, route } from "@rest-rpc/server";
+import { createApp, createToolsFromRoutes, route } from "@better-rest/server";
 import * as z from "zod";
 
 const posts = [{ id: "1", title: "Hello", body: "First post" }];

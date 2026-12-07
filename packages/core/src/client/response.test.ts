@@ -18,7 +18,7 @@ const json = (value: unknown, headers?: RequestInit["headers"]) =>
 	Response.json(value, { status: 201, headers });
 const defined = route
 	.get("/")
-	.response(type<{ name: string }>(), { status: 201 })["~restrpc"];
+	.response(type<{ name: string }>(), { status: 201 })["~betterrest"];
 const codecs = createBodyCodecRegistry([]);
 const decode = (response: Response, validate = true, definition = defined) =>
 	readResponse(response, definition, validate, codecs);
@@ -40,7 +40,7 @@ describe("client response decoding", () => {
 			headers: type((input: Record<string, string>) => ({
 				count: Number(input["x-count"]),
 			})),
-		})["~restrpc"];
+		})["~betterrest"];
 		const read = (validate: boolean) =>
 			readResponse(
 				json({ name: "Ada" }, { "x-count": "2" }),
@@ -60,9 +60,9 @@ describe("client response decoding", () => {
 
 	it("rejects header and body schema failures as errors with the issues", async () => {
 		for (const definition of [
-			route.get("/").response(invalid, { status: 201 })["~restrpc"],
+			route.get("/").response(invalid, { status: 201 })["~betterrest"],
 			route.get("/").response(type(), { status: 201, headers: invalid })[
-				"~restrpc"
+				"~betterrest"
 			],
 		]) {
 			const read = (validate: boolean) =>
@@ -78,7 +78,7 @@ describe("client response decoding", () => {
 	});
 
 	it("decodes bodyless responses without a codec", async () => {
-		const definition = route.get("/").response({ status: 204 })["~restrpc"];
+		const definition = route.get("/").response({ status: 204 })["~betterrest"];
 		expect(
 			await readResponse(
 				new Response(null, { status: 204 }),
@@ -90,7 +90,7 @@ describe("client response decoding", () => {
 	});
 
 	it("decodes a response without a content type as having no body", async () => {
-		const definition = route.get("/").response(type())["~restrpc"];
+		const definition = route.get("/").response(type())["~betterrest"];
 		const response = new Response("hello");
 		// Response adds a text/plain default for strings.
 		response.headers.delete("content-type");
@@ -118,7 +118,7 @@ describe("client response decoding", () => {
 		const body = new ReadableStream<Uint8Array>({
 			start: (controller) => controller.enqueue(encoder.encode("first")),
 		});
-		const definition = route.get("/").response(type<string>())["~restrpc"];
+		const definition = route.get("/").response(type<string>())["~betterrest"];
 		const result = await readResponse(
 			new Response(body, {
 				headers: { "content-type": "application/custom" },
@@ -141,7 +141,7 @@ describe("client response decoding", () => {
 		"rejects streams with %s as errors",
 		async (failure) => {
 			const definition = route.get("/").response(sse(type<number>()))[
-				"~restrpc"
+				"~betterrest"
 			];
 			const response =
 				failure === "missing body"
@@ -161,7 +161,7 @@ describe("client response decoding", () => {
 				headers: { "content-type": "text/event-stream" },
 			});
 		await expectError(decode(stream()));
-		const json = route.get("/").response(type<string>())["~restrpc"];
+		const json = route.get("/").response(type<string>())["~betterrest"];
 		const ok = new Response(new ReadableStream({ cancel }), {
 			headers: { "content-type": "text/event-stream" },
 		});
@@ -175,7 +175,7 @@ describe("client response decoding", () => {
 			new Response('data: {"n":1}\n\n', {
 				headers: { "content-type": "text/event-stream; charset=utf-8" },
 			}),
-			route.get("/")["~restrpc"],
+			route.get("/")["~betterrest"],
 			false,
 			createBodyCodecRegistry([{ mediaTypes: [/.*/], deserialize }]),
 		);
@@ -195,7 +195,7 @@ describe("client error responses", () => {
 			retry: Number(input["x-retry"]),
 		})),
 	});
-	const definition = route.get("/").error(UserNotFound)["~restrpc"];
+	const definition = route.get("/").error(UserNotFound)["~betterrest"];
 	const read = (response: Response, validate = true) =>
 		readResponse(response, definition, validate, codecs);
 	const notFound = (body: unknown, status = 404) =>
@@ -268,7 +268,7 @@ describe("client error responses", () => {
 		const body = { code: "USER_NOT_FOUND", message: "Missing", data: "1" };
 		const invalidData = route
 			.get("/")
-			.error("USER_NOT_FOUND", { status: 404, data: invalid })["~restrpc"];
+			.error("USER_NOT_FOUND", { status: 404, data: invalid })["~betterrest"];
 		await expectError(readResponse(notFound(body), invalidData, true, codecs), {
 			cause: [{ message: "invalid" }],
 		});

@@ -59,13 +59,13 @@ type DefinedErrorsOf<TError> = TError extends unknown
  * `typeof client.users.get`, or a route. Pass a client or route tree to infer
  * a tree of results.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/client/fetch-client#type-helpers}
- * @see {@link https://rest-rpc.vercel.app/docs/client/fetch-client#call-routes}
+ * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#type-helpers}
+ * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#call-routes}
  */
 export type InferClientResponse<T extends ClientTypeSource> =
 	T extends ClientRouteFunction
 		? ResolvedResponse<T>
-		: T extends { readonly "~restrpc": infer TRoute extends RouteDefinition }
+		: T extends { readonly "~betterrest": infer TRoute extends RouteDefinition }
 			? DefinedClientResponse<TRoute>
 			: {
 					[K in keyof T]: T[K] extends ClientTypeSource
@@ -81,14 +81,14 @@ export type InferClientResponse<T extends ClientTypeSource> =
  * arrives or the response doesn't match the route. Pass a client route
  * function or a route. Pass a client or route tree to infer a tree of types.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/errors#handle-errors-on-the-client}
+ * @see {@link https://better-rest.vercel.app/docs/errors#handle-errors-on-the-client}
  */
 export type InferClientError<T extends ClientTypeSource> =
 	T extends ClientRouteFunction
 		? ReturnType<T> extends { readonly "~error"?: infer TError }
 			? DefinedErrorsOf<Exclude<TError, undefined>>
 			: never
-		: T extends { readonly "~restrpc": infer TRoute extends RouteDefinition }
+		: T extends { readonly "~betterrest": infer TRoute extends RouteDefinition }
 			? ClientRouteError<TRoute>
 			: {
 					[K in keyof T]: T[K] extends ClientTypeSource
@@ -100,7 +100,7 @@ export type InferClientError<T extends ClientTypeSource> =
 // tree, for `isDefinedError()`.
 export type DefinedErrorIn<T extends ClientTypeSource> = T extends
 	| ClientRouteFunction
-	| { readonly "~restrpc": RouteDefinition }
+	| { readonly "~betterrest": RouteDefinition }
 	? InferClientError<T>
 	: {
 			[K in keyof T]: T[K] extends ClientTypeSource
@@ -115,13 +115,13 @@ export type DefinedErrorIn<T extends ClientTypeSource> = T extends
  * function or a route. Pass a client or route tree to infer a tree of event
  * data types.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/client/fetch-client#type-helpers}
- * @see {@link https://rest-rpc.vercel.app/docs/server-sent-events#read-events}
+ * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#type-helpers}
+ * @see {@link https://better-rest.vercel.app/docs/server-sent-events#read-events}
  */
 export type InferClientStreamData<T extends ClientTypeSource> =
 	T extends ClientRouteFunction
 		? StreamDataOf<ResolvedResponse<T>>
-		: T extends { readonly "~restrpc": infer TRoute extends RouteDefinition }
+		: T extends { readonly "~betterrest": infer TRoute extends RouteDefinition }
 			? StreamDataOf<DefinedClientResponse<TRoute>>
 			: {
 					[K in keyof T]: T[K] extends ClientTypeSource

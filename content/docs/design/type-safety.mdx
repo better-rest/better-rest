@@ -5,7 +5,7 @@ description: What the types protect, and where they deliberately stop.
 
 An API is a promise between a server and its callers, and most bugs at that
 boundary are a broken promise: a renamed field, a missing param, an error
-nobody handles. rest-rpc puts much of its effort into types because the
+nobody handles. better-rest puts much of its effort into types because the
 compiler is the cheapest place to catch them. It checks every call on every
 change, before anything runs, and a type check tells a developer or an agent
 whether a change is complete.
@@ -174,18 +174,18 @@ it("rejects a second response for the same status", () => {
   call's result.
 - `@ts-expect-error` checks that a mistake is rejected. If the line ever
   compiles, the test fails, so a mistake that's caught today stays caught.
-- The [`declarations`](https://github.com/simoalanne/rest-rpc/blob/main/declarations/src/index.ts) package builds the
+- The [`declarations`](https://github.com/better-rest/better-rest/blob/main/declarations/src/index.ts) package builds the
   public API the way a library would and emits declarations, so every
-  exported type can be named outside rest-rpc.
+  exported type can be named outside better-rest.
 
 The types and their tests live next to the code they describe:
 
 - **Route definitions and requests**:
-  [`contract/routeBuilder.types.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/core/src/contract/routeBuilder.types.ts),
-  [`contract/request.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/core/src/contract/request.ts),
-  [`contract/response.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/core/src/contract/response.ts)
+  [`contract/routeBuilder.types.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/contract/routeBuilder.types.ts),
+  [`contract/request.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/contract/request.ts),
+  [`contract/response.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/contract/response.ts)
 - **Client calls and results**:
-  [`client/request.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/core/src/client/request.ts),
-  [`client/response.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/core/src/client/response.ts)
+  [`client/request.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/client/request.ts),
+  [`client/response.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/client/response.ts)
 - **Handlers, middleware and context**:
-  [`builder/routeBuilder.types.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/server/src/builder/routeBuilder.types.ts)
+  [`builder/routeBuilder.types.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/builder/routeBuilder.types.ts)

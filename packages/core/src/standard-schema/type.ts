@@ -1,7 +1,7 @@
 import type { MaybePromise } from "../utils/typeUtils.ts";
 import type { StandardSchemaV1 } from "./standardSchema.ts";
 
-const UNCHECKED_SCHEMA_VENDOR = "rest-rpc";
+const UNCHECKED_SCHEMA_VENDOR = "better-rest";
 
 type TypeMapper = (input: never) => unknown;
 
@@ -9,7 +9,7 @@ type TypeMapper = (input: never) => unknown;
  * Creates a Standard Schema that accepts a value of type `TInput` as it is,
  * or passes it through `map` to produce the output.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/http-behavior/validation#types-without-validation}
+ * @see {@link https://better-rest.vercel.app/docs/http-behavior/validation#types-without-validation}
  */
 export function type<TInput>(): StandardSchemaV1<TInput, TInput>;
 export function type<TMapper extends TypeMapper>(

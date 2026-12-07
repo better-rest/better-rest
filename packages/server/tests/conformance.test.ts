@@ -1,4 +1,4 @@
-import type { StandardSchemaV1 } from "@rest-rpc/core/standard-schema";
+import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import {
 	bodyCodec,
 	createApp,
@@ -14,8 +14,8 @@ import {
 	type,
 	type BodyCodec,
 	type CatchAllHandleOptions,
-} from "@rest-rpc/server";
-import * as node from "@rest-rpc/server/node";
+} from "@better-rest/server";
+import * as node from "@better-rest/server/node";
 import {
 	createServer,
 	type IncomingMessage,
@@ -106,7 +106,7 @@ const withFetchServer = (
 type ServeOptions = {
 	handleOptions?: CatchAllHandleOptions;
 	bodyCodecs?: readonly BodyCodec[];
-	/** Reads the request body before rest-rpc, as a body parser does. */
+	/** Reads the request body before better-rest, as a body parser does. */
 	readBody?: boolean;
 	/** Adds the errors an `onError` interceptor receives. */
 	reported?: unknown[];

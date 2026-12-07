@@ -28,7 +28,7 @@ flowchart LR
 - An extracted contract keeps only what the client needs to send a request
   and check the response. Schemas, metadata and handlers stay on the server,
   as
-  [`extract.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/core/src/contract/extract.ts)
+  [`extract.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/contract/extract.ts)
   shows.
 
 ## Request Pipeline
@@ -36,9 +36,9 @@ flowchart LR
 `createApp`, the catch-all handler and route handlers all run the same
 pipeline. Only reading the request and writing the response differ per
 runtime. The core of it is
-[`dispatch.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/server/src/pipeline/dispatch.ts),
+[`dispatch.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/dispatch.ts),
 which reads and decodes the request, and
-[`handleHttpRoute.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/server/src/pipeline/handleHttpRoute.ts),
+[`handleHttpRoute.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/handleHttpRoute.ts),
 which validates it, runs the route and turns the result into a response:
 
 ```mermaid
@@ -191,26 +191,26 @@ response validation, but skips the adapter and codecs.
 To read further, start with these files:
 
 - **Route definitions**:
-  [`contract/routeBuilder.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/core/src/contract/routeBuilder.ts),
-  [`contract/extract.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/core/src/contract/extract.ts)
+  [`contract/routeBuilder.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/contract/routeBuilder.ts),
+  [`contract/extract.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/contract/extract.ts)
 - **Compiling and dispatching**:
-  [`pipeline/dispatch.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/server/src/pipeline/dispatch.ts),
-  [`routing/match.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/server/src/routing/match.ts),
-  [`pipeline/staticResponse.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/server/src/pipeline/staticResponse.ts)
+  [`pipeline/dispatch.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/dispatch.ts),
+  [`routing/match.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/routing/match.ts),
+  [`pipeline/staticResponse.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/staticResponse.ts)
 - **Validation, middleware and results**:
-  [`pipeline/validation.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/server/src/pipeline/validation.ts),
-  [`builder/middleware.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/server/src/builder/middleware.ts),
-  [`pipeline/handleHttpRoute.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/server/src/pipeline/handleHttpRoute.ts)
+  [`pipeline/validation.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/validation.ts),
+  [`builder/middleware.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/builder/middleware.ts),
+  [`pipeline/handleHttpRoute.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/handleHttpRoute.ts)
 - **Codecs**:
-  [`codecs/types.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/core/src/codecs/types.ts),
-  [`codecs/registry.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/core/src/codecs/registry.ts),
-  [`codecs/defaults.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/core/src/codecs/defaults.ts),
-  [`pipeline/serializeHttpRouteResult.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/server/src/pipeline/serializeHttpRouteResult.ts)
+  [`codecs/types.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/codecs/types.ts),
+  [`codecs/registry.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/codecs/registry.ts),
+  [`codecs/defaults.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/codecs/defaults.ts),
+  [`pipeline/serializeHttpRouteResult.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/serializeHttpRouteResult.ts)
 - **Runtime adapters**:
-  [`fetch/response.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/server/src/fetch/response.ts),
-  [`node/request.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/server/src/node/request.ts),
-  [`node/response.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/server/src/node/response.ts)
+  [`fetch/response.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/fetch/response.ts),
+  [`node/request.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/node/request.ts),
+  [`node/response.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/node/response.ts)
 - **Client and local calls**:
-  [`client/request.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/core/src/client/request.ts),
-  [`client/response.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/core/src/client/response.ts),
-  [`pipeline/call.ts`](https://github.com/simoalanne/rest-rpc/blob/main/packages/server/src/pipeline/call.ts)
+  [`client/request.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/client/request.ts),
+  [`client/response.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/client/response.ts),
+  [`pipeline/call.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/call.ts)

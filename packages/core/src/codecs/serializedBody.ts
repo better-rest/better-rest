@@ -1,6 +1,6 @@
 import type { BodyValue, SerializedBody } from "./types.ts";
 
-const serializedBodyBrand = Symbol("rest-rpc.serializedBody");
+const serializedBodyBrand = Symbol("better-rest.serializedBody");
 
 /**
  * Creates a body that is sent with its own headers. They replace headers of
@@ -15,7 +15,7 @@ const serializedBodyBrand = Symbol("rest-rpc.serializedBody");
  * decodes the body with the codec for the content type it receives. Route
  * types and OpenAPI documents still show the declared content type.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/http-behavior/encoding#codec-headers}
+ * @see {@link https://better-rest.vercel.app/docs/http-behavior/encoding#codec-headers}
  */
 export function serializedBody(
 	body: BodyValue,

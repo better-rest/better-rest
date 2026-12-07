@@ -1,4 +1,4 @@
-import { type } from "@rest-rpc/core";
+import { type } from "@better-rest/core";
 import {
 	assertPathParams,
 	createRouteMatcher,
@@ -71,10 +71,10 @@ describe("match", () => {
 		const fixed = route.get("/users/me").handler(() => "fixed");
 		const match = createRouteMatcher(compile({ dynamic, fixed }));
 		expect(match("GET", "/users/me")?.route.implementation.handler).toBe(
-			fixed["~restrpc"].handler,
+			fixed["~betterrest"].handler,
 		);
 		expect(match("GET", "/users/42")?.route.implementation.handler).toBe(
-			dynamic["~restrpc"].handler,
+			dynamic["~betterrest"].handler,
 		);
 		expect(match("POST", "/users/me")).toBeUndefined();
 	});

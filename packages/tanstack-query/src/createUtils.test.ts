@@ -1,4 +1,4 @@
-import { createClient, route, routeError, sse, type } from "@rest-rpc/core";
+import { createClient, route, routeError, sse, type } from "@better-rest/core";
 import { MutationObserver, QueryClient, skipToken } from "@tanstack/query-core";
 import { createTanstackQueryUtils } from "./createUtils.ts";
 

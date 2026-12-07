@@ -9,8 +9,8 @@ The client turns each value into a string, and the server's schemas receive
 strings:
 
 ```ts twoslash
-import { createClient } from "@rest-rpc/core";
-import { route } from "@rest-rpc/server";
+import { createClient } from "@better-rest/core";
+import { route } from "@better-rest/server";
 import * as z from "zod";
 declare function findPosts(userId: number, query: object): string[];
 // ---cut---
@@ -106,7 +106,7 @@ route
   and answers anything else with `UNSUPPORTED_MEDIA_TYPE` (`415`).
 - The schema sees the media type without parameters, such as
   `multipart/form-data` without its boundary.
-- A request without a `content-type` has no body. The rest-rpc client sets the
+- A request without a `content-type` has no body. The better-rest client sets the
   header. Other clients must set it too, since `curl -d`, for example, sends
   `application/x-www-form-urlencoded`.
 
@@ -141,8 +141,8 @@ the server and the client in `bodyCodecs`. This one keeps `Date` and other
 types with [superjson](https://www.npmjs.com/package/superjson):
 
 ```ts
-import { bodyCodec, createClient } from "@rest-rpc/core";
-import { createApp, route } from "@rest-rpc/server";
+import { bodyCodec, createClient } from "@better-rest/core";
+import { createApp, route } from "@better-rest/server";
 import superjson from "superjson";
 
 const superjsonCodec = bodyCodec("application/vnd.superjson+json", {
@@ -224,7 +224,7 @@ A codec receives the headers sent with a body, and can add its own with
 of a `Blob`:
 
 ```ts
-import { binaryCodec, bodyCodec, serializedBody } from "@rest-rpc/core";
+import { binaryCodec, bodyCodec, serializedBody } from "@better-rest/core";
 
 const bytes = bodyCodec("application/octet-stream", {
 	serialize: (value) =>

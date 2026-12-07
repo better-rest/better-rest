@@ -1,5 +1,8 @@
-import { isAsyncIterable, type BodyCodecRegistry } from "@rest-rpc/core/codecs";
-import type { MaybePromise } from "@rest-rpc/core/utils";
+import {
+	isAsyncIterable,
+	type BodyCodecRegistry,
+} from "@better-rest/core/codecs";
+import type { MaybePromise } from "@better-rest/core/utils";
 import type { RuntimeImplementation } from "../routing/match.ts";
 import {
 	normalizeHandlerResult,

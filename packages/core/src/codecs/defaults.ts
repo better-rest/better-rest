@@ -42,7 +42,7 @@ const builtIn = <TSerialized extends BodyValue, TDecoded>(
  * request. Use schemas whose output JSON can represent, or a codec for a
  * format that can.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/http-behavior/encoding#built-in-codecs}
+ * @see {@link https://better-rest.vercel.app/docs/http-behavior/encoding#built-in-codecs}
  */
 export const jsonCodec: BuiltInBodyCodec<string, unknown> = builtIn(
 	["application/json", /\+json$/],
@@ -58,7 +58,7 @@ export const jsonCodec: BuiltInBodyCodec<string, unknown> = builtIn(
  * The built-in codec of `application/x-www-form-urlencoded`. It serializes
  * `URLSearchParams` and throws a `BodySerializationError` for other values.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/http-behavior/encoding#built-in-codecs}
+ * @see {@link https://better-rest.vercel.app/docs/http-behavior/encoding#built-in-codecs}
  */
 export const urlEncodedCodec: BuiltInBodyCodec<
 	URLSearchParams,
@@ -84,7 +84,7 @@ export const urlEncodedCodec: BuiltInBodyCodec<
  * @remarks Wrap it in a custom codec to send other values as multipart, such
  * as objects with `File` fields.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/http-behavior/encoding#built-in-codecs}
+ * @see {@link https://better-rest.vercel.app/docs/http-behavior/encoding#built-in-codecs}
  */
 export const formDataCodec: BuiltInBodyCodec<FormData, FormData> = builtIn(
 	"multipart/form-data",
@@ -149,7 +149,7 @@ const serializeBodyValue = (
  * and arrives as a string. Strings are sent as UTF-8, while bytes, a `Blob` or
  * a stream are sent as they are, so text in another encoding arrives garbled.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/http-behavior/encoding#built-in-codecs}
+ * @see {@link https://better-rest.vercel.app/docs/http-behavior/encoding#built-in-codecs}
  */
 export const textCodec: BuiltInBodyCodec<BodyValue, string> = builtIn(
 	/^text\//,
@@ -172,7 +172,7 @@ export const textCodec: BuiltInBodyCodec<BodyValue, string> = builtIn(
  * `Uint8Array` rejects every request. Type received binary
  * bodies as `Blob`, or decode them with a custom codec.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/http-behavior/encoding#built-in-codecs}
+ * @see {@link https://better-rest.vercel.app/docs/http-behavior/encoding#built-in-codecs}
  */
 export const binaryCodec: BuiltInBodyCodec<BodyValue, Blob> = builtIn(/.*/, {
 	serialize: serializeBodyValue,

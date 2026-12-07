@@ -11,7 +11,7 @@ yielded value is one event, sent as JSON.
 ## Send Events
 
 ```ts
-import { route, sse } from "@rest-rpc/server";
+import { route, sse } from "@better-rest/server";
 
 const notifications = route
 	.get("/notifications")
@@ -65,7 +65,7 @@ const response = await client.notifications({
 Yield `sseEvent()` to give an event an `id`, a name or a retry hint:
 
 ```ts
-import { sseEvent } from "@rest-rpc/server";
+import { sseEvent } from "@better-rest/server";
 
 const notifications = route.get("/notifications").handler(async function* () {
 	yield { postId: "post_1", message: "Ada liked your post" };
@@ -178,7 +178,7 @@ Event data is JSON by default. To send values JSON can't, such as `Date`, use
 another format, and pass the same one to the server and the client:
 
 ```ts
-import { sseFormat } from "@rest-rpc/server";
+import { sseFormat } from "@better-rest/server";
 
 const superjsonEvents = sseFormat({
 	serialize: (data) => superjson.stringify(data),

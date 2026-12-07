@@ -15,9 +15,9 @@ describe("routeBuilder", () => {
 			first: base.response(schema),
 			second: base.response(schema, { status: 201 }),
 		});
-		expect(contract.base["~restrpc"].responses).toEqual({});
-		expect(contract.first["~restrpc"].responses).toEqual({ 200: json });
-		expect(contract.second["~restrpc"].responses).toEqual({ 201: json });
+		expect(contract.base["~betterrest"].responses).toEqual({});
+		expect(contract.first["~betterrest"].responses).toEqual({ 200: json });
+		expect(contract.second["~betterrest"].responses).toEqual({ 201: json });
 	});
 
 	// Literal statuses are a type error, so only a status typed `number` gets here.
@@ -40,11 +40,11 @@ describe("routeBuilder", () => {
 		const authed = route.error(Unauthorized);
 		const value = authed.error(Unauthorized).error("INVALID", { data: schema });
 		const contract = extractContract({ authed, value });
-		expect(contract.value["~restrpc"].errors).toEqual({
+		expect(contract.value["~betterrest"].errors).toEqual({
 			UNAUTHORIZED: { status: 401 },
 			INVALID: { status: 400 },
 		});
-		expect(contract.authed["~restrpc"].responses).toEqual({});
+		expect(contract.authed["~betterrest"].responses).toEqual({});
 		expect(() => authed.error("UNAUTHORIZED")).toThrow();
 	});
 
@@ -55,8 +55,8 @@ describe("routeBuilder", () => {
 			root: api.get("/"),
 			list: api.get(),
 		});
-		expect(contract.posts["~restrpc"].path).toBe("/api/v1/posts");
-		expect(contract.root["~restrpc"].path).toBe("/api/v1");
-		expect(contract.list["~restrpc"].path).toBe("/api/v1/list");
+		expect(contract.posts["~betterrest"].path).toBe("/api/v1/posts");
+		expect(contract.root["~betterrest"].path).toBe("/api/v1");
+		expect(contract.list["~betterrest"].path).toBe("/api/v1/list");
 	});
 });

@@ -193,13 +193,13 @@ importers:
 
   benchmarks:
     dependencies:
-      '@rest-rpc/core':
+      '@better-rest/core':
         specifier: workspace:*
         version: link:../packages/core
-      '@rest-rpc/server':
+      '@better-rest/server':
         specifier: workspace:*
         version: link:../packages/server
-      '@rest-rpc/tanstack-query':
+      '@better-rest/tanstack-query':
         specifier: workspace:*
         version: link:../packages/tanstack-query
       '@tanstack/query-core':
@@ -211,21 +211,21 @@ importers:
 
   content:
     dependencies:
+      '@better-rest/core':
+        specifier: workspace:*
+        version: link:../packages/core
+      '@better-rest/server':
+        specifier: workspace:*
+        version: link:../packages/server
+      '@better-rest/tanstack-query':
+        specifier: workspace:*
+        version: link:../packages/tanstack-query
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
         version: 1.32.2(zod@4.6.7)
       '@orama/orama':
         specifier: ^3.1.18
         version: 3.1.18
-      '@rest-rpc/core':
-        specifier: workspace:*
-        version: link:../packages/core
-      '@rest-rpc/server':
-        specifier: workspace:*
-        version: link:../packages/server
-      '@rest-rpc/tanstack-query':
-        specifier: workspace:*
-        version: link:../packages/tanstack-query
       '@tanstack/query-core':
         specifier: ^5.108.5
         version: 5.108.5
@@ -247,13 +247,13 @@ importers:
 
   declarations:
     dependencies:
-      '@rest-rpc/core':
+      '@better-rest/core':
         specifier: workspace:*
         version: link:../packages/core
-      '@rest-rpc/server':
+      '@better-rest/server':
         specifier: workspace:*
         version: link:../packages/server
-      '@rest-rpc/tanstack-query':
+      '@better-rest/tanstack-query':
         specifier: workspace:*
         version: link:../packages/tanstack-query
       '@tanstack/query-core':
@@ -264,13 +264,13 @@ importers:
 
   packages/server:
     dependencies:
-      '@rest-rpc/core':
+      '@better-rest/core':
         specifier: workspace:*
         version: link:../core
 
   packages/tanstack-query:
     dependencies:
-      '@rest-rpc/core':
+      '@better-rest/core':
         specifier: workspace:*
         version: link:../core
       '@tanstack/query-core':

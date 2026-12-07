@@ -24,7 +24,7 @@ describe("request inference", () => {
 		expectTypeOf<InferClientRequest<typeof value>["body"]>().toEqualTypeOf<
 			{ first: string; shared: string } & { second: string; shared: string }
 		>();
-		expectTypeOf<ServerRequest<(typeof value)["~restrpc"]>>().toEqualTypeOf<{
+		expectTypeOf<ServerRequest<(typeof value)["~betterrest"]>>().toEqualTypeOf<{
 			body: { first: number; second: number; shared: string };
 			params: { id: number };
 			query: { page: number };
@@ -37,7 +37,7 @@ describe("request inference", () => {
 			params: { id: string; slug: string };
 			headers?: ExtraHeaders;
 		}>();
-		expectTypeOf<ServerRequest<(typeof value)["~restrpc"]>>().toEqualTypeOf<{
+		expectTypeOf<ServerRequest<(typeof value)["~betterrest"]>>().toEqualTypeOf<{
 			params: { id: string; slug: string };
 		}>();
 
@@ -51,7 +51,9 @@ describe("request inference", () => {
 		const explicit = route
 			.get("/users/:id")
 			.params(type((input: { id: string }) => ({ id: Number(input.id) })));
-		expectTypeOf<ServerRequest<(typeof explicit)["~restrpc"]>>().toEqualTypeOf<{
+		expectTypeOf<
+			ServerRequest<(typeof explicit)["~betterrest"]>
+		>().toEqualTypeOf<{
 			params: { id: number };
 		}>();
 
@@ -70,7 +72,9 @@ describe("request inference", () => {
 			query?: { page?: number };
 			headers?: { "x-trace"?: string } & ExtraHeaders;
 		}>();
-		expectTypeOf<ServerRequest<(typeof optional)["~restrpc"]>>().toEqualTypeOf<{
+		expectTypeOf<
+			ServerRequest<(typeof optional)["~betterrest"]>
+		>().toEqualTypeOf<{
 			query: { page?: number };
 			headers: { "x-trace"?: string };
 		}>();
@@ -87,7 +91,7 @@ describe("request inference", () => {
 			headers?: ExtraHeaders;
 		}>();
 		expectTypeOf<
-			ServerRequest<(typeof omittable)["~restrpc"]>
+			ServerRequest<(typeof omittable)["~betterrest"]>
 		>().toEqualTypeOf<{
 			body: string | undefined;
 		}>();
@@ -102,7 +106,7 @@ describe("request inference", () => {
 			headers: { "content-type": "text/csv" } & ExtraHeaders;
 			body: string;
 		}>();
-		expectTypeOf<ServerRequest<(typeof csv)["~restrpc"]>>().toEqualTypeOf<{
+		expectTypeOf<ServerRequest<(typeof csv)["~betterrest"]>>().toEqualTypeOf<{
 			headers: { "content-type": "text/csv" };
 			body: string;
 		}>();
@@ -113,7 +117,7 @@ describe("request inference", () => {
 		expectTypeOf<InferClientRequest<typeof empty>>().toEqualTypeOf<{
 			headers?: ExtraHeaders;
 		}>();
-		expectTypeOf<ServerRequest<(typeof empty)["~restrpc"]>>().toEqualTypeOf<
+		expectTypeOf<ServerRequest<(typeof empty)["~betterrest"]>>().toEqualTypeOf<
 			Record<never, never>
 		>();
 	});

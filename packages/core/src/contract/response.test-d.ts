@@ -20,7 +20,7 @@ describe("response inference", () => {
 			)
 			.response({ status: 204 })
 			.response(type<{ id: string }>(), { status: 201 });
-		type Server = ServerResponse<(typeof value)["~restrpc"]>;
+		type Server = ServerResponse<(typeof value)["~betterrest"]>;
 		expectTypeOf<Server["status"]>().toEqualTypeOf<200 | 201 | 204>();
 		expectTypeOf<Extract<Server, { status: 200 }>>().toEqualTypeOf<{
 			status: 200;
@@ -44,7 +44,7 @@ describe("response inference", () => {
 			.get("/")
 			.response(sse(type((input: string) => Number(input))));
 		expectTypeOf<
-			ServerResponse<(typeof stream)["~restrpc"]>["body"]
+			ServerResponse<(typeof stream)["~betterrest"]>["body"]
 		>().toEqualTypeOf<AsyncIterable<string>>();
 	});
 });

@@ -1,4 +1,4 @@
-import { type } from "@rest-rpc/core";
+import { type } from "@better-rest/core";
 import { call } from "../pipeline/call.ts";
 import {
 	createRouteHandlers,

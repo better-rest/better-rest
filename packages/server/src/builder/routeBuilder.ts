@@ -11,8 +11,8 @@ import {
 	type RootBuilderState,
 	type RouteDefinition,
 	type ServerRequest,
-} from "@rest-rpc/core/contract";
-import type { EmptyObject, MaybePromise, Merge } from "@rest-rpc/core/utils";
+} from "@better-rest/core/contract";
+import type { EmptyObject, MaybePromise, Merge } from "@better-rest/core/utils";
 import type { DefaultContext, ExtendContext } from "./context.ts";
 import type {
 	AllowedHandlerResult,
@@ -73,7 +73,7 @@ type HandledRoute<
 	TContext extends object,
 	TResult,
 > = {
-	readonly "~restrpc": Merge<
+	readonly "~betterrest": Merge<
 		(HasDefinedResponses<TRoute> extends true
 			? TRoute
 			: InferredRoute<TRoute, TResult>) & {
@@ -135,7 +135,7 @@ export class ServerRouteBuilder<
 	TContext extends object = TInitial,
 > extends RouteBuilder<TState, ServerRouteBuilderKind<TInitial, TContext>> {
 	/** Route definition, with the type-only context fields of {@link ContextFields}. */
-	declare readonly "~restrpc": DefinitionFor<TState> &
+	declare readonly "~betterrest": DefinitionFor<TState> &
 		ContextFields<TInitial, TContext>;
 
 	constructor(state: ServerRouteBuilderState = {}) {
@@ -146,27 +146,27 @@ export class ServerRouteBuilder<
 		return new ServerRouteBuilder(state) as never;
 	}
 
-	/** Attaches the server handler that completes the route. @see {@link https://rest-rpc.vercel.app/docs/route-builder#responses} */
+	/** Attaches the server handler that completes the route. @see {@link https://better-rest.vercel.app/docs/route-builder#responses} */
 	handler<const TResult extends AllowedHandlerResult<HandlerRoute<TState>>>(
 		handler: HandlerFor<HandlerRoute<TState>, TContext, TResult> &
 			ValidHandlerResult<HandlerRoute<TState>, TResult>,
 	): HandledRoute<HandlerRoute<TState>, TInitial, TContext, TResult> {
-		return this.clone({ ...defaultRouteState(this["~restrpc"]), handler });
+		return this.clone({ ...defaultRouteState(this["~betterrest"]), handler });
 	}
 
-	/** Completes the route with a response that is the same for every request, serialized once instead of per request. Routes with request segments, path params or middleware cannot be static. @see {@link https://rest-rpc.vercel.app/docs/route-builder#static-responses} */
+	/** Completes the route with a response that is the same for every request, serialized once instead of per request. Routes with request segments, path params or middleware cannot be static. @see {@link https://better-rest.vercel.app/docs/route-builder#static-responses} */
 	static<const TResult extends AllowedHandlerResult<HandlerRoute<TState>>>(
 		this: AvailableCheck<TState, "static"> & this,
 		value: TResult & ValidStaticResult<HandlerRoute<TState>, TResult>,
 	): HandledRoute<HandlerRoute<TState>, TInitial, TContext, TResult> {
 		return this.clone({
-			...defaultRouteState(this["~restrpc"]),
+			...defaultRouteState(this["~betterrest"]),
 			handler: () => value,
 			static: true,
 		});
 	}
 
-	/** Wraps downstream execution after request validation. It returns the response of `next()`, which can add context, or a `respond()` result. @see {@link https://rest-rpc.vercel.app/docs/middleware} */
+	/** Wraps downstream execution after request validation. It returns the response of `next()`, which can add context, or a `respond()` result. @see {@link https://better-rest.vercel.app/docs/middleware} */
 	use<TResult extends MaybePromise<MiddlewareResponse>>(
 		middleware: (
 			request: MiddlewareRequest<HandlerRoute<TState>, TContext>,
@@ -180,7 +180,7 @@ export class ServerRouteBuilder<
 				WithoutStatic<TState>
 			>
 		: never;
-	/** Wraps downstream execution with middleware defined with `route.middleware()` that reads context the route lacks, which becomes initial context the host provides. @see {@link https://rest-rpc.vercel.app/docs/middleware#reuse-middleware} */
+	/** Wraps downstream execution with middleware defined with `route.middleware()` that reads context the route lacks, which becomes initial context the host provides. @see {@link https://better-rest.vercel.app/docs/middleware#reuse-middleware} */
 	use<TMiddleware extends AnyReusableMiddleware>(
 		middleware: TMiddleware &
 			NoInfer<
@@ -201,7 +201,7 @@ export class ServerRouteBuilder<
 			>
 		: never;
 	use(middleware: (request: never) => unknown): never {
-		const state: ServerRouteBuilderState = this["~restrpc"];
+		const state: ServerRouteBuilderState = this["~betterrest"];
 		return this.clone({
 			...state,
 			middleware: [
@@ -211,7 +211,7 @@ export class ServerRouteBuilder<
 		});
 	}
 
-	/** Defines a reusable middleware function typed by this builder's request, errors, context and metadata shape. @see {@link https://rest-rpc.vercel.app/docs/middleware#reuse-middleware} */
+	/** Defines a reusable middleware function typed by this builder's request, errors, context and metadata shape. @see {@link https://better-rest.vercel.app/docs/middleware#reuse-middleware} */
 	middleware<
 		TRequest extends RequestFields = EmptyObject,
 		TResult extends MaybePromise<MiddlewareResponse> =
@@ -230,12 +230,12 @@ export class ServerRouteBuilder<
 		TResult,
 		TState["metaShape"]
 	> {
-		// The type-only fields of `~restrpc` have no runtime values.
+		// The type-only fields of `~betterrest` have no runtime values.
 		const middleware = (request: never) => callback(request);
-		return Object.assign(middleware, { "~restrpc": {} }) as never;
+		return Object.assign(middleware, { "~betterrest": {} }) as never;
 	}
 
-	/** Declares initial context the host provides for routes built from this builder. Repeated declarations must all be satisfied. @see {@link https://rest-rpc.vercel.app/docs/middleware#context} */
+	/** Declares initial context the host provides for routes built from this builder. Repeated declarations must all be satisfied. @see {@link https://better-rest.vercel.app/docs/middleware#context} */
 	$context<TValues extends object>(): BuilderFor<
 		ServerRouteBuilderKind<
 			ExtendContext<TInitial, TValues>,
@@ -253,7 +253,7 @@ export class ServerRouteBuilder<
  * @remarks Without `.response()`, responses are inferred from the handler. The
  * same route works with the Fetch and Node handlers.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/quickstart#define-routes}
+ * @see {@link https://better-rest.vercel.app/docs/quickstart#define-routes}
  */
 export const route: BuilderFor<
 	ServerRouteBuilderKind<DefaultContext, DefaultContext>,

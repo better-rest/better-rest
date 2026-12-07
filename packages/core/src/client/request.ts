@@ -19,7 +19,7 @@ import type { ClientRequestForDefinition } from "../contract/request.ts";
  * Fetch options of a route call, passed as its `fetchOptions`. The route and
  * the request set the method, body and headers.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/client/fetch-client#fetch-options}
+ * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#fetch-options}
  */
 export type FetchOptions = Omit<RequestInit, "method" | "body" | "headers">;
 
@@ -31,7 +31,7 @@ export type ClientFetchOptions = Omit<FetchOptions, "signal">;
  * fetch options, such as `cache` or a runtime's own options, it also receives
  * them as the second argument, as `fetch` does.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/client/fetch-client#custom-fetch}
+ * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#custom-fetch}
  */
 export type FetchLike = (
 	request: Request,
@@ -77,7 +77,7 @@ type ClientHeaderKeys<TClientHeaders extends ClientHeaders> = {
  * the same result. Pass a client or route tree to infer a tree of request
  * types.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/client/fetch-client#type-helpers}
+ * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#type-helpers}
  */
 export type InferClientRequest<
 	T extends ClientTypeSource,
@@ -85,7 +85,7 @@ export type InferClientRequest<
 > = T extends (...args: infer TArgs) => Promise<unknown>
 	? // An omittable request is optional in the call, which adds `undefined`.
 		WithoutFetchOptions<Exclude<TArgs[0], undefined>>
-	: T extends { readonly "~restrpc": infer TRoute extends RouteDefinition }
+	: T extends { readonly "~betterrest": infer TRoute extends RouteDefinition }
 		? ClientRequestForDefinition<TRoute, ClientHeaderKeys<TClientHeaders>>
 		: {
 				[K in keyof T]: T[K] extends ClientTypeSource

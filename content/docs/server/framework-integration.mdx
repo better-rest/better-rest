@@ -3,8 +3,8 @@ title: Framework Integration
 description: Serve routes from Hono, Express or another framework.
 ---
 
-Import from `@rest-rpc/server` for frameworks built on Fetch `Request`, such
-as Hono, and from `@rest-rpc/server/node` for ones built on Node's
+Import from `@better-rest/server` for frameworks built on Fetch `Request`, such
+as Hono, and from `@better-rest/server/node` for ones built on Node's
 `IncomingMessage`, such as Express and Fastify.
 
 ## Route Handlers
@@ -18,7 +18,7 @@ to apply its middleware per route:
 
 ```ts server.ts
 import { Hono } from "hono";
-import { createRouteHandlers } from "@rest-rpc/server";
+import { createRouteHandlers } from "@better-rest/server";
 import { router } from "./router.ts";
 
 const app = new Hono();
@@ -35,7 +35,7 @@ for (const route of createRouteHandlers(router)) {
 
 ```ts server.ts
 import express from "express";
-import { createRouteHandlers } from "@rest-rpc/server/node";
+import { createRouteHandlers } from "@better-rest/server/node";
 import { router } from "./router.ts";
 
 const app = express();
@@ -82,7 +82,7 @@ whose method no route at its path uses:
 
 ```ts server.ts
 import { Hono } from "hono";
-import { createCatchAllHandler } from "@rest-rpc/server";
+import { createCatchAllHandler } from "@better-rest/server";
 import { router } from "./router.ts";
 
 const app = new Hono();
@@ -102,7 +102,7 @@ app.all("/api/*", async (c) => {
 
 ```ts server.ts
 import express from "express";
-import { createCatchAllHandler } from "@rest-rpc/server/node";
+import { createCatchAllHandler } from "@better-rest/server/node";
 import { router } from "./router.ts";
 
 const app = express();

@@ -19,7 +19,7 @@ import { mapContractRoutes } from "./traversal.ts";
  *
  * @example
  * ```ts
- * import { extractContract } from "@rest-rpc/core";
+ * import { extractContract } from "@better-rest/core";
  * import { router } from "./router.ts";
  *
  * export function getContract() {
@@ -27,13 +27,13 @@ import { mapContractRoutes } from "./traversal.ts";
  * }
  * ```
  *
- * @see {@link https://rest-rpc.vercel.app/docs/client/contract-extraction}
+ * @see {@link https://better-rest.vercel.app/docs/client/contract-extraction}
  */
 export function extractContract<const TRouter extends Contract>(
 	router: TRouter,
 ): TRouter {
 	return mapContractRoutes(router, (route, routePath) => ({
-		"~restrpc": {
+		"~betterrest": {
 			method: route.method,
 			path: resolveRoutePath(route, routePath),
 			...(route.request?.body && { request: { body: [] } }),
@@ -74,8 +74,8 @@ const assertExtractedContract = (value: unknown, keys: string[]): void => {
 	if (!isObject(value)) {
 		throw new TypeError(`Expected an extracted contract${at}.`);
 	}
-	if ("~restrpc" in value) {
-		if (!isExtractedRoute(value["~restrpc"])) {
+	if ("~betterrest" in value) {
+		if (!isExtractedRoute(value["~betterrest"])) {
 			throw new TypeError(
 				`Expected an extracted route with a method, path and responses${at}.`,
 			);
@@ -97,14 +97,14 @@ const assertExtractedContract = (value: unknown, keys: string[]): void => {
  *
  * @example
  * ```ts
- * import { contractFromJson, createClient } from "@rest-rpc/core";
+ * import { contractFromJson, createClient } from "@better-rest/core";
  * import type { router } from "./router";
  * import json from "./contract.json";
  *
  * export const client = createClient(contractFromJson<typeof router>(json));
  * ```
  *
- * @see {@link https://rest-rpc.vercel.app/docs/client/contract-extraction#without-a-macro}
+ * @see {@link https://better-rest.vercel.app/docs/client/contract-extraction#without-a-macro}
  */
 export function contractFromJson<TRouter extends Contract>(
 	json: unknown,

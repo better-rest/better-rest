@@ -100,7 +100,7 @@ body::before {
 }
 
 /* The header's GitHub link (navigation.actions) as an icon button like search and the theme toggle. The label stays as the link's accessible name. */
-[data-blume-header] a[href="https://github.com/simoalanne/rest-rpc"] {
+[data-blume-header] a[href="https://github.com/better-rest/better-rest"] {
 	display: inline-flex;
 	width: 2.25rem;
 	height: 2.25rem;
@@ -112,7 +112,8 @@ body::before {
 	justify-content: center;
 }
 
-[data-blume-header] a[href="https://github.com/simoalanne/rest-rpc"]::before {
+[data-blume-header]
+	a[href="https://github.com/better-rest/better-rest"]::before {
 	content: "";
 	width: 18px;
 	height: 18px;
@@ -121,7 +122,7 @@ body::before {
 		center / contain no-repeat;
 }
 
-[data-blume-header] a[href="https://github.com/simoalanne/rest-rpc"]:hover {
+[data-blume-header] a[href="https://github.com/better-rest/better-rest"]:hover {
 	background: var(--blume-muted);
 	color: var(--blume-foreground);
 }

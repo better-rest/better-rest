@@ -14,20 +14,20 @@ export type RouteMeta = object;
 
 /**
  * The default route metadata shape, which `.meta()` values must match. Augment
- * this interface with `declare module "@rest-rpc/core"`, or with
- * `declare module "@rest-rpc/server"` in server code. While it has no keys,
+ * this interface with `declare module "@better-rest/core"`, or with
+ * `declare module "@better-rest/server"` in server code. While it has no keys,
  * declare a shape with `$meta()` before calling `.meta()`.
  *
  * @default {}
  *
- * @see {@link https://rest-rpc.vercel.app/docs/middleware#metadata}
+ * @see {@link https://better-rest.vercel.app/docs/middleware#metadata}
  */
 export interface DefaultMeta {}
 
 /**
  * The OpenAPI operation fields of a route, set with `.openAPI()`.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/tooling/openapi#describe-routes}
+ * @see {@link https://better-rest.vercel.app/docs/tooling/openapi#describe-routes}
  */
 export type OpenApiRouteOptions = {
 	/** A short summary of what the operation does. */
@@ -68,7 +68,7 @@ export type RouteErrors = {
  * The definition of one route: its method, path, schemas, responses, errors
  * and metadata.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/route-builder}
+ * @see {@link https://better-rest.vercel.app/docs/route-builder}
  */
 export type RouteDefinition = {
 	/**

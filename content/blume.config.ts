@@ -8,25 +8,25 @@ import {
 } from "./benchmarks.ts";
 import { accent, codeThemes } from "./code-theme.ts";
 
-const releases = "https://github.com/simoalanne/rest-rpc/releases";
+const releases = "https://github.com/better-rest/better-rest/releases";
 
 // The comparison page's benchmark results, fetched from GitHub once per build.
 const benchmarks = await loadBenchmarks();
 
 export default defineConfig({
-	title: "rest-rpc",
+	title: "better-rest",
 	description: "Type-safe REST APIs, for developers and agents",
 	logo: {
 		image: "/icon.svg",
-		text: "rest-rpc",
+		text: "better-rest",
 	},
-	deployment: vercel({ site: "https://rest-rpc.vercel.app" }),
+	deployment: vercel({ site: "https://better-rest.vercel.app" }),
 	agents: {
 		mcp: {
 			enabled: true,
 			route: "/mcp",
 			instructions:
-				"Use this server to search and read the latest rest-rpc documentation. Start with search_docs, then read relevant pages with get_page before answering API usage questions.",
+				"Use this server to search and read the latest better-rest documentation. Start with search_docs, then read relevant pages with get_page before answering API usage questions.",
 		},
 		// <BenchmarkResults> as Markdown, for the page's `.md` copy and agents.
 		markdownComponents: {
@@ -54,8 +54,8 @@ export default defineConfig({
 		indexing: { includeCodeBlocks: true },
 	},
 	github: {
-		owner: "simoalanne",
-		repo: "rest-rpc",
+		owner: "better-rest",
+		repo: "better-rest",
 	},
 	navigation: {
 		// The header links the repository, so the footer doesn't.
@@ -63,7 +63,7 @@ export default defineConfig({
 		sidebar: { display: "group" },
 		// theme.css draws this as an icon button.
 		actions: [
-			{ label: "GitHub", href: "https://github.com/simoalanne/rest-rpc" },
+			{ label: "GitHub", href: "https://github.com/better-rest/better-rest" },
 		],
 		tabs: [{ label: "Docs", path: "/docs", href: "/docs" }],
 	},
@@ -74,7 +74,10 @@ export default defineConfig({
 			{ label: "Cheatsheet", href: "/docs/cheatsheet" },
 			{ label: "Releases", href: releases },
 			{ label: "llms.txt", href: "/llms.txt" },
-			{ label: "npm", href: "https://www.npmjs.com/package/@rest-rpc/server" },
+			{
+				label: "npm",
+				href: "https://www.npmjs.com/package/@better-rest/server",
+			},
 		],
 	},
 	theme: {

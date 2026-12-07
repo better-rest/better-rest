@@ -3,7 +3,7 @@ import {
 	type,
 	type InferClientError,
 	type InferClientResponse,
-} from "@rest-rpc/core";
+} from "@better-rest/core";
 import { call, type CallInput } from "./call.ts";
 import {
 	RequestValidationFailed,

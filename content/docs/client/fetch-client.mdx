@@ -4,7 +4,7 @@ description: Call your routes over HTTP with a typed client.
 ---
 
 ```ts client.ts
-import { createClient } from "@rest-rpc/core";
+import { createClient } from "@better-rest/core";
 import { getContract } from "./contract.ts" with { type: "macro" };
 
 export const client = createClient(getContract(), {
@@ -140,7 +140,7 @@ refreshing credentials. The interceptors below retry with a refreshed token
 after a `401`, and abort a call that takes too long:
 
 ```ts
-import { clientInterceptor, createClient } from "@rest-rpc/core";
+import { clientInterceptor, createClient } from "@better-rest/core";
 
 const refreshOn401 = clientInterceptor(async ({ request, next, route }) => {
 	const response = await next(request.clone()); // a body can only be sent once
@@ -195,7 +195,10 @@ schema whose input doesn't accept its own output, such as
 ## Type Helpers
 
 ```ts
-import type { InferClientRequest, InferClientResponse } from "@rest-rpc/core";
+import type {
+	InferClientRequest,
+	InferClientResponse,
+} from "@better-rest/core";
 
 type UpdatePostRequest = InferClientRequest<typeof client.posts.update>;
 type GetPostResponse = InferClientResponse<typeof client.posts.get>;

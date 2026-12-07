@@ -11,7 +11,7 @@ be any Standard Schema, such as Zod, Valibot or ArkType.
 ## Defaults
 
 ```ts
-import { route } from "@rest-rpc/server";
+import { route } from "@better-rest/server";
 import * as z from "zod";
 
 const create = route
@@ -233,7 +233,7 @@ type HandlerArgs = {
 To use the native request, put it in the
 [context](/docs/middleware#context).
 
-Outside handlers, read a route's definition from `get["~restrpc"]`. A route
+Outside handlers, read a route's definition from `get["~betterrest"]`. A route
 without a path gets its path from its keys in the route tree when the tree is
 served or passed to a client. Until then, its `path` is `undefined`.
 
@@ -243,7 +243,7 @@ To write a handler or a service separately from its route, infer its types
 from the route before `.handler()`:
 
 ```ts twoslash
-import { route, type InferServerHandler } from "@rest-rpc/server";
+import { route, type InferServerHandler } from "@better-rest/server";
 import * as z from "zod";
 
 const postSchema = z.object({

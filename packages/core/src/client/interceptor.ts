@@ -25,7 +25,7 @@ export type InterceptedRoute = RouteDefinition & {
  * except the last. Interceptors run before the response is decoded, so they
  * see error responses too.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/client/fetch-client#interceptors}
+ * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#interceptors}
  */
 export type ClientInterceptor = (args: {
 	/** The request to send, with the call's signal. */
@@ -49,7 +49,7 @@ export type ClientInterceptor = (args: {
  * });
  * ```
  *
- * @see {@link https://rest-rpc.vercel.app/docs/client/fetch-client#interceptors}
+ * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#interceptors}
  */
 export function clientInterceptor(
 	interceptor: ClientInterceptor,

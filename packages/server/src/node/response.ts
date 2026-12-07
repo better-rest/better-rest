@@ -1,4 +1,4 @@
-import type { BodyCodecRegistry } from "@rest-rpc/core/codecs";
+import type { BodyCodecRegistry } from "@better-rest/core/codecs";
 import type { OutgoingHttpHeaders, ServerResponse } from "node:http";
 import { pipeline } from "node:stream/promises";
 import type { HttpRouteResult } from "../pipeline/handleHttpRoute.ts";

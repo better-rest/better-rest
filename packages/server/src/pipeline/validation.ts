@@ -1,12 +1,12 @@
 import type {
 	ResponseHeadersSchema,
 	RouteDefinition,
-} from "@rest-rpc/core/contract";
+} from "@better-rest/core/contract";
 import {
 	type StandardSchemaV1,
 	validateStandardSchema,
-} from "@rest-rpc/core/standard-schema";
-import type { MaybePromise } from "@rest-rpc/core/utils";
+} from "@better-rest/core/standard-schema";
+import type { MaybePromise } from "@better-rest/core/utils";
 import { allMaybePromise, mapMaybePromise } from "./maybePromise.ts";
 import { isSseServerEvent } from "./sse.ts";
 import {

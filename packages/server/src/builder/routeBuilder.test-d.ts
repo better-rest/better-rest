@@ -6,8 +6,8 @@ import {
 	type InferClientError,
 	type InferClientResponse,
 	type RouteError,
-} from "@rest-rpc/core";
-import type { ServerResponse } from "@rest-rpc/core/contract";
+} from "@better-rest/core";
+import type { ServerResponse } from "@better-rest/core/contract";
 import { respond } from "../pipeline/respond.ts";
 import { sseEvent } from "../pipeline/sse.ts";
 import type { DefaultContext, ExtendContext } from "./context.ts";
@@ -73,7 +73,7 @@ describe("routeBuilder types", () => {
 		expectTypeOf<
 			InferServerHandler<typeof tree>["users"]["get"]
 		>().toEqualTypeOf<
-			RouteHandler<(typeof definition)["~restrpc"], DefaultContext>
+			RouteHandler<(typeof definition)["~betterrest"], DefaultContext>
 		>();
 	});
 
@@ -101,7 +101,7 @@ describe("routeBuilder types", () => {
 			.get("/:id")
 			.params(type<{ id: string }>())
 			.response(type<string>());
-		type Route = (typeof defined)["~restrpc"];
+		type Route = (typeof defined)["~betterrest"];
 		expectTypeOf<InferServerRequest<typeof defined>>().toEqualTypeOf<
 			RouteRequest<Route, DefaultContext>
 		>();
@@ -223,16 +223,16 @@ describe("route errors", () => {
 			.use(readUser)
 			.get("/")
 			.handler(({ context }) => context.user);
-		expectTypeOf<InitialContextOf<(typeof added)["~restrpc"]>>().toEqualTypeOf<
-			ExtendContext<DefaultContext, { user: string }>
-		>();
+		expectTypeOf<
+			InitialContextOf<(typeof added)["~betterrest"]>
+		>().toEqualTypeOf<ExtendContext<DefaultContext, { user: string }>>();
 		const injected = route
 			.use(({ next }) => next({ context: { user: "1" } }))
 			.use(readUser)
 			.get("/")
 			.handler(() => "ok");
 		expectTypeOf<
-			InitialContextOf<(typeof injected)["~restrpc"]>
+			InitialContextOf<(typeof injected)["~betterrest"]>
 		>().toEqualTypeOf<DefaultContext>();
 		implement({ get: route.get("/").response(type<string>()) })
 			.use(timing)
@@ -332,7 +332,9 @@ describe("implicit response inference", () => {
 		const empty = route
 			.get("/")
 			.handler(() => respond(undefined, { status: 204 }));
-		expectTypeOf<ServerResponse<(typeof empty)["~restrpc"]>>().toEqualTypeOf<{
+		expectTypeOf<
+			ServerResponse<(typeof empty)["~betterrest"]>
+		>().toEqualTypeOf<{
 			status: 204;
 		}>();
 		expectTypeOf<
@@ -358,7 +360,7 @@ describe("implicit response inference", () => {
 			}
 		>();
 		expectTypeOf<
-			ServerResponse<(typeof custom)["~restrpc"]>["headers"]
+			ServerResponse<(typeof custom)["~betterrest"]>["headers"]
 		>().toEqualTypeOf<{
 			readonly count: 2;
 			readonly enabled: true;

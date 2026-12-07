@@ -4,8 +4,8 @@ import {
 	normalizeMediaType,
 	type BodyCodecRegistry,
 	type BodyValue,
-} from "@rest-rpc/core/codecs";
-import type { MaybePromise } from "@rest-rpc/core/utils";
+} from "@better-rest/core/codecs";
+import type { MaybePromise } from "@better-rest/core/utils";
 import type { HttpRouteResult } from "./handleHttpRoute.ts";
 import { mapMaybePromise } from "./maybePromise.ts";
 import type { ErrorResponse } from "./asRouteError.ts";

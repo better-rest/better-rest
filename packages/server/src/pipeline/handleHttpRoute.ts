@@ -1,8 +1,8 @@
-import { isAsyncIterable, normalizeMediaType } from "@rest-rpc/core/codecs";
+import { isAsyncIterable, normalizeMediaType } from "@better-rest/core/codecs";
 import type {
 	ResponseDefinition,
 	RouteDefinition,
-} from "@rest-rpc/core/contract";
+} from "@better-rest/core/contract";
 import type { RuntimeRouteHandler } from "../builder/routeBuilder.types.ts";
 import type { RuntimeImplementation } from "../routing/match.ts";
 import {
@@ -16,7 +16,7 @@ import { invokeWithMiddleware } from "../builder/middleware.ts";
 import { isResponseEnvelope, respond, type RespondOptions } from "./respond.ts";
 import { fromRawEnvelope } from "./rawResponse.ts";
 import { sseBody, type SseOptions } from "./sse.ts";
-import type { MaybePromise } from "@rest-rpc/core/utils";
+import type { MaybePromise } from "@better-rest/core/utils";
 import { allMaybePromise, mapMaybePromise } from "./maybePromise.ts";
 
 /** Inputs needed to invoke one route handler with decoded request segments. */

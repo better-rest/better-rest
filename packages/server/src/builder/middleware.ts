@@ -1,4 +1,4 @@
-import type { MaybePromise } from "@rest-rpc/core/utils";
+import type { MaybePromise } from "@better-rest/core/utils";
 import { toRawEnvelope } from "../pipeline/rawResponse.ts";
 import { isResponseEnvelope, respond } from "../pipeline/respond.ts";
 import type { RuntimeRouteHandler } from "./routeBuilder.types.ts";

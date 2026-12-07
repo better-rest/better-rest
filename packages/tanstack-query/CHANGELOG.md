@@ -1,4 +1,4 @@
-# @rest-rpc/tanstack-query
+# @better-rest/tanstack-query
 
 ## 0.9.2
 

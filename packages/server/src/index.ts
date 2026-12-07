@@ -100,7 +100,7 @@ export {
 	textCodec,
 	type,
 	urlEncodedCodec,
-} from "@rest-rpc/core";
+} from "@better-rest/core";
 export type {
 	AbsolutePath,
 	ClientFor,
@@ -137,7 +137,7 @@ export type {
 	SseEvent,
 	SseFormat,
 	SseResponse,
-} from "@rest-rpc/core";
+} from "@better-rest/core";
 export {
 	createToolsFromRoutes,
 	type AgentTool,

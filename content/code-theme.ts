@@ -89,7 +89,7 @@ const codeTheme = (name: string, type: "light" | "dark", c: Palette) => ({
 });
 
 export const codeThemes = {
-	light: codeTheme("rest-rpc-light", "light", {
+	light: codeTheme("better-rest-light", "light", {
 		background: "#FFFFFF",
 		text: "#1C2421",
 		comment: "#7A8781",
@@ -97,7 +97,7 @@ export const codeThemes = {
 		name: "#15795A",
 		string: "#A8501F",
 	}),
-	dark: codeTheme("rest-rpc-dark", "dark", {
+	dark: codeTheme("better-rest-dark", "dark", {
 		background: "#0E1211",
 		text: "#E4EAE7",
 		comment: "#6B7873",

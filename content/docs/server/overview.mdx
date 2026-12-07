@@ -15,7 +15,7 @@ Routes are the same however you serve them, so you can switch later:
     register each route on the framework's router, so its middleware can
     apply per route.
 
-Use a rest-rpc route when something uses what it declares, such as a typed
+Use a better-rest route when something uses what it declares, such as a typed
 client or an [OpenAPI](/docs/tooling/openapi) document. The runtime or the
 framework can serve pages, files and other libraries' handlers next to the
 app.
@@ -26,7 +26,7 @@ app.
 <Tab title="Bun, Deno, Workers">
 
 ```ts server.ts
-import { createApp } from "@rest-rpc/server";
+import { createApp } from "@better-rest/server";
 import { router } from "./router.ts";
 
 export default createApp(router);
@@ -37,7 +37,7 @@ export default createApp(router);
 
 ```ts server.ts
 import { createServer } from "node:http";
-import { createApp } from "@rest-rpc/server/node";
+import { createApp } from "@better-rest/server/node";
 import { router } from "./router.ts";
 
 createServer(createApp(router)).listen(3000);
@@ -77,7 +77,7 @@ interceptors and middleware don't run for them.
 
 ### Node
 
-`createApp` from `@rest-rpc/server/node` returns a request listener for
+`createApp` from `@better-rest/server/node` returns a request listener for
 `http.createServer()` or `https.createServer()`.
 
 ## Options

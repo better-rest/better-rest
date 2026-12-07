@@ -1,4 +1,4 @@
-import { route, sse, sseEvent } from "@rest-rpc/server";
+import { route, sse, sseEvent } from "@better-rest/server";
 import * as z from "zod";
 
 const notification = z.object({

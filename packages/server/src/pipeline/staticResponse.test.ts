@@ -1,4 +1,4 @@
-import type { StandardSchemaV1 } from "@rest-rpc/core/standard-schema";
+import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import { route } from "../builder/routeBuilder.ts";
 import { createRouteHandlers } from "../fetch/createRouteHandlers.ts";
 

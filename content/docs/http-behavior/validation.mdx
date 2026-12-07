@@ -8,8 +8,8 @@ Valibot or ArkType. A schema has an input type and an output type, and each
 side of a route sees one of them:
 
 ```ts twoslash
-import { createClient } from "@rest-rpc/core";
-import { route } from "@rest-rpc/server";
+import { createClient } from "@better-rest/core";
+import { route } from "@better-rest/server";
 import * as z from "zod";
 const post = z.object({ id: z.string(), title: z.string(), body: z.string() });
 declare function listPosts(page: number): {
@@ -81,7 +81,7 @@ already types correctly. A contract route, for example, needs a response, and
 a server that returns rows from a typed ORM doesn't need them checked again:
 
 ```ts contract.ts
-import { route, type } from "@rest-rpc/core";
+import { route, type } from "@better-rest/core";
 
 const get = route.get("/posts/:id").response(type<Post>());
 ```

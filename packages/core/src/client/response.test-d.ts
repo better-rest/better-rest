@@ -123,7 +123,7 @@ describe("client response inference", () => {
 
 	it("keeps non-literal statuses", () => {
 		type Wide = {
-			readonly "~restrpc": {
+			readonly "~betterrest": {
 				method: "GET";
 				path: "/";
 				responses: {

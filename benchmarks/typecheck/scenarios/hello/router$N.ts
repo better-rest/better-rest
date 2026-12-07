@@ -1,4 +1,4 @@
-import { route, type as schema } from "@rest-rpc/server";
+import { route, type as schema } from "@better-rest/server";
 
 export const router$N = {
 	procedure1: route

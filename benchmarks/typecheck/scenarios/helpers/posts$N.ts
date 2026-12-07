@@ -3,7 +3,7 @@ import {
 	type InferServerHandler,
 	type InferServerRequest,
 	type InferServerResponse,
-} from "@rest-rpc/server";
+} from "@better-rest/server";
 import * as z from "zod";
 
 const input = z.object({

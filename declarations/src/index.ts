@@ -3,7 +3,7 @@ import {
 	createClient,
 	extractContract,
 	route as contractRoute,
-} from "@rest-rpc/core";
+} from "@better-rest/core";
 import {
 	createRouteHandlers,
 	createApp,
@@ -17,9 +17,9 @@ import {
 	routeError,
 	sse,
 	type,
-} from "@rest-rpc/server";
-import * as node from "@rest-rpc/server/node";
-import { createTanstackQueryUtils } from "@rest-rpc/tanstack-query";
+} from "@better-rest/server";
+import * as node from "@better-rest/server/node";
+import { createTanstackQueryUtils } from "@better-rest/tanstack-query";
 
 const Unauthorized = routeError("UNAUTHORIZED", { status: 401 });
 const schema = type<{ name: string }>();

@@ -1,4 +1,4 @@
-import { createApp, respond, route, type } from "@rest-rpc/server";
+import { createApp, respond, route, type } from "@better-rest/server";
 import * as z from "zod";
 import { fetchStacks, stackName } from "./interceptors.ts";
 

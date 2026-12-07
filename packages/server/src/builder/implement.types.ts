@@ -1,5 +1,5 @@
-import type { Contract, RouteDefinition } from "@rest-rpc/core/contract";
-import type { EmptyObject, MaybePromise } from "@rest-rpc/core/utils";
+import type { Contract, RouteDefinition } from "@better-rest/core/contract";
+import type { EmptyObject, MaybePromise } from "@better-rest/core/utils";
 import type { HandlerMethodFor, StaticMethodFor } from "./routeBuilder.ts";
 import type {
 	AnyReusableMiddleware,
@@ -16,7 +16,7 @@ import type {
 } from "./routeBuilder.types.ts";
 import type { ExtendContext } from "./context.ts";
 
-type ContractRoute = { readonly "~restrpc": RouteDefinition };
+type ContractRoute = { readonly "~betterrest": RouteDefinition };
 
 // The root of an implementer tree has `use()` and `$context()`, so the
 // contract's top-level keys can't use them.
@@ -55,27 +55,27 @@ export type ContractImplementerLeaf<
 	TContext extends object = TInitial,
 	TStatic extends boolean = true,
 > = {
-	readonly "~restrpc": TContract["~restrpc"] &
+	readonly "~betterrest": TContract["~betterrest"] &
 		ContextFields<TInitial, TContext>;
-} & (HasResponse<TContract["~restrpc"]> extends true
-	? HandlerMethodFor<TContract["~restrpc"], TInitial, TContext> &
+} & (HasResponse<TContract["~betterrest"]> extends true
+	? HandlerMethodFor<TContract["~betterrest"], TInitial, TContext> &
 			(TStatic extends true
-				? IsStaticRoute<TContract["~restrpc"]> extends true
-					? StaticMethodFor<TContract["~restrpc"], TInitial, TContext>
+				? IsStaticRoute<TContract["~betterrest"]> extends true
+					? StaticMethodFor<TContract["~betterrest"], TInitial, TContext>
 					: EmptyObject
 				: EmptyObject)
 	: MissingResponse) & {
-		/** Declares initial context the host provides for this implementation. Repeated declarations must all be satisfied. @see {@link https://rest-rpc.vercel.app/docs/middleware#context} */
+		/** Declares initial context the host provides for this implementation. Repeated declarations must all be satisfied. @see {@link https://better-rest.vercel.app/docs/middleware#context} */
 		$context<TValues extends object>(): ContractImplementerLeaf<
 			TContract,
 			ExtendContext<TInitial, TValues>,
 			ExtendContext<TContext, TValues>,
 			TStatic
 		>;
-		/** Wraps this contract leaf with middleware. @see {@link https://rest-rpc.vercel.app/docs/middleware} */
+		/** Wraps this contract leaf with middleware. @see {@link https://better-rest.vercel.app/docs/middleware} */
 		use<TResult extends MaybePromise<MiddlewareResponse>>(
 			middleware: (
-				request: MiddlewareRequest<TContract["~restrpc"], TContext>,
+				request: MiddlewareRequest<TContract["~betterrest"], TContext>,
 			) => TResult,
 		): ContractImplementerLeaf<
 			TContract,
@@ -83,13 +83,13 @@ export type ContractImplementerLeaf<
 			ContextAfterInline<TContext, Awaited<TResult>>,
 			false
 		>;
-		/** Wraps this contract leaf with middleware defined with `route.middleware()`. @see {@link https://rest-rpc.vercel.app/docs/middleware#reuse-middleware} */
+		/** Wraps this contract leaf with middleware defined with `route.middleware()`. @see {@link https://better-rest.vercel.app/docs/middleware#reuse-middleware} */
 		use<TMiddleware extends AnyReusableMiddleware>(
 			middleware: TMiddleware &
 				NoInfer<
 					(
 						request: MiddlewareRequest<
-							TContract["~restrpc"],
+							TContract["~betterrest"],
 							ContextAfterReusable<TContext, TMiddleware>
 						>,
 					) => unknown
@@ -121,7 +121,7 @@ export type ContractImplementerNode<
 
 // The union of the metadata shapes of the routes in a contract tree.
 type ContractMetaShape<TContract> = TContract extends ContractRoute
-	? MetaShapeOf<TContract["~restrpc"]>
+	? MetaShapeOf<TContract["~betterrest"]>
 	: {
 			[TKey in keyof TContract]: ContractMetaShape<TContract[TKey]>;
 		}[keyof TContract];
@@ -134,14 +134,14 @@ export type ImplementerRootMethods<
 	TMetaShape extends object = ContractMetaShape<TContract>,
 	TStatic extends boolean = true,
 > = {
-	/** Declares initial context the host provides for every route in this implementation tree. Repeated declarations must all be satisfied. @see {@link https://rest-rpc.vercel.app/docs/middleware#context} */
+	/** Declares initial context the host provides for every route in this implementation tree. Repeated declarations must all be satisfied. @see {@link https://better-rest.vercel.app/docs/middleware#context} */
 	$context<TValues extends object>(): ContractImplementerRoot<
 		TContract,
 		ExtendContext<TInitial, TValues>,
 		ExtendContext<TContext, TValues>,
 		TStatic
 	>;
-	/** Applies middleware to each route in this implementation tree. @see {@link https://rest-rpc.vercel.app/docs/middleware} */
+	/** Applies middleware to each route in this implementation tree. @see {@link https://better-rest.vercel.app/docs/middleware} */
 	use<TResult extends MaybePromise<MiddlewareResponse>>(
 		middleware: (
 			request: ReusableMiddlewareRequest<RequestFields, TContext, TMetaShape>,
@@ -152,7 +152,7 @@ export type ImplementerRootMethods<
 		ContextAfterInline<TContext, Awaited<TResult>>,
 		false
 	>;
-	/** Applies middleware defined with `route.middleware()` to each route in this implementation tree. @see {@link https://rest-rpc.vercel.app/docs/middleware#reuse-middleware} */
+	/** Applies middleware defined with `route.middleware()` to each route in this implementation tree. @see {@link https://better-rest.vercel.app/docs/middleware#reuse-middleware} */
 	use<TMiddleware extends AnyReusableMiddleware>(
 		middleware: TMiddleware &
 			NoInfer<

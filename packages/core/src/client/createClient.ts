@@ -23,8 +23,8 @@ import type { ClientPromise } from "./safe.ts";
 /**
  * Infers the callable client operation for one defined route.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/client/fetch-client#type-helpers}
- * @see {@link https://rest-rpc.vercel.app/docs/client/fetch-client#call-routes}
+ * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#type-helpers}
+ * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#call-routes}
  */
 export type ClientRouteValue<
 	E extends RouteDefinition = RouteDefinition,
@@ -41,12 +41,12 @@ export type ClientRouteValue<
 /**
  * Infers the client tree for a contract.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/client/fetch-client#type-helpers}
+ * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#type-helpers}
  */
 export type ClientFor<
 	T extends Contract = Contract,
 	TClientHeaders extends ClientHeaders = Record<never, string>,
-> = T extends { readonly "~restrpc": infer TRoute extends RouteDefinition }
+> = T extends { readonly "~betterrest": infer TRoute extends RouteDefinition }
 	? ClientRouteValue<TRoute, TClientHeaders>
 	: {
 			[K in keyof T]: T[K] extends Contract
@@ -60,7 +60,7 @@ export type ClientFor<
  * @remarks A defined header that `headers` sets becomes optional in calls. A
  * call's `fetchOptions` override `fetchOptions`.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/client/fetch-client#client-options}
+ * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#client-options}
  */
 export type CreateClientOptions<
 	TClientHeaders extends ClientHeaders = Record<never, string>,
@@ -135,7 +135,7 @@ const toOrigin = (origin: string) => {
 /**
  * Creates a typed fetch client whose shape mirrors a contract.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/client/fetch-client}
+ * @see {@link https://better-rest.vercel.app/docs/client/fetch-client}
  */
 export function createClient<
 	TContract extends Contract,

@@ -6,16 +6,16 @@ sidebar:
 ---
 
 This guide builds two routes with Bun and Zod. The same code runs on Deno and
-Cloudflare Workers. On Node, import `createApp` from `@rest-rpc/server/node`.
+Cloudflare Workers. On Node, import `createApp` from `@better-rest/server/node`.
 
 ```package-install
-npm i @rest-rpc/core @rest-rpc/server zod
+npm i @better-rest/core @better-rest/server zod
 ```
 
 ## Define Routes
 
 ```ts router.ts
-import { route } from "@rest-rpc/server";
+import { route } from "@better-rest/server";
 import * as z from "zod";
 
 type Post = { id: string; title: string; body: string };
@@ -54,7 +54,7 @@ with its type.
 ## Serve Them
 
 ```ts server.ts
-import { createApp } from "@rest-rpc/server";
+import { createApp } from "@better-rest/server";
 import { router } from "./router.ts";
 
 export default createApp(router);
@@ -69,7 +69,7 @@ The client needs the routes' types and paths. `extractContract()` runs as a
 bundle gets them as plain data, without the server code:
 
 ```ts contract.ts
-import { extractContract } from "@rest-rpc/core";
+import { extractContract } from "@better-rest/core";
 import { router } from "./router.ts";
 
 export function getContract() {
@@ -78,7 +78,7 @@ export function getContract() {
 ```
 
 ```ts client.ts
-import { createClient, isDefinedError, safe } from "@rest-rpc/core";
+import { createClient, isDefinedError, safe } from "@better-rest/core";
 import { getContract } from "./contract.ts" with { type: "macro" };
 
 const client = createClient(getContract(), { origin: "http://localhost:3000" });

@@ -4,7 +4,7 @@ import {
 	type InferClientError,
 	type InferClientRequest,
 	type InferClientResponse,
-} from "@rest-rpc/core";
+} from "@better-rest/core";
 import { client } from "./client.ts";
 
 const posts = client.posts$N;

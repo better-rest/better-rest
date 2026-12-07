@@ -1,5 +1,5 @@
-import { raw, routeError, sse, type } from "@rest-rpc/core";
-import type { StandardSchemaV1 } from "@rest-rpc/core/standard-schema";
+import { raw, routeError, sse, type } from "@better-rest/core";
+import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import { route } from "../builder/routeBuilder.ts";
 import { createToolsFromRoutes, type ToolResult } from "./toolsFromRoutes.ts";
 

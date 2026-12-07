@@ -317,7 +317,7 @@ describe("operation", () => {
 			operationOf({ users: { list: list.openAPI({ operationId: "" }) } }),
 		).not.toHaveProperty("operationId");
 		expect(transformOperation).toHaveBeenCalledWith({
-			route: list["~restrpc"],
+			route: list["~betterrest"],
 			routePath: ["users", "list"],
 			operation: {
 				operationId: "users.list",

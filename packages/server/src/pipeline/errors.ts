@@ -1,14 +1,14 @@
-import { routeError, type } from "@rest-rpc/core";
-import { InternalServerError } from "@rest-rpc/core/contract";
+import { routeError, type } from "@better-rest/core";
+import { InternalServerError } from "@better-rest/core/contract";
 
 // Defined in core, since error constructors throw it for invalid data.
 export { InternalServerError };
-import type { StandardSchemaV1 } from "@rest-rpc/core/standard-schema";
+import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 
 /**
  * A Standard Schema issue from server request validation.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/http-behavior/validation#requests}
+ * @see {@link https://better-rest.vercel.app/docs/http-behavior/validation#requests}
  */
 export type ValidationIssue = StandardSchemaV1.Issue;
 
@@ -16,7 +16,7 @@ export type ValidationIssue = StandardSchemaV1.Issue;
  * Standard Schema validation issues grouped by HTTP request location, sent as
  * the `data` of `REQUEST_VALIDATION_FAILED` errors.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/errors#built-in-errors}
+ * @see {@link https://better-rest.vercel.app/docs/errors#built-in-errors}
  */
 export type RequestValidationIssues = {
 	body: readonly ValidationIssue[];
@@ -34,7 +34,7 @@ export type ResponseValidationLocation = "body" | "headers" | "stream" | "data";
  *
  * @remarks Add it to a route with `.error()` for the client to type it.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/errors#built-in-errors}
+ * @see {@link https://better-rest.vercel.app/docs/errors#built-in-errors}
  */
 export const RequestValidationFailed = routeError("REQUEST_VALIDATION_FAILED", {
 	status: 400,
@@ -47,7 +47,7 @@ export const RequestValidationFailed = routeError("REQUEST_VALIDATION_FAILED", {
  *
  * @remarks Add it to a route with `.error()` for the client to type it.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/errors#built-in-errors}
+ * @see {@link https://better-rest.vercel.app/docs/errors#built-in-errors}
  */
 export const MalformedRequestBody = routeError("MALFORMED_REQUEST_BODY", {
 	status: 400,
@@ -61,7 +61,7 @@ export const MalformedRequestBody = routeError("MALFORMED_REQUEST_BODY", {
  *
  * @remarks Add it to a route with `.error()` for the client to type it.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/errors#built-in-errors}
+ * @see {@link https://better-rest.vercel.app/docs/errors#built-in-errors}
  */
 export const UnsupportedMediaType = routeError("UNSUPPORTED_MEDIA_TYPE", {
 	status: 415,
@@ -74,7 +74,7 @@ export const UnsupportedMediaType = routeError("UNSUPPORTED_MEDIA_TYPE", {
  *
  * @remarks Add it to a route with `.error()` for the client to type it.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/errors#built-in-errors}
+ * @see {@link https://better-rest.vercel.app/docs/errors#built-in-errors}
  */
 export const NotFound = routeError("NOT_FOUND", {
 	status: 404,

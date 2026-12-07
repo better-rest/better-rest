@@ -186,7 +186,7 @@ const mapClientRoutes = (node: unknown, path: readonly unknown[]): unknown =>
  * TanStack Query adapter. Every node of the tree has `key()`, which matches
  * all of its queries, so `key` can't be a route or group name in the client.
  *
- * @see {@link https://rest-rpc.vercel.app/docs/client/tanstack-query}
+ * @see {@link https://better-rest.vercel.app/docs/client/tanstack-query}
  */
 export function createTanstackQueryUtils<TClient extends TanstackQueryClient>(
 	client: TClient & ReservedKeyCheck<TClient>,

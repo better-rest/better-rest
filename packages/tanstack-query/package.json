@@ -1,6 +1,6 @@
 {
 	"name": "@better-rest/tanstack-query",
-	"version": "0.9.2",
+	"version": "0.1.0",
 	"description": "TanStack Query options and query keys for better-rest clients.",
 	"keywords": [
 		"better-rest",

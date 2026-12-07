@@ -342,6 +342,14 @@ describe("route pipeline", () => {
 					.handler(() => "hello"),
 				201,
 			],
+			[
+				route
+					.get("/")
+					.response(type<number>(), { status: 201 })
+					.response(schema)
+					.handler(() => "hello"),
+				200,
+			],
 		] as const) {
 			const response = await send(implementation);
 			expect(response.status).toBe(status);

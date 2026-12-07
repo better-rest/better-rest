@@ -132,17 +132,28 @@ describe("routeBuilder types", () => {
 		empty.handler(() => respond(undefined, { status: 204 }));
 	});
 
-	it("requires envelopes when multiple responses are defined", () => {
+	it("returns the 200 body directly when multiple responses are defined", () => {
 		const defined = route
 			.get("/")
 			.response(type<string>())
 			.response(type<{ id: string }>(), { status: 201 });
+		defined.handler(() => "ok");
 		defined.handler(() => respond("ok"));
 		defined.handler(() => respond({ id: "new" }, { status: 201 }));
-		// @ts-expect-error Plain bodies are ambiguous between defined statuses.
-		defined.handler(() => "ok");
+		// @ts-expect-error A plain body is the 200 body.
+		defined.handler(() => ({ id: "new" }));
 		// @ts-expect-error Only status 200 is the default among several.
 		defined.handler(() => respond({ id: "new" }));
+	});
+
+	it("requires envelopes when multiple responses without 200 are defined", () => {
+		const defined = route
+			.post("/")
+			.response(type<{ id: string }>(), { status: 201 })
+			.response(type<{ queued: boolean }>(), { status: 202 });
+		defined.handler(() => respond({ id: "new" }, { status: 201 }));
+		// @ts-expect-error Plain bodies are ambiguous between defined statuses.
+		defined.handler(() => ({ id: "new" }));
 	});
 });
 

@@ -127,7 +127,8 @@ route
 - A response without a body takes only options: `.response()` or
   `.response({ status: 204 })`.
 - With one defined response, the handler can return the body directly. With
-  several, it returns `respond()` with one of their statuses.
+  several, it can return the `200` body directly, and returns `respond()` with
+  the status for the others.
 - The response sends the headers that its `headers` schema outputs, so
   `z.object()` sends only the ones it declares.
 

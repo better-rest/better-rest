@@ -209,15 +209,16 @@ type RespondResults<TRoute extends RouteDefinition> = {
 		: never;
 }[keyof TRoute["responses"]];
 
-// Handlers may return the body of a route's only defined response directly.
-type PlainResponseBody<TRoute extends RouteDefinition> =
-	IsUnion<DefinedStatus<TRoute>> extends true
-		? never
-		: TRoute["responses"][DefinedStatus<TRoute>] extends infer TResponse
-			? TResponse extends { body: unknown } | { sse: unknown }
-				? WithSseItems<ServerResponseBody<TResponse>>
-				: undefined | void
-			: never;
+// Handlers may return the body of the default status's response directly.
+type PlainResponseBody<TRoute extends RouteDefinition> = [
+	DefaultStatus<TRoute>,
+] extends [never]
+	? never
+	: TRoute["responses"][DefaultStatus<TRoute>] extends infer TResponse
+		? TResponse extends { body: unknown } | { sse: unknown }
+			? WithSseItems<ServerResponseBody<TResponse>>
+			: undefined | void
+		: never;
 
 // Routes defined with `raw()` describe every status, and return a `Response`.
 type HandlerResult<TRoute extends RouteDefinition> = MaybePromise<

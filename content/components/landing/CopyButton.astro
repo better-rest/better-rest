@@ -1,0 +1,83 @@
+---
+// A button that copies `text`, and shows a check for a moment after it does.
+// One delegated listener serves every button on the page.
+import Icon from "blume/components/Icon.astro";
+
+interface Props {
+	label: string;
+	text: string;
+}
+
+const { label, text } = Astro.props;
+---
+
+<button type="button" class="copy-button" aria-label={label} data-copy={text}>
+	<Icon name="check" size={14} class="copy-button-check" />
+	<Icon name="copy" size={14} class="copy-button-icon" />
+</button>
+
+<script>
+	const timers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
+
+	document.addEventListener("click", async (event) => {
+		const button = (event.target as Element | null)?.closest<HTMLElement>(
+			"[data-copy]",
+		);
+		if (!button) return;
+		try {
+			await navigator.clipboard.writeText(button.dataset.copy ?? "");
+		} catch {
+			return;
+		}
+		button.toggleAttribute("data-copied", true);
+		clearTimeout(timers.get(button));
+		timers.set(
+			button,
+			setTimeout(() => button.removeAttribute("data-copied"), 1500),
+		);
+	});
+</script>
+
+<style>
+	.copy-button {
+		position: relative;
+		display: inline-grid;
+		flex: none;
+		place-items: center;
+		width: 1.875rem;
+		height: 1.875rem;
+		border-radius: var(--blume-radius);
+		color: var(--blume-muted-foreground);
+		cursor: pointer;
+		transition:
+			background 0.15s,
+			color 0.15s;
+	}
+
+	.copy-button:hover {
+		background: var(--blume-muted);
+		color: var(--blume-foreground);
+	}
+
+	.copy-button :global(svg) {
+		grid-area: 1 / 1;
+		transition: transform 0.15s;
+	}
+
+	.copy-button :global(.copy-button-check) {
+		transform: scale(0);
+		color: var(--blume-accent);
+	}
+
+	.copy-button[data-copied] {
+		background: transparent;
+	}
+
+	.copy-button[data-copied] :global(.copy-button-check) {
+		transform: scale(1);
+	}
+
+	.copy-button[data-copied] :global(.copy-button-icon) {
+		transform: scale(0);
+	}
+</style>

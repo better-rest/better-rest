@@ -1,0 +1,56 @@
+---
+// Highlighted code for the landing page, with the docs' code themes and
+// notations. Blume's code styles and copy buttons apply only inside `.prose`,
+// which this page doesn't use, so the styles below give the block the same
+// look, and the docs' copy buttons never appear on it.
+import data from "blume:data";
+import { highlightCode } from "blume/markdown";
+
+interface Props {
+	code: string;
+	lang: string;
+	/** Wraps long lines, for prose such as a prompt. */
+	wrap?: boolean;
+}
+
+const { code, lang, wrap = false } = Astro.props;
+const html = await highlightCode(code, lang, {
+	icons: false,
+	themes: data.config.codeThemes,
+});
+---
+
+<div class:list={["landing-code", { "landing-code-wrap": wrap }]} set:html={html} />
+
+<style>
+	.landing-code :global(pre) {
+		margin: 0;
+		padding: 1rem 0;
+		background: transparent !important;
+		font-family: var(--blume-font-mono);
+		font-size: 0.8125rem;
+		line-height: 1.55;
+		tab-size: 2;
+	}
+
+	.landing-code :global(pre > code) {
+		display: block;
+		overflow-x: auto;
+		padding: 0 1.25rem;
+		scrollbar-width: thin;
+	}
+
+	.landing-code-wrap :global(pre > code) {
+		white-space: pre-wrap;
+	}
+
+	.landing-code :global(pre),
+	.landing-code :global(pre span) {
+		color: var(--shiki-light, var(--blume-foreground));
+	}
+
+	:global(:root[data-theme="dark"]) .landing-code :global(pre),
+	:global(:root[data-theme="dark"]) .landing-code :global(pre span) {
+		color: var(--shiki-dark, var(--blume-foreground));
+	}
+</style>

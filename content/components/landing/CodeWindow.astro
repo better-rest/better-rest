@@ -1,0 +1,48 @@
+---
+// A framed code block with a title bar, and a copy button when `copy` is set.
+import Code from "./Code.astro";
+import CopyButton from "./CopyButton.astro";
+
+interface Props {
+	code: string;
+	lang: string;
+	title: string;
+	/** The copy button's label. Without it, the window has no copy button. */
+	copy?: string;
+	wrap?: boolean;
+}
+
+const { code, lang, title, copy, wrap } = Astro.props;
+---
+
+<div class="code-window">
+	<div class="code-window-title">
+		<span>{title}</span>
+		{copy && <CopyButton label={copy} text={code} />}
+	</div>
+	<Code code={code} lang={lang} wrap={wrap} />
+</div>
+
+<style>
+	.code-window {
+		min-width: 0;
+		overflow: hidden;
+		border: 1px solid var(--blume-border);
+		border-radius: var(--blume-radius);
+		background: var(--blume-background);
+	}
+
+	.code-window-title {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		height: 2.75rem;
+		padding: 0 0.5rem 0 1rem;
+		border-bottom: 1px solid var(--blume-border);
+		font-family: var(--blume-font-mono);
+		font-size: 0.75rem;
+		font-weight: 500;
+		color: var(--blume-muted-foreground);
+	}
+</style>

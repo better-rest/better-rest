@@ -143,15 +143,9 @@ handler returned them.
 - **Inferred responses aren't validated.** Without `.response()`, the type is
   what the handler returns, and nothing checks it at runtime. Requiring a
   schema would mean writing a complex type twice, such as a row your ORM
-  already types, even when you know it's correct. Add `.response()` where
-  the runtime check or exact shape is worth it.
+  already types, even when you know it's correct.
 - **Disabled validation keeps the types.** With `disableRequestValidation` or
-  `disableResponseValidation`, types stay as if the schemas ran. They're an
-  escape hatch for special cases, or for debugging what goes over the wire.
-  To skip the runtime check on one response your own code already gets
-  right, define it with
-  [`type<T>()`](/docs/http-behavior/validation#types-without-validation)
-  instead.
+  `disableResponseValidation`, types stay as if the schemas ran.
 - **Extracted contracts have no schemas.** The client is fully typed, but it
   can't validate responses at runtime.
 

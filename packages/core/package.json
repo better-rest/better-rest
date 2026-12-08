@@ -18,7 +18,7 @@
 		"valibot",
 		"zod"
 	],
-	"homepage": "https://better-rest.vercel.app/docs",
+	"homepage": "https://better-rest.vercel.app",
 	"license": "MIT",
 	"repository": {
 		"type": "git",

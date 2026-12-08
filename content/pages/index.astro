@@ -202,10 +202,15 @@ const fits = [
 					<a class="landing-button landing-button-primary" href="/docs/quickstart">
 						Read the quickstart <Icon name="arrow-right" size={16} />
 					</a>
-					<a class="landing-button" href="/docs">Introduction</a>
+					<a class="landing-button" href="/docs/cheatsheet">Cheatsheet</a>
 				</div>
 			</div>
-			<div class="landing-prompt min-w-0"><CodeBlock lang="md" title="Prompt for a coding agent" code={samples.agentPrompt} /></div>
+			<div class="landing-prompt min-w-0" data-landing-copy={samples.agentPrompt}>
+				<CodeBlock lang="md" title="Prompt for a coding agent" code={samples.agentPrompt} />
+				<button type="button" aria-label="Copy the prompt">
+					<Icon name="copy" size={14} />
+				</button>
+			</div>
 		</section>
 	</div>
 </PageLayout>
@@ -320,21 +325,6 @@ const fits = [
 		color: var(--blume-foreground);
 	}
 
-	.landing-install button {
-		display: grid;
-		place-items: center;
-		width: 1.75rem;
-		height: 1.75rem;
-		border-radius: var(--blume-radius);
-		color: var(--blume-muted-foreground);
-		cursor: pointer;
-	}
-
-	.landing-install button:hover {
-		background: var(--blume-muted);
-		color: var(--blume-foreground);
-	}
-
 	/* The hero's two files overlap like stacked editor windows. */
 	.landing-stack {
 		display: grid;
@@ -363,8 +353,43 @@ const fits = [
 		border-radius: 0 !important;
 	}
 
+	.landing-prompt {
+		position: relative;
+	}
+
+	.landing-prompt :global(pre) {
+		margin: 0 !important;
+	}
+
 	.landing-prompt :global(pre code) {
 		white-space: pre-wrap;
+	}
+
+	/* PageLayout doesn't add Blume's copy buttons to code, so the prompt has its
+	   own, in the same place. */
+	.landing-prompt button {
+		position: absolute;
+		top: 0.5rem;
+		right: 0.75rem;
+		z-index: 2;
+		background: var(--blume-background);
+	}
+
+	.landing-install button,
+	.landing-prompt button {
+		display: grid;
+		place-items: center;
+		width: 1.875rem;
+		height: 1.875rem;
+		border-radius: var(--blume-radius);
+		color: var(--blume-muted-foreground);
+		cursor: pointer;
+	}
+
+	.landing-install button:hover,
+	.landing-prompt button:hover {
+		background: var(--blume-muted);
+		color: var(--blume-foreground);
 	}
 
 	/* Hairline grids: a 1px gap over the border color draws the rules. */

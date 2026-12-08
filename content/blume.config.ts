@@ -36,6 +36,8 @@ export default defineConfig({
 			},
 		},
 	},
+	// The landing page introduces the library, so the docs start at the quickstart.
+	redirects: [{ from: "/docs", to: "/docs/quickstart" }],
 	content: {
 		sources: [
 			filesystem({
@@ -65,12 +67,12 @@ export default defineConfig({
 		actions: [
 			{ label: "GitHub", href: "https://github.com/better-rest/better-rest" },
 		],
-		tabs: [{ label: "Docs", path: "/docs", href: "/docs" }],
+		tabs: [{ label: "Docs", path: "/docs", href: "/docs/quickstart" }],
 	},
 	footer: {
 		copyright: "MIT License",
 		links: [
-			{ label: "Docs", href: "/docs" },
+			{ label: "Docs", href: "/docs/quickstart" },
 			{ label: "Cheatsheet", href: "/docs/cheatsheet" },
 			{ label: "Releases", href: releases },
 			{ label: "llms.txt", href: "/llms.txt" },

@@ -113,11 +113,6 @@ type IncomingBody = {
 - On Node, it wraps the `IncomingMessage`, reads the stream when a codec asks
   for it, and decodes like Fetch does.
 
-:::warning
-On Node, a body a framework already parsed can't be read again. Pass it as
-the [`body` option](/docs/server/framework-integration#handle-options).
-:::
-
 ### Decoding
 
 When a route has a body schema:

@@ -30,11 +30,6 @@ const setup = (respond: () => Response) => {
 	return { fetch, queryUtils, client: new QueryClient() };
 };
 
-const eventStream = () =>
-	new Response('data: {"value":1}\n\ndata: {"value":2}\n\n', {
-		headers: { "content-type": "text/event-stream" },
-	});
-
 describe("createTanstackQueryUtils", () => {
 	it("mirrors the client tree in query and mutation keys", () => {
 		const { queryUtils } = setup(() => Response.json({}));
@@ -112,14 +107,7 @@ describe("createTanstackQueryUtils", () => {
 			"~infinite",
 			request,
 		]);
-		expect(queryUtils.events.streamedQueryKey()).toEqual([
-			"events",
-			"~streamed",
-		]);
 		expect(queryUtils.events.queryOptions().queryKey).toEqual(["events"]);
-		expect(queryUtils.events.streamedQueryOptions().queryKey).toEqual(
-			queryUtils.events.streamedQueryKey(),
-		);
 		expect(
 			queryUtils.users.list.infiniteQueryOptions({
 				request: skipToken,
@@ -179,7 +167,6 @@ describe("createTanstackQueryUtils", () => {
 				initialPageParam: 0,
 				getNextPageParam: () => undefined,
 			}),
-			queryUtils.events.streamedQueryOptions({ request: skipToken }),
 		]) {
 			expect(options.queryFn).toBe(skipToken);
 		}
@@ -225,23 +212,6 @@ describe("createTanstackQueryUtils", () => {
 		const [request] = fetch.mock.lastCall!;
 		expect(request).toMatchObject({ method: "POST", credentials: "include" });
 		expect(await request.text()).toBe(JSON.stringify({ name: "Ada" }));
-		client.clear();
-	});
-
-	it("accumulates streamed events and supports reducers", async () => {
-		const { queryUtils, client } = setup(eventStream);
-		expect(
-			await client.query(queryUtils.events.streamedQueryOptions()),
-		).toEqual([{ data: { value: 1 } }, { data: { value: 2 } }]);
-		expect(
-			await client.query(
-				queryUtils.events.streamedQueryOptions({
-					queryKey: ["sum"],
-					initialValue: 0,
-					reducer: (total, event) => total + event.data.value,
-				}),
-			),
-		).toBe(3);
 		client.clear();
 	});
 

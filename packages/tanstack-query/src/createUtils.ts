@@ -1,7 +1,6 @@
 import {
 	type MutationKey,
 	type QueryKey,
-	experimental_streamedQuery as streamedQuery,
 	skipToken,
 } from "@tanstack/query-core";
 import type {
@@ -19,10 +18,7 @@ type ClientRoute = (input?: object) => Promise<unknown>;
 
 type OptionsWithFetchOptions = Record<string, unknown> & {
 	fetchOptions?: FetchOptions;
-	initialValue?: unknown;
 	queryKey?: QueryKey;
-	reducer?: (acc: unknown, chunk: unknown) => unknown;
-	refetchMode?: "append" | "reset" | "replace";
 	request?: unknown;
 };
 type TanstackQueryUtilFunctions = {
@@ -34,24 +30,19 @@ type TanstackQueryUtilFunctions = {
 		options: OptionsWithFetchOptions,
 	) => Record<string, unknown>;
 	queryOptions: (options?: OptionsWithFetchOptions) => Record<string, unknown>;
-	streamedQueryOptions: (
-		options?: OptionsWithFetchOptions,
-	) => Record<string, unknown>;
 	key: () => QueryKey;
 	mutationKey: () => MutationKey;
 	queryKey: (request?: unknown) => QueryKey;
 	infiniteQueryKey: (request?: unknown) => QueryKey;
-	streamedQueryKey: (request?: unknown) => QueryKey;
 };
 
-type QueryKeyKind = "query" | "infinite" | "streamed";
+type QueryKeyKind = "query" | "infinite";
 
-// Each kind caches different data, so infinite and streamed keys add a segment
-// after the route path. Keys still share the route path as a prefix.
+// Each kind caches different data, so infinite keys add a segment after the
+// route path. Keys still share the route path as a prefix.
 const kindSegments: Record<QueryKeyKind, readonly string[]> = {
 	query: [],
 	infinite: ["~infinite"],
-	streamed: ["~streamed"],
 };
 
 type FetchData = (
@@ -131,39 +122,10 @@ const createUtilsForRoute = ({
 				...tanstackOptions,
 			};
 		},
-		streamedQueryOptions: (options) => {
-			const {
-				fetchOptions,
-				request,
-				initialValue,
-				reducer,
-				refetchMode,
-				queryKey,
-				...tanstackOptions
-			} = options ?? {};
-			const streamFn = async ({ signal }: { signal: AbortSignal }) => {
-				const { body: stream } = (await fetchData(request, {
-					...fetchOptions,
-					signal,
-				})) as { body: AsyncIterable<unknown> };
-				return stream;
-			};
-			return {
-				queryKey: queryKey ?? queryKeyFor("streamed", request),
-				queryFn:
-					request === skipToken
-						? skipToken
-						: typeof reducer === "function"
-							? streamedQuery({ refetchMode, streamFn, initialValue, reducer })
-							: streamedQuery({ refetchMode, streamFn }),
-				...tanstackOptions,
-			};
-		},
 		key: () => routePath,
 		mutationKey: () => routePath,
 		queryKey: (request) => queryKeyFor("query", request),
 		infiniteQueryKey: (request) => queryKeyFor("infinite", request),
-		streamedQueryKey: (request) => queryKeyFor("streamed", request),
 	};
 };
 

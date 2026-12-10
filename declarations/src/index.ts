@@ -186,9 +186,6 @@ export const usersPage = queryUtils.users.list.infiniteQueryOptions({
 	initialPageParam: 1,
 	getNextPageParam: (_last, _all, page) => page + 1,
 });
-export const userEvents = queryUtils.users.events.streamedQueryOptions({
-	request: { headers: authorization },
-});
 
 // Interceptors.
 export const passThrough = interceptor(({ next }) => next());

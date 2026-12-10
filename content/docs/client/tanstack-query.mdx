@@ -67,24 +67,6 @@ const posts = useInfiniteQuery(
 );
 ```
 
-## Streamed Queries
-
-`streamedQueryOptions()` collects a [stream's](/docs/server-sent-events)
-events, using TanStack Query's experimental `streamedQuery`:
-
-```tsx
-const events = useQuery(queryUtils.notifications.streamedQueryOptions());
-events.data; // SseEvent<{ postId: string; message: string }>[] | undefined
-
-const messages = useQuery(
-	queryUtils.notifications.streamedQueryOptions({
-		initialValue: "",
-		reducer: (text, event) => `${text}${event.data.message}`,
-	}),
-);
-messages.data; // string | undefined
-```
-
 ## Query Keys
 
 `key()` matches every query under a node of the tree. Use it to invalidate
@@ -96,8 +78,8 @@ queryClient.invalidateQueries({ queryKey: queryUtils.posts.key() }); // every po
 queryClient.invalidateQueries({ queryKey: queryUtils.posts.get.key() }); // every posts.get query
 ```
 
-`queryKey()`, `infiniteQueryKey()`, `streamedQueryKey()` and `mutationKey()`
-give one query's key, typed with its data:
+`queryKey()`, `infiniteQueryKey()` and `mutationKey()` give one query's key,
+typed with its data:
 
 ```ts
 const postKey = queryUtils.posts.get.queryKey({ params: { id: "post_1" } });

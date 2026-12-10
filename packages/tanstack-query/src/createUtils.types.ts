@@ -65,27 +65,6 @@ type InfiniteQueryDataFor<
 	TPageParam = unknown,
 > = InfiniteData<RouteDataFor<F>, TPageParam>;
 
-type RouteResponseBody<F extends ClientRoute> =
-	RouteDataFor<F> extends infer TResponse
-		? TResponse extends { body: infer TBody }
-			? TBody
-			: never
-		: never;
-
-type RouteStreamChunk<F extends ClientRoute> = [RouteResponseBody<F>] extends [
-	never,
-]
-	? never
-	: RouteResponseBody<F> extends AsyncIterable<infer TChunk>
-		? TChunk
-		: never;
-
-type StreamedQueryDataFor<F extends ClientRoute> = [
-	RouteStreamChunk<F>,
-] extends [never]
-	? never
-	: Array<RouteStreamChunk<F>>;
-
 // The fetch options of a call, the same for every route. Queries pass their
 // own abort signal.
 type QueryFetchOptions = Omit<FetchOptions, "signal">;
@@ -194,81 +173,10 @@ type InfiniteQueryOptionsResultFor<
 		}
 	: never;
 
-type StreamedQueryRefetchMode = "append" | "reset" | "replace";
-
-type StreamedQueryBaseOptions = {
-	refetchMode?: StreamedQueryRefetchMode;
-};
-
-type StreamedQuerySimpleOptions<
-	F extends ClientRoute,
-	TSelectedData,
-> = StreamedQueryBaseOptions & {
-	reducer?: never;
-	initialValue?: never;
-	streamFn?: never;
-	queryKey?: QueryKey;
-} & Omit<
-		QueryObserverOptions<
-			StreamedQueryDataFor<F>,
-			RouteErrorFor<F>,
-			TSelectedData,
-			StreamedQueryDataFor<F>
-		>,
-		"queryFn" | "queryKey"
-	>;
-
-type StreamedQueryReducedOptions<
-	F extends ClientRoute,
-	TData,
-	TSelectedData,
-> = StreamedQueryBaseOptions & {
-	reducer: (acc: TData, chunk: RouteStreamChunk<F>) => TData;
-	initialValue: TData;
-	streamFn?: never;
-	queryKey?: QueryKey;
-} & Omit<
-		QueryObserverOptions<TData, RouteErrorFor<F>, TSelectedData, TData>,
-		"queryFn" | "queryKey"
-	>;
-
-type StreamedQueryOptionsResultFor<
-	F extends ClientRoute,
-	TData,
-	TSelectedData,
-> = F extends ClientRoute
-	? QueryObserverOptions<TData, RouteErrorFor<F>, TSelectedData, TData> & {
-			queryKey: DataTag<QueryKey, TData, RouteErrorFor<F>>;
-		}
-	: never;
-
 type OptionsArgument<TOptions> =
 	Record<never, never> extends TOptions
 		? [options?: TOptions]
 		: [options: TOptions];
-
-type StreamedSimpleQueryArgs<
-	F extends ClientRoute,
-	TSelectedData,
-> = OptionsArgument<
-	WithFetchOptions<
-		StreamedQuerySimpleOptions<F, TSelectedData> &
-			RequestOption<F, DefinedRequest<F>>,
-		QueryFetchOptions
-	>
->;
-
-type StreamedReducedQueryArgs<
-	F extends ClientRoute,
-	TData,
-	TSelectedData,
-> = OptionsArgument<
-	WithFetchOptions<
-		StreamedQueryReducedOptions<F, TData, TSelectedData> &
-			RequestOption<F, DefinedRequest<F>>,
-		QueryFetchOptions
-	>
->;
 
 type UseQueryArgs<
 	F extends ClientRoute,
@@ -300,7 +208,10 @@ type MutationOptionsArgs<F extends ClientRoute> = OptionsArgument<
 	MutationOptionsFor<F>
 >;
 
-type TanstackQueryBaseRouteValue<F extends ClientRoute> = {
+/**
+ * The TanStack Query option and key utils of one client route.
+ */
+export type TanstackQueryRouteValue<F extends ClientRoute> = {
 	fetch: (...args: Parameters<F>) => ReturnType<F>;
 	mutationOptions: (
 		...args: MutationOptionsArgs<F>
@@ -343,45 +254,6 @@ type TanstackQueryBaseRouteValue<F extends ClientRoute> = {
 	) => RouteQueryKeyTag<F, InfiniteQueryDataFor<F, TPageParam>>;
 };
 
-type IsStreamRoute<F extends ClientRoute> = [RouteResponseBody<F>] extends [
-	never,
-]
-	? false
-	: RouteResponseBody<F> extends AsyncIterable<unknown>
-		? true
-		: false;
-
-type TanstackQueryStreamRouteValue<F extends ClientRoute> =
-	IsStreamRoute<F> extends true
-		? {
-				// A reducer's cache data can be given as `TData`.
-				streamedQueryKey: <TData = StreamedQueryDataFor<F>>(
-					...args: QueryKeyArgs<F>
-				) => RouteQueryKeyTag<F, TData>;
-				streamedQueryOptions: {
-					// Default accumulation fixes the cache data to the route's event array.
-					<TSelectedData = StreamedQueryDataFor<F>>(
-						...args: StreamedSimpleQueryArgs<F, TSelectedData>
-					): StreamedQueryOptionsResultFor<
-						F,
-						StreamedQueryDataFor<F>,
-						TSelectedData
-					>;
-					// A required initial value and reducer are the inference source for cache data.
-					<TData, TSelectedData = TData>(
-						...args: StreamedReducedQueryArgs<F, TData, TSelectedData>
-					): StreamedQueryOptionsResultFor<F, TData, TSelectedData>;
-				};
-			}
-		: Record<never, never>;
-
-/**
- * The TanStack Query option and key utils of one client route. Streaming
- * routes also get `streamedQueryOptions`.
- */
-export type TanstackQueryRouteValue<F extends ClientRoute> =
-	TanstackQueryBaseRouteValue<F> & TanstackQueryStreamRouteValue<F>;
-
 type TanstackQueryTreeFor<T> = {
 	[K in keyof T]: TanstackQueryUtilsFor<T[K]>;
 } & {
@@ -404,8 +276,7 @@ export type ReservedKeyCheck<T> = T extends ClientRoute
  * Infers the TanStack Query utils for a client.
  *
  * @remarks The utils have the same shape as the client. Each route has query
- * and mutation options and keys, and a streaming route also has streamed
- * query options.
+ * and mutation options and keys.
  *
  * @see {@link https://better-rest.vercel.app/docs/client/tanstack-query}
  */

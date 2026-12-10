@@ -3,12 +3,10 @@ import {
 	isDefinedError,
 	route,
 	routeError,
-	sse,
 	type,
 	type InferClientError,
 	type InferClientRequest,
 	type InferClientResponse,
-	type SseEvent,
 } from "@better-rest/core";
 import {
 	QueryClient,
@@ -28,10 +26,9 @@ const get = route
 		routeError("NOT_FOUND", { status: 404, data: type<{ id: string }>() }),
 	);
 const empty = route.get("/health").response({ status: 204 });
-const events = route.get("/events").response(sse(type<{ value: number }>()));
 type GetResponse = InferClientResponse<typeof get>;
 const queryUtils = createTanstackQueryUtils(
-	createClient({ get, empty, events }, { origin: "https://example.test" }),
+	createClient({ get, empty }, { origin: "https://example.test" }),
 );
 
 describe("createTanstackQueryUtils types", () => {
@@ -130,39 +127,6 @@ describe("createTanstackQueryUtils types", () => {
 		>().toEqualTypeOf<string[]>();
 	});
 
-	it("keeps reduced stream cache data distinct from selected data and validates refetch modes", () => {
-		const reduced = queryUtils.events.streamedQueryOptions({
-			initialValue: 0,
-			reducer: (total, chunk) => total + chunk.data.value,
-			select: (total) => {
-				expectTypeOf(total).toEqualTypeOf<number>();
-				return String(total);
-			},
-			refetchMode: "append",
-		});
-		expectTypeOf(
-			new QueryClient().getQueryData(reduced.queryKey),
-		).toEqualTypeOf<number | undefined>();
-		expectTypeOf<
-			ReturnType<NonNullable<typeof reduced.select>>
-		>().toEqualTypeOf<string>();
-		const simple = queryUtils.events.streamedQueryOptions({
-			request: skipToken,
-			refetchMode: "replace",
-			select: (events) => events.length,
-		});
-		expectTypeOf(new QueryClient().getQueryData(simple.queryKey)).toEqualTypeOf<
-			Array<SseEvent<{ value: number }>> | undefined
-		>();
-		expectTypeOf<
-			ReturnType<NonNullable<typeof simple.select>>
-		>().toEqualTypeOf<number>();
-		queryUtils.events.streamedQueryOptions({ refetchMode: "reset" });
-		// @ts-expect-error Refetch modes are restricted.
-		queryUtils.events.streamedQueryOptions({ refetchMode: "merge" });
-		// @ts-expect-error Initial values require a reducer.
-		queryUtils.events.streamedQueryOptions({ initialValue: 0 });
-	});
 	it("requires requests only for routes with input and preserves success data in tagged keys", () => {
 		const options = queryUtils.get.queryOptions({
 			request: { params: { id: "1" } },
@@ -229,16 +193,6 @@ describe("createTanstackQueryUtils types", () => {
 		).toEqualTypeOf<
 			InfiniteData<InferClientResponse<typeof get>, number> | undefined
 		>();
-		expectTypeOf(
-			new QueryClient().getQueryData(queryUtils.events.streamedQueryKey()),
-		).toEqualTypeOf<Array<SseEvent<{ value: number }>> | undefined>();
-		expectTypeOf(
-			new QueryClient().getQueryData(
-				queryUtils.events.streamedQueryKey<number>(),
-			),
-		).toEqualTypeOf<number | undefined>();
-		// @ts-expect-error Non-stream routes have no streamed queries.
-		queryUtils.get.streamedQueryKey();
 	});
 
 	it("infers selected data and infinite page request parameters", () => {
@@ -256,28 +210,6 @@ describe("createTanstackQueryUtils types", () => {
 				return { params: { id: String(page) } };
 			},
 			getNextPageParam: () => undefined,
-		});
-	});
-
-	it("exposes streaming options only for streams and infers reducer chunks", () => {
-		expectTypeOf(
-			new QueryClient().getQueryData(
-				queryUtils.events.streamedQueryOptions().queryKey,
-			),
-		).toEqualTypeOf<Array<SseEvent<{ value: number }>> | undefined>();
-		queryUtils.events.streamedQueryOptions({
-			initialValue: 0,
-			reducer: (total, chunk) => {
-				expectTypeOf(total).toEqualTypeOf<number>();
-				expectTypeOf(chunk).toEqualTypeOf<SseEvent<{ value: number }>>();
-				return total + chunk.data.value;
-			},
-		});
-		// @ts-expect-error Non-stream routes have no streaming options.
-		queryUtils.get.streamedQueryOptions();
-		// @ts-expect-error A reducer requires an initial value.
-		queryUtils.events.streamedQueryOptions({
-			reducer: (total: number) => total,
 		});
 	});
 

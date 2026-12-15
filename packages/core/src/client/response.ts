@@ -1,4 +1,4 @@
-import { decodeBody, normalizeMediaType } from "../body/index.ts";
+import { decodeBody, normalizeMediaType } from "../body.ts";
 import type { Contract } from "../contract/contract.ts";
 import type { RouteDefinition } from "../contract/routeDefinition.ts";
 import type { SseEvent } from "../contract/sse.ts";

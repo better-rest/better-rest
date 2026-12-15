@@ -125,30 +125,6 @@ describe("request", () => {
 		]);
 	});
 
-	it("sends a Blob with its own type unless a content type is passed", async () => {
-		const fetch = vi.fn(
-			async (_request: Request) => new Response(null, { status: 204 }),
-		);
-		const post = (headers?: Record<string, string>) =>
-			executeRequest(
-				{ method: "POST", path: "/", request: { body: [] } },
-				{ body: new Blob(["data"], { type: "image/png" }), headers },
-				{ origin: "http://localhost", fetch },
-			);
-		await post();
-		await post({ "content-type": "application/octet-stream" });
-		const sent = await Promise.all(
-			fetch.mock.calls.map(async ([request]) => [
-				request.headers.get("content-type"),
-				await request.text(),
-			]),
-		);
-		expect(sent).toEqual([
-			["image/png", "data"],
-			["application/octet-stream", "data"],
-		]);
-	});
-
 	it("leaves the content type of a FormData body to the runtime over a passed header", async () => {
 		const fetch = vi.fn(
 			async (_request: Request) => new Response(null, { status: 204 }),
@@ -169,18 +145,6 @@ describe("request", () => {
 		expect(fetch.mock.calls[0]![0].headers.get("content-type")).toMatch(
 			/^multipart\/form-data; boundary=/,
 		);
-	});
-
-	it("rejects a value its content type can't send before sending it", async () => {
-		const fetch = vi.fn(async () => new Response(null, { status: 204 }));
-		await expect(
-			executeRequest(
-				{ method: "POST", path: "/", request: { body: [] } },
-				{ body: { name: "Ada" }, headers: { "content-type": "text/plain" } },
-				{ origin: "http://localhost", fetch },
-			),
-		).rejects.toThrow(TypeError);
-		expect(fetch).not.toHaveBeenCalled();
 	});
 
 	it("rejects a missing path param instead of sending it as undefined", async () => {

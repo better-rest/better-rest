@@ -34,7 +34,7 @@
 	"types": "./src/index.ts",
 	"exports": {
 		".": "./src/index.ts",
-		"./body": "./src/body/index.ts",
+		"./body": "./src/body.ts",
 		"./client": "./src/client/index.ts",
 		"./contract": "./src/contract/index.ts",
 		"./standard-schema": "./src/standard-schema/index.ts",
@@ -50,9 +50,9 @@
 				"default": "./dist/index.js"
 			},
 			"./body": {
-				"types": "./dist/body/index.d.ts",
-				"import": "./dist/body/index.js",
-				"default": "./dist/body/index.js"
+				"types": "./dist/body.d.ts",
+				"import": "./dist/body.js",
+				"default": "./dist/body.js"
 			},
 			"./client": {
 				"types": "./dist/client/index.d.ts",

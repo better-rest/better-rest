@@ -1,4 +1,4 @@
-import { contentTypeFor, encodeBody } from "../body/index.ts";
+import { contentTypeFor, encodeBody } from "../body.ts";
 import type { RouteDefinition } from "../contract/routeDefinition.ts";
 import { joinPrefix, replacePathParams } from "../contract/path.ts";
 import type { ClientTypeSource } from "./response.ts";

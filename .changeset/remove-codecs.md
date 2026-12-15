@@ -3,4 +3,6 @@
 "@better-rest/server": minor
 ---
 
-Removed codecs: the `bodyCodecs` option of the server and the client, `bodyCodec()`, `serializedBody()`, the built-in codecs, `BodySerializationError` and their types. To send another format, encode the body in the handler and set its `content-type` header. Sending a value its content type can't carry still throws a `TypeError`.
+Removed codecs (`bodyCodecs`, `bodyCodec()`, `serializedBody()`, `BodySerializationError`) and `sseFormat()` with the `sse.format` option. Event data is always JSON. To send another body format, encode it in the handler and set its `content-type` header.
+
+`Blob`, bytes, `URLSearchParams` and `ReadableStream` bodies are now sent as they are by default, instead of as JSON or an event stream. To stream events from a `ReadableStream`, `yield*` it from an async generator.

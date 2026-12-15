@@ -491,17 +491,14 @@ describe("route pipeline", () => {
 	});
 
 	it("sends JSON types as JSON and rejects other types a value can't be sent as", async () => {
-		const sendAs = (contentType: string) =>
-			send(
-				route.get("/").handler(() =>
-					respond(
-						{ title: "Missing" },
-						{
-							headers: { "content-type": contentType },
-						},
-					),
-				),
+		const sendAs = (contentType: string) => {
+			const headers = { "content-type": contentType };
+			return send(
+				route
+					.get("/")
+					.handler(() => respond({ title: "Missing" }, { headers })),
 			);
+		};
 		const problem = await sendAs("application/problem+json");
 		expect(problem.headers.get("content-type")).toBe(
 			"application/problem+json",

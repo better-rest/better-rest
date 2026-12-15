@@ -165,9 +165,7 @@ const bodyLimit = interceptor(({ request, next }) => {
 });
 ```
 
-Streamed bodies have no `content-length`. Limit them in a
-[custom codec](/docs/http-behavior/encoding#custom-codecs) that reads
-`body.body`.
+Streamed bodies have no `content-length`, so limit them in the server or a proxy.
 
 ## Node
 

@@ -97,6 +97,8 @@ The returned value becomes:
 - `undefined`: no body.
 - An async iterable: a [stream](/docs/server-sent-events).
 - A Fetch `Response`: sent as it is.
+- A `Blob`, bytes, a form or a `ReadableStream`: [sent as they
+  are](/docs/http-behavior/wire-format#bodies).
 - Anything else: a JSON body.
 
 ### Defined Responses
@@ -174,7 +176,7 @@ content. Put headers such as CORS in the response itself.
 
 - The value can't be a function, promise or stream, so it can't depend on the
   request.
-- The route's schemas and codecs must be synchronous.
+- The route's schemas must be synchronous.
 
 ## Stacking Calls
 

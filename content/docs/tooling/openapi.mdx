@@ -34,7 +34,8 @@ body, responses and errors.
   as `default`.
 - Body content types come from the `content-type` in the headers schema.
   Without one, a request body is documented as `application/json` and
-  `multipart/form-data`.
+  `multipart/form-data`, and a response body as `application/json`, so declare
+  it on routes that return files.
 - `content-type`, `accept` and `authorization` aren't listed as header
   parameters. Describe credentials with `security`.
 - Query arrays are `name[]` keys, or repeated `name` keys when the query schema

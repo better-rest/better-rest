@@ -30,6 +30,9 @@ with REST through a separate OpenAPI handler and one input per procedure.
 better-rest is HTTP first, with params, query, headers and body kept separate,
 and a smaller API.
 
+oRPC's own protocol also keeps a `Date` or a `Map` intact. In better-rest, a
+`Date` arrives as the string that JSON makes of it.
+
 Pick oRPC for a more mature project, a larger ecosystem of integrations, or
 transports other than HTTP.
 
@@ -78,5 +81,7 @@ body separately, and a response for each status and error.
   better-rest is a small project before 1.0.
 - You need WebSockets or a transport other than HTTP. oRPC and tRPC support
   them.
+- You want `Date`, `Map` and other rich types to reach the client intact on every
+  route. oRPC and tRPC support it.
 - You want ready-made middleware for authentication, CORS or rate limiting.
   Hono ships them, and Elysia has official plugins.

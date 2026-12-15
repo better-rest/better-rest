@@ -98,13 +98,11 @@ type CreateAppOptions = {
 		| ((request: Request, ...args: TArgs) => TContext | Promise<TContext>);
 	/** Functions that run around every request. */
 	interceptors?: readonly Interceptor[];
-	/** Codecs for other body formats. */
-	bodyCodecs?: readonly BodyCodec[];
 	/** Skips request validation. The types stay as if the schemas ran. */
 	disableRequestValidation?: boolean;
 	/** Skips response validation. The types stay as if the schemas ran. */
 	disableResponseValidation?: boolean;
-	/** Keepalive and data format of event streams. */
+	/** Options of event streams. */
 	sse?: SseOptions;
 };
 ```

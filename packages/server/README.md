@@ -27,7 +27,6 @@ and [llms.txt](https://better-rest.vercel.app/llms.txt) lists it for agents.
 - [Type Helpers](#type-helpers)
 - [Server-Sent Events](#server-sent-events)
 - [Content Types](#content-types)
-- [Codecs](#codecs)
 - [Raw and Static Responses](#raw-and-static-responses)
 - [Interceptors](#interceptors)
 - [Node](#node)
@@ -406,10 +405,11 @@ for await (const event of body) console.log(event.id, event.data.message);
 
 ## Content Types
 
-A body is JSON unless its `content-type` header says otherwise. `FormData` is
-always sent as `multipart/form-data`, and a binary body arrives as a `Blob`.
+Plain data is sent as JSON, and files, bytes and forms as they are. A
+`content-type` header sends a string as another type. A binary body arrives as
+a `Blob`.
 
-[Content Types and Codecs](https://better-rest.vercel.app/docs/http-behavior/encoding#bodies)
+[Wire Format](https://better-rest.vercel.app/docs/http-behavior/wire-format#bodies)
 
 ```ts
 import { createApp, createClient, route } from "@better-rest/server";
@@ -436,45 +436,6 @@ const form = new FormData();
 form.set("file", new Blob(["Hello"]), "hello.txt");
 const { body } = await client.upload({ body: form });
 console.log(body); // "Got 1 file(s)"
-```
-
-## Codecs
-
-A codec sends another format, such as superjson to keep `Date` values. Pass
-the same codecs to the client and the server.
-
-[Custom Codecs](https://better-rest.vercel.app/docs/http-behavior/encoding#custom-codecs)
-
-```ts
-import { bodyCodec, createApp, createClient, route } from "@better-rest/server";
-import superjson from "superjson";
-
-const superjsonCodec = bodyCodec("application/vnd.superjson+json", {
-	serialize: (value) => superjson.stringify(value),
-	deserialize: async (body) => superjson.parse(await body.text()),
-});
-
-const router = {
-	post: route
-		.get("/post")
-		.handler(({ respond }) =>
-			respond(
-				{ title: "Hello", publishedAt: new Date() },
-				{ headers: { "content-type": "application/vnd.superjson+json" } },
-			),
-		),
-};
-
-const bodyCodecs = [superjsonCodec];
-const app = createApp(router, { bodyCodecs });
-const client = createClient(router, {
-	origin: "http://localhost",
-	fetch: app.fetch,
-	bodyCodecs,
-});
-
-const { body } = await client.post();
-console.log(body.publishedAt instanceof Date); // true
 ```
 
 ## Raw and Static Responses

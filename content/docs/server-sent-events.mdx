@@ -25,6 +25,8 @@ const notifications = route
 - `.response(sse(schema))` is optional. Without it, the event type is inferred
   from what the handler yields, and events aren't validated.
 - Each status sends either a stream or a regular body.
+- A returned `ReadableStream` is sent as bytes. To send its values as events,
+  `yield*` it from an async generator.
 
 ## Read Events
 
@@ -165,29 +167,7 @@ type SseOptions = {
 	keepAlive?: number;
 	/** Sends a comment right after the headers. Off by default. */
 	initialComment?: boolean;
-	/** How event data is encoded. JSON by default. */
-	format?: SseFormat;
 };
 ```
 
 `respond(stream, { sse })` overrides them for one stream.
-
-### Data Format
-
-Event data is JSON by default. To send values JSON can't, such as `Date`, use
-another format, and pass the same one to the server and the client:
-
-```ts
-import { sseFormat } from "@better-rest/server";
-
-const superjsonEvents = sseFormat({
-	serialize: (data) => superjson.stringify(data),
-	deserialize: (data) => superjson.parse(data),
-});
-
-createApp(router, { sse: { format: superjsonEvents } });
-createClient(getContract(), { sse: { format: superjsonEvents } });
-```
-
-Streams ignore [body codecs](/docs/http-behavior/encoding), so use a format to
-change how events are encoded.

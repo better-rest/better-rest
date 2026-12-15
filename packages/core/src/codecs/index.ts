@@ -17,6 +17,7 @@ export {
 	binaryCodec,
 	formDataCodec,
 	jsonCodec,
+	serializeJson,
 	textCodec,
 	urlEncodedCodec,
 } from "./defaults.ts";

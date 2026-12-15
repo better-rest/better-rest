@@ -2,6 +2,7 @@ import {
 	createBodyCodecRegistry,
 	isSerializedBody,
 	normalizeMediaType,
+	serializeJson,
 	type BodyCodecRegistry,
 	type BodyValue,
 } from "@better-rest/core/codecs";
@@ -66,6 +67,17 @@ export function serializeHttpResponseParts(
 	}
 
 	const { value, contentType } = result.body;
+	// Skips selecting a codec and merging the headers it returns.
+	if (
+		contentType === "application/json" &&
+		codecs.jsonIsBuiltIn &&
+		!(value instanceof FormData)
+	) {
+		const headers: ResponseHeaders = {};
+		setHeaders(headers, result.headers, result.cookies);
+		headers["content-type"] = contentType;
+		return { status, headers, body: serializeJson(value) };
+	}
 	const outgoing: Record<string, string> = {};
 	setHeaders(outgoing, result.headers, undefined);
 	const declaredContentType = outgoing["content-type"];

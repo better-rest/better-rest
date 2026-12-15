@@ -68,8 +68,7 @@ export type ResponseWriter<TTarget, TOut> = {
 };
 
 // Never throws: route errors reject, for interceptors and the app to send.
-// Responds synchronously when the route has no body schema and all its steps
-// are synchronous.
+// Responds synchronously when all the route's steps are synchronous.
 export type Dispatch<TRequest, TTarget, TOut> = (
 	implementation: RuntimeImplementation,
 	pathParams: PathParams,
@@ -96,7 +95,7 @@ const createDispatch = <TRequest extends object, TTarget, TOut>(
 
 	// The validated headers state the content types the route accepts, so they
 	// are validated before the body is decoded.
-	const readBody = async (
+	const readBody = (
 		implementation: RuntimeImplementation,
 		request: TRequest,
 		received: {
@@ -104,36 +103,39 @@ const createDispatch = <TRequest extends object, TTarget, TOut>(
 			raw: Record<string, string> | undefined;
 		},
 		handleOptions: HandleOptions<object> | undefined,
-	) => {
-		let { headers } = received;
-		let headersValidated = false;
-		const contentType = reader.contentType(request);
-		const receivedMediaType = normalizeMediaType(contentType);
-		let declared: unknown;
-		if (disableRequestValidation) declared = receivedMediaType || undefined;
-		else if (headers) {
-			const validated = validateRequestHeaders(implementation.route, headers);
-			headers = (
-				validated instanceof Promise ? await validated : validated
-			) as Record<string, string | undefined>;
-			headersValidated = true;
-			declared = headers["content-type"];
-		}
-		if (!acceptsRequestMediaType(declared, receivedMediaType)) {
-			throw new UnsupportedMediaType();
-		}
-		if (handleOptions?.body !== undefined) {
-			return { body: handleOptions.body, headers, headersValidated };
-		}
-		const deserialized = await deserializeRequestBody(
-			reader.body(request, contentType),
-			receivedMediaType,
-			received.raw ??
-				(codecs.hasCustomDeserializers ? reader.headers(request) : undefined),
-			codecs,
-		);
-		if (deserialized.rejection) throw deserialized.rejection;
-		return { body: deserialized.body, headers, headersValidated };
+		execute: (
+			body: unknown,
+			headers: Record<string, string | undefined> | undefined,
+			headersValidated: boolean,
+		) => MaybePromise<TOut>,
+	): MaybePromise<TOut> => {
+		const headersValidated =
+			!disableRequestValidation && received.headers !== undefined;
+		const validated = headersValidated
+			? validateRequestHeaders(implementation.route, received.headers!)
+			: received.headers;
+		return mapMaybePromise(validated, (value) => {
+			const headers = value as Record<string, string | undefined> | undefined;
+			const contentType = reader.contentType(request);
+			const receivedMediaType = normalizeMediaType(contentType);
+			const declared = disableRequestValidation
+				? receivedMediaType || undefined
+				: headers?.["content-type"];
+			if (!acceptsRequestMediaType(declared, receivedMediaType)) {
+				throw new UnsupportedMediaType();
+			}
+			if (handleOptions?.body !== undefined) {
+				return execute(handleOptions.body, headers, headersValidated);
+			}
+			return deserializeRequestBody(
+				reader.body(request, contentType),
+				receivedMediaType,
+				received.raw ??
+					(codecs.hasCustomDeserializers ? reader.headers(request) : undefined),
+				codecs,
+				(body) => execute(body, headers, headersValidated),
+			);
+		});
 	};
 
 	return (
@@ -197,7 +199,8 @@ const createDispatch = <TRequest extends object, TTarget, TOut>(
 				request,
 				{ headers, raw: receivedHeaders },
 				handleOptions,
-			).then((read) => execute(read.body, read.headers, read.headersValidated));
+				execute,
+			);
 		} catch (error) {
 			return Promise.reject(error);
 		}

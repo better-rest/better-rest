@@ -63,7 +63,10 @@ export const serializeFetchResult = (
 		!(result.body.value instanceof FormData) &&
 		codecs.jsonIsBuiltIn
 	) {
-		return Response.json(result.body.value, { status: result.status });
+		// Bun serializes faster without options.
+		return result.status === 200
+			? Response.json(result.body.value)
+			: Response.json(result.body.value, { status: result.status });
 	}
 	return mapMaybePromise(
 		serializeHttpResponseParts(result, codecs),

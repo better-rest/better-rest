@@ -13,30 +13,24 @@ export type AbsolutePath = `/${string}`;
 export type RouteMeta = object;
 
 /**
- * The default route metadata shape, which `.meta()` values must match. Augment
- * this interface with `declare module "@better-rest/core"`, or with
- * `declare module "@better-rest/server"` in server code. While it has no keys,
- * declare a shape with `$meta()` before calling `.meta()`.
- *
- * @default {}
+ * The metadata shape of every route. Augment it with `declare module
+ * "@better-rest/server"`, or `"@better-rest/core"` for routes defined with it.
  *
  * @see {@link https://better-rest.vercel.app/docs/middleware#metadata}
  */
 export interface DefaultMeta {}
 
-/**
- * The OpenAPI operation fields of a route, set with `.openAPI()`.
- *
- * @see {@link https://better-rest.vercel.app/docs/tooling/openapi#describe-routes}
- */
 export type OpenApiRouteOptions = {
 	/** A short summary of what the operation does. */
 	summary?: string;
 	/** A longer description of the operation. */
 	description?: string;
-	/** A unique identifier of the operation, used by SDK generators for method names. Defaults to the route's key path in the route tree, such as `posts.get`, and an empty value leaves it out. */
+	/**
+	 * Used by SDK generators for method names. Defaults to the route's path in
+	 * the route tree, such as `posts.get`. `""` leaves it out.
+	 */
 	operationId?: string;
-	/** Tags that group the operation, merged with the tags of earlier calls. */
+	/** Merged with the tags of earlier calls. */
 	tags?: string[];
 	/** Marks the operation as deprecated. */
 	deprecated?: boolean;
@@ -44,15 +38,10 @@ export type OpenApiRouteOptions = {
 	security?: Array<Record<string, string[]>>;
 	/** A link to external documentation of the operation. */
 	externalDocs?: { url: string; description?: string };
-	/** Extension fields whose keys start with `x-`, added to the operation and merged with those of earlier calls. */
+	/** `x-` fields, merged with those of earlier calls. */
 	extensions?: Record<`x-${string}`, unknown>;
 };
 
-/**
- * The request segments of a route, each an ordered list of stacked schemas. The
- * body's content type is a `content-type` header, so a headers schema declares
- * it.
- */
 export type RouteRequestDefinition = {
 	body?: readonly StandardSchemaV1[];
 	query?: readonly RecordSchema[];
@@ -72,8 +61,8 @@ export type RouteErrors = {
  */
 export type RouteDefinition = {
 	/**
-	 * The full path, including any prefix. A route without a path gets its path
-	 * from its keys in the route tree, and it's `undefined` until then.
+	 * The full path, including any prefix. A route without a path gets it from
+	 * its keys in the route tree, and it's `undefined` until then.
 	 */
 	path: AbsolutePath | undefined;
 	/** The prefix added before the path from the route's keys. */
@@ -85,7 +74,7 @@ export type RouteDefinition = {
 	raw?: RawResponse;
 	errors?: RouteErrors;
 	meta?: RouteMeta;
-	/** Type-only metadata shape declared with `$meta()` and `DefaultMeta`, with no runtime value. */
+	/** Type-only: the shape declared with `$meta()` and `DefaultMeta`. */
 	metaShape?: RouteMeta;
 	openApi?: OpenApiRouteOptions;
 };

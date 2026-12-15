@@ -22,8 +22,6 @@ const tsc = path.join(
 
 type Position = { line: number; character: number };
 
-// The positions of the names of variables, destructured bindings and type
-// aliases, in source order.
 const declarationNames = (): Position[] => {
 	using api = new API({ cwd: projectDir });
 	using source = api.createSourceFileFromFile(file);
@@ -50,7 +48,6 @@ const declarationNames = (): Position[] => {
 	return positions;
 };
 
-// A minimal Language Server Protocol client over stdio.
 const startLanguageServer = () => {
 	const server = spawn(process.execPath, [tsc, "--lsp", "--stdio"], {
 		cwd: projectDir,

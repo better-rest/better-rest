@@ -5,44 +5,29 @@ import { serializeRouteErrorParts } from "../pipeline/serializeHttpRouteResult.t
 import { writeNodeResponse } from "./response.ts";
 
 /**
- * A function that runs around everything a Node app does for a request. Use
- * it for work before the route runs or on every response, such as API key
- * checks, logging, or CORS headers and preflights.
+ * A function that runs around every request a Node app serves, such as for
+ * CORS, logging or rate limiting.
  *
- * @remarks It runs for every request, including ones that match no route,
- * except requests that a `.static()` route serves. `next()` continues with
- * the app, and resolves once the response is written, including streams. It
- * rejects with every error thrown after the interceptor, including stream
- * failures. A `RouteError`, such as a validation failure or `NOT_FOUND`,
- * arrives with the status, `data` and headers it's sent with, and any other
- * value unchanged. Throw to send an error.
- *
- * Headers set on `response` before `next()` are sent with every response. To
- * answer the request yourself, write the response and skip `next()`. The app
- * writes the errors that reach it with {@link writeErrorResponse}, or closes
- * the connection if the response already started. Finishing without writing
- * a response is an error.
+ * @remarks It runs after the route is matched and before the request is
+ * validated, for unmatched requests too, but not for static routes. Headers set
+ * before `next()` are sent with every response, errors included. `next()`
+ * resolves once the response is written, and rejects with any error thrown
+ * after the interceptor, also when a stream fails after it started. To answer
+ * the request yourself, write the response and don't call `next()`.
  *
  * @see {@link https://better-rest.vercel.app/docs/server/interceptors#node}
  */
 export type NodeInterceptor = (args: {
 	request: IncomingMessage;
 	response: ServerResponse;
-	/**
-	 * The matched route's definition, with its path without the mount path and
-	 * its `meta`, or `undefined` when no route matches the request.
-	 */
+	/** The matched route's definition, or `undefined` when none matches. */
 	route: InterceptedRoute | undefined;
-	/**
-	 * Handles the request with the later interceptors and the app. Rejects
-	 * with every error thrown after this interceptor.
-	 */
+	/** Runs the later interceptors and the route. */
 	next: () => Promise<void>;
 }) => void | Promise<void>;
 
 /**
- * Types a Node interceptor for the Node `createApp`'s `interceptors` option.
- * Returns the function unchanged.
+ * Types a Node interceptor, and returns it unchanged.
  *
  * @example
  * ```ts
@@ -60,7 +45,6 @@ export function interceptor(interceptor: NodeInterceptor): NodeInterceptor {
 	return interceptor;
 }
 
-/** Handles a request through the interceptors in order, the first outermost. */
 export const intercept = (
 	interceptors: readonly NodeInterceptor[],
 	request: IncomingMessage,
@@ -82,16 +66,11 @@ export const intercept = (
 };
 
 /**
- * Writes the response the app sends for a thrown value: a `RouteError` with
- * its status and headers and a JSON `{ code, message, data? }` body, and
- * anything else as an `INTERNAL_SERVER_ERROR` with the value as `cause`.
- * Clients decode it as a `RouteError`.
+ * Writes the response the app would send for a thrown value: a `RouteError` as
+ * its error response, and anything else as `INTERNAL_SERVER_ERROR`.
  *
- * @remarks Catch errors with it in an interceptor, and the interceptors before
- * that one receive responses instead of errors. A `RouteError` thrown outside
- * a route is sent with its own status, `data` and headers, without
- * validation. A response that already started can't become an error
- * response, so check `response.headersSent` first.
+ * @remarks A response that already started can't change, so check
+ * `response.headersSent` first.
  *
  * @example
  * ```ts
@@ -117,11 +96,11 @@ export function writeErrorResponse(
 
 /**
  * Creates an interceptor that calls `callback` with every error thrown after
- * it, stream failures included, then rethrows the error.
+ * it, then rethrows the error. It also reports bodies that fail while
+ * streaming.
  *
- * @remarks An interceptor listed before one that turns errors into responses,
- * such as with {@link writeErrorResponse}, receives no errors, so list
- * `onError()` after it.
+ * @remarks List it after an interceptor that turns errors into responses, such
+ * as with {@link writeErrorResponse}.
  *
  * @example
  * ```ts

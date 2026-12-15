@@ -10,7 +10,6 @@ import { accent, codeThemes } from "./code-theme.ts";
 
 const releases = "https://github.com/better-rest/better-rest/releases";
 
-// The comparison page's benchmark results, fetched from GitHub once per build.
 const benchmarks = await loadBenchmarks();
 
 export default defineConfig({

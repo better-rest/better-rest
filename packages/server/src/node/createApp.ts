@@ -16,10 +16,7 @@ import {
 	type NodeInterceptor,
 } from "./interceptor.ts";
 
-/**
- * The `context` option of the Node {@link createApp}: the initial context, or
- * a function that returns it for a request.
- */
+/** The `context` option of the Node {@link createApp}. */
 export type NodeAppContext<TContext extends object> =
 	| TContext
 	| ((request: IncomingMessage) => TContext | Promise<TContext>);
@@ -32,29 +29,23 @@ export type NodeAppContext<TContext extends object> =
 export type CreateNodeAppOptions<TContext extends object = EmptyObject> =
 	CreateRouteHandlersOptions & {
 		/**
-		 * The path the routes are served under, such as `/api`. Route paths do
-		 * not include it.
+		 * The path the routes are served under, such as `/api`. Clients take the
+		 * same `mountPath`.
 		 */
 		mountPath?: AbsolutePath;
-		/**
-		 * Functions that run around everything the app does for a request, with
-		 * the first one outermost. They run after the route is matched and
-		 * before it runs.
-		 */
+		/** Functions that run around every request. */
 		interceptors?: readonly NodeInterceptor[];
 		/**
-		 * The initial context the routes require for each request, or a function
-		 * that returns it for the request. Required when the routes require
-		 * initial context.
+		 * The initial context the routes require, or a function that returns it for
+		 * each request. Required when any route declares initial context.
 		 */
 		context?: NodeAppContext<TContext>;
 	};
 
 /**
- * A Node request listener that serves a route tree, to pass to
- * `http.createServer()`.
+ * A request listener that serves a route tree, for `http.createServer()`.
  *
- * @see {@link https://better-rest.vercel.app/docs/server/overview#create-an-app}
+ * @see {@link https://better-rest.vercel.app/docs/server/overview#node}
  */
 export type NodeApp = (
 	request: IncomingMessage,
@@ -64,12 +55,10 @@ export type NodeApp = (
 /**
  * Creates a Node request listener that serves a route tree.
  *
- * @remarks Errors that no interceptor catches are written with
- * `writeErrorResponse()`: a `RouteError` as its error response, and any other
- * thrown value as an `INTERNAL_SERVER_ERROR` with the value as `cause`. If the
- * response already started, the connection is closed instead. To serve the
- * routes from a framework, use {@link createRouteHandlers} or
- * {@link createCatchAllHandler}.
+ * @remarks Route errors are sent as error responses, and anything else thrown
+ * as `INTERNAL_SERVER_ERROR`. An error after the response started closes the
+ * response instead. To serve the routes from a framework, use {@link
+ * createRouteHandlers} or {@link createCatchAllHandler}.
  *
  * @see {@link https://better-rest.vercel.app/docs/server/overview#create-an-app}
  */
@@ -80,8 +69,8 @@ export function createApp<
 	options?: CreateNodeAppOptions<TreeInitialContext<TRouter>>,
 ): NodeApp;
 /**
- * Creates a Node request listener that serves a route tree whose routes
- * require initial context, so `context` is required.
+ * Creates a Node request listener for routes that require initial context, so
+ * `context` is required.
  *
  * @see {@link https://better-rest.vercel.app/docs/server/overview#create-an-app}
  */
@@ -100,17 +89,15 @@ export function createApp(
 		compileNodeRoutes(router, routeOptions),
 	);
 
-	// Finishes synchronously when the route can.
 	const serve = (
 		request: IncomingMessage,
 		response: ServerResponse,
 		match: ReturnType<typeof matchRoute>,
 	): MaybePromise<void> => {
-		// It never throws: `NOT_FOUND` rejects like other errors, so interceptors
-		// observe it.
+		// Rejects like other errors, so interceptors observe it.
 		if (!match) return Promise.reject(new NotFound());
 		const { route, params } = match;
-		// Static routes read no context, so the context function is not called.
+		// Static routes read no context.
 		if (route.isStatic || typeof context !== "function") {
 			return route.handle(request, response, { context, params });
 		}
@@ -128,7 +115,6 @@ export function createApp(
 				readRequestTarget(request),
 				mountPath,
 			);
-			// Static routes are sent as they are.
 			if (!interceptors?.length || match?.route.isStatic) {
 				const served = serve(request, response, match);
 				if (served instanceof Promise) await served;

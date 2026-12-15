@@ -45,10 +45,7 @@ type MissingResponse = {
 	}): never;
 };
 
-/**
- * A contract implementer leaf, with handler, middleware and context methods.
- * `TStatic` is `false` once middleware is added, which removes `static()`.
- */
+/** A contract route to implement with a handler, middleware and context. */
 export type ContractImplementerLeaf<
 	TContract extends ContractRoute,
 	TInitial extends object,
@@ -65,7 +62,7 @@ export type ContractImplementerLeaf<
 					: EmptyObject
 				: EmptyObject)
 	: MissingResponse) & {
-		/** Declares initial context the host provides for this implementation. Repeated declarations must all be satisfied. @see {@link https://better-rest.vercel.app/docs/middleware#context} */
+		/** Declares initial context the server provides. @see {@link https://better-rest.vercel.app/docs/middleware#context} */
 		$context<TValues extends object>(): ContractImplementerLeaf<
 			TContract,
 			ExtendContext<TInitial, TValues>,
@@ -102,7 +99,7 @@ export type ContractImplementerLeaf<
 		>;
 	};
 
-/** A contract implementer subtree, or a leaf with handler, middleware and context methods. */
+/** A route or subtree of a contract implementer. */
 export type ContractImplementerNode<
 	TContract extends Contract,
 	TInitial extends object,
@@ -119,7 +116,6 @@ export type ContractImplementerNode<
 			>;
 		};
 
-// The union of the metadata shapes of the routes in a contract tree.
 type ContractMetaShape<TContract> = TContract extends ContractRoute
 	? MetaShapeOf<TContract["~betterrest"]>
 	: {
@@ -134,7 +130,7 @@ export type ImplementerRootMethods<
 	TMetaShape extends object = ContractMetaShape<TContract>,
 	TStatic extends boolean = true,
 > = {
-	/** Declares initial context the host provides for every route in this implementation tree. Repeated declarations must all be satisfied. @see {@link https://better-rest.vercel.app/docs/middleware#context} */
+	/** Declares initial context the server provides for every route in this tree. @see {@link https://better-rest.vercel.app/docs/middleware#context} */
 	$context<TValues extends object>(): ContractImplementerRoot<
 		TContract,
 		ExtendContext<TInitial, TValues>,
@@ -172,7 +168,7 @@ export type ImplementerRootMethods<
 	>;
 };
 
-/** The root of a contract implementer tree, with methods applied to every route in it. */
+/** The root of a contract implementer. */
 export type ContractImplementerRoot<
 	TContract extends Contract,
 	TInitial extends object,
@@ -197,7 +193,7 @@ export type ContractImplementerRoot<
 			TStatic
 		>;
 
-/** Recursively exposes middleware and handler attachment on every route in a core contract. */
+/** The routes of a contract, to implement with handlers. */
 export type ContractImplementer<
 	TContract extends Contract,
 	TInitial extends object = EmptyObject,

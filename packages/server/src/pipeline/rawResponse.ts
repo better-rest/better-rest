@@ -9,10 +9,8 @@ type RawEnvelope = ResponseEnvelope<Response, { status?: number }> & {
 	cookies?: readonly string[];
 };
 
-/**
- * Middleware receives a returned `Response` as an envelope of its status,
- * headers and cookies, with the `Response` as the body.
- */
+// Lets middleware read and change a returned `Response` like any other
+// response.
 export const toRawEnvelope = (response: Response) => {
 	const headers: Record<string, string> = {};
 	for (const [name, value] of response.headers) {
@@ -26,10 +24,6 @@ export const toRawEnvelope = (response: Response) => {
 	});
 };
 
-/**
- * After middleware, the envelope's status, headers and cookies are sent with
- * the body of its `Response`.
- */
 export const fromRawEnvelope = ({
 	body,
 	status,

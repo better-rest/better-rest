@@ -33,7 +33,6 @@ const allCases: Record<string, Case> = {
 		],
 	},
 	error: { args: [`${base}/posts/1`], status: "4xx" },
-	// A small JSON body and a short stream behind each interceptor stack.
 	...Object.fromEntries(
 		Object.keys(fetchStacks).flatMap((stack) => [
 			[`ready / ${stack}`, { args: [`${base}/ready`], stack }],

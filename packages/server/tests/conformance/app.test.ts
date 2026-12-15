@@ -15,14 +15,12 @@ import { invalid, withFetchServer, withHttpServer } from "./runtimes.ts";
 type AppOptions = {
 	mountPath?: `/${string}`;
 	context?: object | (() => object | Promise<object>);
-	/**
-	 * `cors` answers preflights and adds `access-control-allow-origin` to every
-	 * response, error responses included, `throw` throws before calling
-	 * `next`, `limit` throws a `RATE_LIMITED` route error, `route` sends the
-	 * matched route's path, or `none`, as `x-route`, and `notFound` sends 404
-	 * "custom" for unmatched requests, and `report` is an `onError` that adds
-	 * errors to `reported`.
-	 */
+	// `cors` answers preflights and adds `access-control-allow-origin` to every
+	// response, error responses included, `throw` throws before calling
+	// `next`, `limit` throws a `RATE_LIMITED` route error, `route` sends the
+	// matched route's path, or `none`, as `x-route`, and `notFound` sends 404
+	// "custom" for unmatched requests, and `report` is an `onError` that adds
+	// errors to `reported`.
 	interceptors?: readonly (
 		| "cors"
 		| "throw"

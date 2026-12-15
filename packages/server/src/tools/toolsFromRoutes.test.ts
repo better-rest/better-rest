@@ -12,7 +12,6 @@ const schema = <T>(json: Record<string, unknown>): StandardSchemaV1<T, T> => {
 };
 const schemaConverter = (value: StandardSchemaV1) => jsonSchemas.get(value);
 
-// A schema whose library converts it with Standard JSON Schema.
 const standardJsonSchema = <T>(
 	json: Record<string, unknown>,
 ): StandardSchemaV1<T, T> => {

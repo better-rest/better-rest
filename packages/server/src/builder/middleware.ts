@@ -25,7 +25,6 @@ const toResponse = (result: unknown, status: number): unknown => {
 	return result.status === undefined ? { ...result, status } : result;
 };
 
-// Without middleware, synchronous handler results are returned directly.
 export const invokeWithMiddleware = (
 	middleware: readonly RuntimeRouteHandler[] | undefined,
 	handler: RuntimeRouteHandler,

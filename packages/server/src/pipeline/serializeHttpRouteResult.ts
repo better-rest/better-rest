@@ -18,7 +18,7 @@ const SSE = "text/event-stream";
 // is sent with the built-in codecs, which never call custom ones.
 const defaultCodecs = createBodyCodecRegistry([]);
 
-/** Response headers with lowercase names. `set-cookie` holds every cookie. */
+// `set-cookie` holds every cookie.
 export type ResponseHeaders = Record<string, string | string[]>;
 
 const setHeaders = (
@@ -33,19 +33,14 @@ const setHeaders = (
 	if (cookies?.length) headers["set-cookie"] = [...cookies];
 };
 
-/** A serialized route result: the parts a response is written from. */
 export type SerializedHttpResponse = {
 	status: number;
 	headers: ResponseHeaders;
 	body: BodyValue | null;
 };
 
-/**
- * The headers of a `SerializedBody` returned by the codec, `content-type`
- * included, override the result's headers. Without either, the content type is
- * the selected one. A `FormData` body has none, so the runtime sets the one it
- * generates with the multipart boundary.
- */
+// A `FormData` body gets no content type, so the runtime sets one with the
+// boundary it generates.
 export function serializeHttpResponseParts(
 	result: HttpRouteResult,
 	codecs: BodyCodecRegistry,
@@ -57,9 +52,8 @@ export function serializeHttpResponseParts(
 		return { status, headers, body: null };
 	}
 
-	// SSE can't be customized with codecs, so it skips them. `cache-control:
-	// no-cache` keeps proxies from caching or buffering the stream, unless the
-	// handler sets its own.
+	// `cache-control: no-cache` keeps proxies from caching or buffering the
+	// stream, unless the handler sets its own.
 	if ("events" in result.body) {
 		const headers: ResponseHeaders = {};
 		setHeaders(headers, result.headers, result.cookies);
@@ -72,7 +66,6 @@ export function serializeHttpResponseParts(
 	}
 
 	const { value, contentType } = result.body;
-	// The codec sees the result's headers with the selected content type.
 	const outgoing: Record<string, string> = {};
 	setHeaders(outgoing, result.headers, undefined);
 	const declaredContentType = outgoing["content-type"];
@@ -106,11 +99,9 @@ export function serializeHttpResponseParts(
 	);
 }
 
-/** The JSON body of an error response. */
 const errorBody = ({ code, message, data }: ErrorResponse) =>
 	data === undefined ? { code, message } : { code, message, data };
 
-/** Serializes an error as the parts of a JSON `{ code, message, data? }` response. */
 export function serializeRouteErrorParts(
 	error: ErrorResponse,
 ): SerializedHttpResponse {

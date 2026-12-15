@@ -5,11 +5,7 @@ import type { InferSchema } from "./request.ts";
 import type { ResponseHeadersSchema } from "./response.ts";
 import type { ClientTypeSource, DefinedErrorIn } from "../client/response.ts";
 
-/**
- * Options accepted by the `RouteError` constructor.
- *
- * @see {@link https://better-rest.vercel.app/docs/errors}
- */
+/** Options of the `RouteError` constructor. */
 export type RouteErrorOptions<
 	TData = unknown,
 	TStatus extends number = number,
@@ -29,12 +25,11 @@ export type RouteErrorOptions<
 /**
  * An error sent as an HTTP error response, or received as one.
  *
- * @remarks Servers send `{ code, message, data? }` as JSON with the error's
- * status and headers. `cause` is never sent. Clients reject with a
- * `RouteError` for every error response with a `code`, and mark the ones the
- * route defines with `isDefined`.
+ * @remarks It's sent as JSON with its `code`, `message` and `data`, and its
+ * status and headers. `cause` is never sent.
  *
- * @see {@link https://better-rest.vercel.app/docs/errors}
+ * @see {@link https://better-rest.vercel.app/docs/errors#whats-sent}
+ * @see {@link https://better-rest.vercel.app/docs/errors#what-a-call-rejects-with}
  */
 export class RouteError<
 	TCode extends string = string,
@@ -51,15 +46,9 @@ export class RouteError<
 	readonly data: TData;
 	/** Error response headers. */
 	readonly headers: THeaders;
-	/**
-	 * `Set-Cookie` header values of the error response. Browsers hide them
-	 * from `fetch`, so a browser client receives none.
-	 */
+	/** `Set-Cookie` values. Always empty in browsers. */
 	readonly cookies: readonly string[];
-	/**
-	 * Whether a client received this error as one the route defines, with
-	 * its defined status and validated `data`.
-	 */
+	/** On the client, whether the route defines this code with this status. */
 	readonly isDefined: boolean = false;
 
 	constructor(
@@ -76,15 +65,12 @@ export class RouteError<
 }
 
 /**
- * Checks whether an error is a `RouteError` the route defines, and narrows a
- * typed client error to the route's defined errors.
+ * Checks whether an error is one the route defines, and types it.
  *
- * @remarks Errors from `safe()` and TanStack Query are typed with the route's
- * errors, so checking `code` afterwards types `data`. An `unknown` value, such
- * as in a `catch` block, narrows to `RouteError`. To narrow it to a route's
- * errors, pass the client route or tree, or the route or route tree, that the
- * error can come from as `source`. Only its type is read. To also match
- * errors the route doesn't define, use `instanceof RouteError`.
+ * @remarks Errors from `safe()` and TanStack Query carry the route's errors. A
+ * caught error is `unknown`, so pass the client route or tree it can come from
+ * as `source`. Only its type is read. To match errors the route doesn't define,
+ * use `instanceof RouteError`.
  *
  * @example
  * ```ts
@@ -107,7 +93,6 @@ export function isDefinedError(error: unknown): boolean {
 	return error instanceof RouteError && error.isDefined;
 }
 
-/** Marks an error a client received as one the route defines. */
 export const markDefined = <T extends RouteError>(error: T): T => {
 	(error as { isDefined: boolean }).isDefined = true;
 	return error;
@@ -128,20 +113,20 @@ export type RouteErrorDefinition = {
  * @see {@link https://better-rest.vercel.app/docs/errors#define-and-throw}
  */
 export type RouteErrorDefinitionOptions = {
-	/** HTTP status of the error, from 400 to 599. @default 400 */
+	/** From 400 to 599. Defaults to `400`. */
 	status?: number;
-	/** Default message of the error. @default The error code. */
+	/** Default message. Defaults to the code. */
 	message?: string;
 	/** Schema of the error's `data` field. */
 	data?: StandardSchemaV1;
+	/** Schema of its response headers. */
 	headers?: ResponseHeadersSchema;
-	/** Describes the error in generated OpenAPI documents. */
+	/** Describes the error in OpenAPI. */
 	description?: string;
 };
 
 type ErrorSchemaKey = "data" | "headers";
 
-/** The input or output of an error definition's `data` or `headers` schema, or `TMissing` without one. */
 export type ErrorSchemaValue<
 	TDefinition,
 	TKey extends ErrorSchemaKey,
@@ -152,7 +137,6 @@ export type ErrorSchemaValue<
 		? InferSchema<TSchema, TIO>
 		: TMissing;
 
-// `data` and `headers` are required when their schemas are defined.
 type SchemaOption<TDefinition, TKey extends ErrorSchemaKey> =
 	TDefinition extends Record<TKey, StandardSchemaV1>
 		? Record<TKey, ErrorSchemaValue<TDefinition, TKey, "input", never>>
@@ -170,7 +154,6 @@ type ConstructArgs<TDefinition> = TDefinition extends
 	? [options: ConstructOptions<TDefinition>]
 	: [options?: ConstructOptions<TDefinition>];
 
-/** An error class created by `routeError`, with its definition as static fields. */
 export type RouteErrorClass<
 	TCode extends string = string,
 	TDefinition extends { status: number } = { status: number },
@@ -208,14 +191,11 @@ export type RouteErrorClassFor<
 
 /**
  * Defines an error once, to add to routes with `.error()` and throw from any
- * code.
+ * code with `new`.
  *
- * @remarks Returns a subclass of `RouteError`. Its constructor takes `data`,
- * `headers`, `cookies`, `message` and `cause`. `data` and `headers` are
- * required when the definition has schemas for them. The constructor
- * validates them, so the error holds the schemas' output. Invalid values
- * throw an `INTERNAL_SERVER_ERROR` instead, with the issues in its `cause`.
- * The schemas must be synchronous.
+ * @remarks Creating an error validates its `data` and headers, which are
+ * required when the definition has schemas for them. If they're invalid, an
+ * `INTERNAL_SERVER_ERROR` is thrown instead. The schemas must be synchronous.
  *
  * @example
  * ```ts
@@ -227,7 +207,7 @@ export type RouteErrorClassFor<
  * throw new UserNotFound({ data: { id: "42" } });
  * ```
  *
- * @see {@link https://better-rest.vercel.app/docs/errors#define-and-throw}
+ * @see {@link https://better-rest.vercel.app/docs/errors#outside-handlers}
  */
 export function routeError<
 	const TCode extends string,
@@ -286,9 +266,8 @@ export function routeError<
 }
 
 /**
- * The built-in error sent when a response fails validation, and by
- * `createApp` for other thrown errors. Its `cause` holds the reason and is
- * never sent.
+ * The built-in error sent when a response fails validation, or when `createApp`
+ * catches a thrown value that isn't a `RouteError`.
  *
  * @remarks Add it to a route with `.error()` for the client to type it.
  *

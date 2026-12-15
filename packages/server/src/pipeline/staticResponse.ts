@@ -13,12 +13,8 @@ import {
 	type SerializedHttpResponse,
 } from "./serializeHttpRouteResult.ts";
 
-/**
- * Runs the handler of a static route once, and validates and serializes its
- * response, throwing when the routes are compiled instead of on a request.
- * Returns the parts every response of the route is written from, or the
- * returned `Response` to clone.
- */
+// Runs when the routes are compiled, so failures throw then instead of on a
+// request.
 export const prepareStaticResponse = (
 	implementation: RuntimeImplementation,
 	codecs: BodyCodecRegistry,

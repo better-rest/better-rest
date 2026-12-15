@@ -108,23 +108,24 @@ const createCallTool = <TContext extends object>(
 });
 
 /**
- * Merges tools into two, `find_routes` and `call_route`, whose definitions
- * stay the same size however many tools there are. `find_routes` lists tools
- * and returns the definitions a model asks for. `call_route` calls a tool by
- * name.
+ * Merges tools into two, `find_routes` and `call_route`, which stay the same
+ * size however many routes there are.
  *
- * @remarks `find_routes` lists the tools whose name, title or description
- * contains every word of the query, ignoring case. Two tools with the same
- * name throw.
+ * @remarks `find_routes` lists tools whose name, title or description contains
+ * every word of a query, and returns the definitions of tools it's asked for.
+ * `call_route` calls a tool by name. Two tools with the same name throw.
  *
  * @see {@link https://better-rest.vercel.app/docs/tooling/mcp-tools#merge-tools}
  */
 export function mergeTools<TContext extends object = EmptyObject>(
 	tools: readonly AgentTool<TContext>[],
 ): {
-	/** The `find_routes` tool, which finds tools and their definitions. It calls no route, so it takes no context. */
+	/**
+	 * Finds tools and their definitions. It calls no route, so it takes no
+	 * context.
+	 */
 	findRoutes: AgentTool;
-	/** The `call_route` tool, which calls a tool by name. */
+	/** Calls a tool by name. */
 	callRoute: AgentTool<TContext>;
 } {
 	const byName = toToolMap(tools);

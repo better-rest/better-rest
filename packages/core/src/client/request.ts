@@ -16,8 +16,8 @@ import {
 import type { ClientRequestForDefinition } from "../contract/request.ts";
 
 /**
- * Fetch options of a route call, passed as its `fetchOptions`. The route and
- * the request set the method, body and headers.
+ * Fetch options of a call, except the method, body and headers, which come from
+ * the route and the request.
  *
  * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#fetch-options}
  */
@@ -26,10 +26,8 @@ export type FetchOptions = Omit<RequestInit, "method" | "body" | "headers">;
 export type ClientFetchOptions = Omit<FetchOptions, "signal">;
 
 /**
- * The function the client sends each request with: `fetch`, or any function
- * that takes a Fetch `Request`, such as a Fetch app's `fetch`. When a call has
- * fetch options, such as `cache` or a runtime's own options, it also receives
- * them as the second argument, as `fetch` does.
+ * A function that sends requests, such as `fetch` or an app's `fetch`. Like
+ * `fetch`, it receives fetch options as the second argument.
  *
  * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#custom-fetch}
  */
@@ -39,8 +37,10 @@ export type FetchLike = (
 ) => Promise<Response>;
 
 /**
- * Headers the client adds to every request: values, promises, or functions
- * called for each request.
+ * Headers added to every request: values, promises, or functions called for
+ * each request.
+ *
+ * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#client-options}
  */
 export type ClientHeaders = Record<string, unknown>;
 
@@ -67,15 +67,12 @@ type ClientHeaderKeys<TClientHeaders extends ClientHeaders> = {
 }[LiteralKeys<TClientHeaders>];
 
 /**
- * Infers the request passed to a client route call.
+ * What a call takes. A route without input takes only headers.
  *
- * @remarks `headers` accepts the route's defined headers and any other header
- * with a lowercase name. A route without request input takes only headers.
- * Pass a client route function, such as `typeof client.users.get`, and the
- * headers that the client's `headers` set are optional. When you pass a route
- * instead, pass the type of the client's `headers` as the second argument for
- * the same result. Pass a client or route tree to infer a tree of request
- * types.
+ * @remarks Accepts a client route, a route, or a whole tree, which returns a
+ * tree of types. When you pass a route, pass the type of the client's `headers`
+ * as the second argument. The headers that the client sets then become
+ * optional.
  *
  * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#type-helpers}
  */
@@ -93,12 +90,10 @@ export type InferClientRequest<
 					: never;
 			};
 
-// A request without required fields may be omitted.
 type RequestArgs<TRequest> = {} extends TRequest
 	? [request?: TRequest]
 	: [request: TRequest];
 
-// The input of a client route call: the request and its fetch options.
 type WithoutFetchOptions<T> = {
 	[TKey in keyof T as TKey extends "fetchOptions" ? never : TKey]: T[TKey];
 };
@@ -195,7 +190,6 @@ export const constructBaseRequest = (
 	args: GroupedRequestInput | undefined,
 ) => {
 	const { body, query, params, headers } = args ?? {};
-	// The mount path alone serves the `/` route, as on the server.
 	const path = joinPrefix(
 		mountPath,
 		serializeParams(route, params) as AbsolutePath,
@@ -209,9 +203,7 @@ export const constructBaseRequest = (
 	};
 };
 
-// A body is sent with the content type of its serialized headers, or else the
-// one the headers state. Fetch sets the content type of `FormData` with its
-// generated multipart boundary.
+// Fetch sets the content type of `FormData`, with the boundary it generates.
 const toRequestBody = (
 	serialized: BodyValue | SerializedBody,
 	contentType: string | undefined,
@@ -227,7 +219,7 @@ const toRequestBody = (
 
 export type ExecuteRequestOptions = {
 	origin?: string;
-	/** Without a trailing slash. */
+	// Without a trailing slash.
 	mountPath?: AbsolutePath;
 	codecs: BodyCodecRegistry;
 	fetch?: FetchLike;
@@ -280,8 +272,6 @@ export const executeRequest = async (
 	} = constructBaseRequest(options.origin, options.mountPath, route, input);
 
 	const clientHeaders = await resolveHeaders(options.headers ?? {});
-	// The call's headers override the client's, `content-type` included. The
-	// codec sees every header except those that interceptors add.
 	const outgoingHeaders: Record<string, string> = {
 		...normalizeHeaders(clientHeaders),
 		...requestHeaders,
@@ -307,8 +297,7 @@ export const executeRequest = async (
 	const { signal, ...callFetchOptions } = fetchOptions ?? {};
 	const sendOptions = { ...options.fetchOptions, ...callFetchOptions };
 	const headers = outgoingHeaders;
-	// A body's content type replaces the stated one, also when Fetch sets it
-	// for `FormData`.
+	// Fetch sets the content type itself for `FormData`.
 	if (serialized) {
 		delete headers["content-type"];
 		Object.assign(headers, serialized.headers);

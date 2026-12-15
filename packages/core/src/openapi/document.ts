@@ -13,29 +13,22 @@ type OpenApiPathItem = Partial<
 	Record<"get" | "post" | "put" | "delete" | "patch", OpenApiOperation>
 >;
 
-/**
- * The OpenAPI document shape returned by `createOpenApiDocument()`.
- *
- * @see {@link https://better-rest.vercel.app/docs/tooling/openapi}
- */
+/** An OpenAPI document. */
 export type OpenApiDocument = {
-	/** OpenAPI specification version for the generated document. */
+	/** The OpenAPI version. */
 	openapi: string;
 	/** The URI of the document itself. */
 	$self?: string;
 	/** The default JSON Schema dialect of the document's schemas. */
 	jsonSchemaDialect?: string;
-	/** Human-readable API metadata, with any other Info Object fields, such as `contact` or `license`. */
+	/** API metadata, with any other Info Object fields. */
 	info: {
-		/** API title shown by OpenAPI tooling. */
 		title: string;
-		/** API version shown by OpenAPI tooling. */
 		version: string;
-		/** Optional longer API description. */
 		description?: string;
 		[key: string]: unknown;
 	};
-	/** Server URLs where the API is available, with any other Server Object fields. */
+	/** Server URLs, with any other Server Object fields. */
 	servers?: Array<{
 		url: string;
 		description?: string;
@@ -45,7 +38,7 @@ export type OpenApiDocument = {
 	paths: Record<string, OpenApiPathItem>;
 	/** Reusable OpenAPI components such as security schemes. */
 	components?: Record<string, unknown>;
-	/** Tags available for grouping generated operations, with any other Tag Object fields. */
+	/** Tags that group operations, with any other Tag Object fields. */
 	tags?: Array<{ name: string; description?: string; [key: string]: unknown }>;
 	/** Security requirements of every operation, referencing schemes declared in `components`. */
 	security?: Array<Record<string, string[]>>;
@@ -56,30 +49,28 @@ export type OpenApiDocument = {
 };
 
 /**
- * Options for generating an OpenAPI document from a contract.
+ * Options of `createOpenApiDocument()`.
  *
- * @remarks Every document field except `paths`, which the routes produce, is
- * copied to the document as it is. A schema that neither `schemaConverter`
- * nor the schema's library converts becomes an empty schema, `{}`.
+ * @remarks The document fields are copied to the document as they are.
  *
  * @see {@link https://better-rest.vercel.app/docs/tooling/openapi#document-options}
  */
 export type CreateOpenApiDocumentOptions = Partial<
 	Omit<OpenApiDocument, "info" | "paths">
 > & {
-	/** Human-readable API metadata. `title` defaults to `"API"` and `version` to `"0.0.0"`. */
+	/** `title` defaults to `"API"` and `version` to `"0.0.0"`. */
 	info?: Partial<OpenApiDocument["info"]>;
 	/**
-	 * Converts schemas that don't implement Standard JSON Schema into OpenAPI
-	 * Schema Objects.
+	 * Converts schemas that don't implement Standard JSON Schema. A schema that
+	 * neither this nor its library converts is documented as `{}`.
 	 */
 	schemaConverter?: SchemaConverter;
-	/** Allows project-specific changes to each generated operation. */
+	/** Changes each generated operation. */
 	transformOperation?: (context: OperationTransformContext) => OpenApiOperation;
 };
 
 /**
- * Generates an OpenAPI document object from HTTP routes in a contract.
+ * Generates an OpenAPI document from a route tree or contract.
  *
  * @see {@link https://better-rest.vercel.app/docs/tooling/openapi}
  */

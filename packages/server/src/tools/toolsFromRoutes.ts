@@ -69,7 +69,7 @@ export type ToolDefinition = {
 	description?: string;
 	/** The JSON Schema of the arguments, an object. */
 	inputSchema: JsonSchema & { type: "object" };
-	/** The JSON Schema of a successful result's `structuredContent`, the body of the route's only defined response. */
+	/** The JSON Schema of a successful result's `structuredContent`. */
 	outputSchema?: JsonSchema;
 	/** Hints about the tool's behavior. */
 	annotations?: ToolAnnotations;
@@ -82,7 +82,10 @@ export type ToolDefinition = {
  * @see {@link https://better-rest.vercel.app/docs/tooling/mcp-tools#results}
  */
 export type ToolResult = {
-	/** The body as text: a string as it is, and other values as JSON. The error as JSON when `isError` is set. Empty when there is no body. */
+	/**
+	 * The body or the error as text: a string as it is, and other values as JSON.
+	 * Empty without a body.
+	 */
 	content: Array<{ type: "text"; text: string }>;
 	/** The body as JSON. */
 	structuredContent?: JsonValue;
@@ -91,14 +94,13 @@ export type ToolResult = {
 };
 
 /**
- * Options of a tool call. `context` is required when the routes require
- * initial context.
+ * Options of a tool call.
  *
  * @see {@link https://better-rest.vercel.app/docs/tooling/mcp-tools#serve-over-mcp}
  */
 export type ToolCallOptions<TContext extends object = EmptyObject> =
 	ContextOption<TContext> & {
-		/** Aborts the call. */
+		/** Aborts the call, such as when the MCP client cancels it. */
 		signal?: AbortSignal;
 	};
 
@@ -111,8 +113,8 @@ export type AgentTool<TContext extends object = EmptyObject> = {
 	/** The tool definition, as registered with an MCP server or agent SDK. */
 	definition: ToolDefinition;
 	/**
-	 * Calls the tool with the arguments a model sent, and resolves with the
-	 * result. Errors resolve as results with `isError` instead of rejecting.
+	 * Runs the tool with the model's arguments. Never rejects: errors resolve as
+	 * results with `isError`.
 	 */
 	call: (
 		args: Record<string, unknown>,
@@ -127,16 +129,13 @@ export type AgentTool<TContext extends object = EmptyObject> = {
  */
 export type CreateToolsFromRoutesOptions = {
 	/**
-	 * Converts schemas that don't implement Standard JSON Schema into JSON
-	 * Schema. An argument that neither this nor the schema's library converts
-	 * accepts any value.
+	 * Converts schemas that don't implement Standard JSON Schema. An argument
+	 * that neither this nor the schema's library converts accepts any value.
 	 */
 	schemaConverter?: CreateOpenApiDocumentOptions["schemaConverter"];
 	/**
-	 * Called with each error a tool call returns, as the `RouteError` the model
-	 * receives. An error that isn't a `RouteError` is sent as
-	 * `INTERNAL_SERVER_ERROR`, with the thrown value as its `cause`, which the
-	 * model doesn't receive.
+	 * Called with each error a call returns. An error that isn't a `RouteError`
+	 * arrives as `INTERNAL_SERVER_ERROR` with the original as its `cause`.
 	 */
 	onError?: (error: RouteError) => void;
 };
@@ -150,8 +149,6 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const toToolName = (routePath: readonly string[]) =>
 	routePath.join("_").replace(/[^A-Za-z0-9_-]/g, "_");
 
-// Like OpenAPI, the converter's output is used as it is, and a segment's
-// stacked schemas are all of them.
 const allOf = (schemas: readonly JsonSchema[]): JsonSchema =>
 	schemas.length === 1 ? schemas[0]! : { allOf: schemas };
 
@@ -325,15 +322,12 @@ const createCall =
 	};
 
 /**
- * Creates a tool for each route in a route tree, to register with an MCP
- * server or an agent SDK. Calls run through the route's validation and
- * middleware without HTTP.
+ * Turns routes into tools that agents can call, over MCP or in an agent SDK.
  *
- * @remarks Tool arguments and results are JSON, so routes with streamed or
- * raw responses, or a body that isn't JSON, are left out. A result is the
- * response body, without its status, headers and cookies. A tool is named by
- * its key path joined with `_`, and two routes whose names are the same throw
- * when the tools are created.
+ * @remarks Each tool call runs the route with its validation and middleware.
+ * Arguments and results are JSON, so routes that declare other content types,
+ * streams or raw responses are left out. Two routes whose tool names are the
+ * same throw.
  *
  * @see {@link https://better-rest.vercel.app/docs/tooling/mcp-tools}
  */
@@ -344,12 +338,12 @@ export function createToolsFromRoutes<
 	options: CreateToolsFromRoutesOptions = {},
 ): Array<
 	AgentTool<TreeInitialContext<TRouter>> & {
-		/** The route the tool calls, with `meta` typed by `DefaultMeta`. */
+		/** The route's definition, with its metadata. */
 		route: Omit<RouteDefinition, "meta"> & {
 			path: string;
 			meta?: Partial<DefaultMeta>;
 		};
-		/** The route's key path in the route tree, such as `["posts", "get"]`. */
+		/** The route's path in the tree, such as `["posts", "get"]`. */
 		routePath: readonly string[];
 	}
 > {

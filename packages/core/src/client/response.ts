@@ -37,7 +37,6 @@ type ResolvedResponse<T extends ClientRouteFunction> = T extends (
 	? TResponse
 	: never;
 
-// A route, a client route function, or a tree of either.
 export type ClientTypeSource =
 	| Contract
 	| ClientRouteFunction
@@ -52,15 +51,12 @@ type DefinedErrorsOf<TError> = TError extends unknown
 	: never;
 
 /**
- * Infers a route's client result.
+ * Every response a call resolves with, as a union narrowed by `status`.
  *
- * @remarks A call resolves with one of the route's successful responses, as a
- * union narrowed by `status`. Pass a client route function, such as
- * `typeof client.users.get`, or a route. Pass a client or route tree to infer
- * a tree of results.
+ * @remarks Accepts a client route, a route, or a whole tree, which returns a
+ * tree of types.
  *
  * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#type-helpers}
- * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#call-routes}
  */
 export type InferClientResponse<T extends ClientTypeSource> =
 	T extends ClientRouteFunction
@@ -74,14 +70,13 @@ export type InferClientResponse<T extends ClientTypeSource> =
 				};
 
 /**
- * Infers the `RouteError`s a route defines, which its client call rejects
- * with.
+ * The route's defined errors, which its client call rejects with.
  *
- * @remarks Calls also reject with other `Error`s, such as when no response
- * arrives or the response doesn't match the route. Pass a client route
- * function or a route. Pass a client or route tree to infer a tree of types.
+ * @remarks Calls can also reject with other errors. Accepts a client route, a
+ * route, or a whole tree, which returns a tree of types.
  *
- * @see {@link https://better-rest.vercel.app/docs/errors#handle-errors-on-the-client}
+ * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#type-helpers}
+ * @see {@link https://better-rest.vercel.app/docs/errors#what-a-call-rejects-with}
  */
 export type InferClientError<T extends ClientTypeSource> =
 	T extends ClientRouteFunction
@@ -96,8 +91,6 @@ export type InferClientError<T extends ClientTypeSource> =
 						: never;
 				};
 
-// The defined errors of a route, or the union of those of every route in a
-// tree, for `isDefinedError()`.
 export type DefinedErrorIn<T extends ClientTypeSource> = T extends
 	| ClientRouteFunction
 	| { readonly "~betterrest": RouteDefinition }
@@ -109,14 +102,12 @@ export type DefinedErrorIn<T extends ClientTypeSource> = T extends
 		}[keyof T];
 
 /**
- * Infers the `data` of each event received from a streaming route.
+ * The `data` of each event of a stream, or `never` for other routes.
  *
- * @remarks Routes without a stream response infer `never`. Pass a client route
- * function or a route. Pass a client or route tree to infer a tree of event
- * data types.
+ * @remarks Accepts a client route, a route, or a whole tree, which returns a
+ * tree of types.
  *
  * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#type-helpers}
- * @see {@link https://better-rest.vercel.app/docs/server-sent-events#read-events}
  */
 export type InferClientStreamData<T extends ClientTypeSource> =
 	T extends ClientRouteFunction
@@ -198,17 +189,9 @@ const readCode = (body: unknown) =>
 		? body.code
 		: undefined;
 
-// Errors are always JSON and can't be customized with codecs, so custom codecs
-// never read them.
+// Errors are always JSON, so custom codecs never read them.
 const defaultCodecs = createBodyCodecRegistry([]);
 
-/**
- * Reads a non-2xx response into a `RouteError` when its body has a `code`, and
- * otherwise into an `Error` whose `cause` holds the received response.
- * A code the route defines is marked as defined after its status, `data` and
- * headers are checked; one that breaks the definition becomes an `Error`, like
- * bodies without a code.
- */
 const readErrorResponse = async (
 	rawResponse: Response,
 	mediaType: string,
@@ -256,7 +239,6 @@ const readErrorResponse = async (
 	);
 };
 
-/** Rejects with a `RouteError` for error responses with a `code`, and an `Error` for other responses outside the route contract. */
 export const readResponse = async <E extends RouteDefinition>(
 	rawResponse: Response,
 	route: E,
@@ -276,9 +258,8 @@ export const readResponse = async <E extends RouteDefinition>(
 		);
 	}
 
-	// A status must be defined, and a stream must be received for an `sse`
-	// response and only for one. A declared `content-type` is checked with the
-	// other response headers.
+	// An `sse` response must be a stream, and other responses must not be. A
+	// declared `content-type` is checked with the other headers.
 	const schema: ResponseDefinition | undefined = route.responses[status];
 	const isStream = mediaType === STREAM_CONTENT_TYPE;
 	const breaksContract = schema

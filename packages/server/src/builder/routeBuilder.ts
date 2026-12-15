@@ -34,7 +34,7 @@ import type {
 	ValidHandlerResult,
 	ValidStaticResult,
 } from "./routeBuilder.types.ts";
-// The route a handler or middleware receives. The root defaults to POST.
+// The root defaults to POST.
 type HandlerRoute<TState extends BuilderState> = DefinitionWithMethod<
 	TState,
 	TState["method"] extends HttpMethod ? TState["method"] : "POST"
@@ -44,8 +44,6 @@ type RouteErrorsOf<TValue> = TValue extends { errors: infer TErrors }
 	? TErrors
 	: EmptyObject;
 
-// Reusable middleware receives the request segments and errors defined on its
-// builder, plus those passed as a type argument.
 type ReusableRequestFor<
 	TState extends BuilderState,
 	TRequest extends RequestFields,
@@ -105,16 +103,15 @@ export type StaticMethodFor<
 	): HandledRoute<TRoute, TInitial, TContext, TResult>;
 };
 
-// `.static()` completes routes without request input or middleware, so
-// nothing runs for their requests. The core builder's steps leave it out of
-// routes with request input, and `.use()` leaves it out here.
+// The core builder's steps leave `static()` out of routes with request input,
+// and `.use()` leaves it out here.
 type WithoutStatic<TState extends BuilderState> = {
 	[TKey in keyof BuilderState]: TKey extends "omit"
 		? TState["omit"] | "static"
 		: TState[TKey];
 };
 
-/** Maps a builder state to the server route builder type, without the methods it omits. */
+/** Maps a builder state to the server route builder type. */
 export interface ServerRouteBuilderKind<
 	TInitial extends object = EmptyObject,
 	TContext extends object = TInitial,
@@ -124,17 +121,13 @@ export interface ServerRouteBuilderKind<
 		: never;
 }
 
-/**
- * The route builder, with handlers and middleware. `TInitial` is the context
- * the host provides, and `TContext` is the context that middleware and the
- * handler receive, including values middleware adds.
- */
+/** The route builder, with handlers and middleware. */
 export class ServerRouteBuilder<
 	TState extends BuilderState = RootBuilderState,
 	TInitial extends object = EmptyObject,
 	TContext extends object = TInitial,
 > extends RouteBuilder<TState, ServerRouteBuilderKind<TInitial, TContext>> {
-	/** Route definition, with the type-only context fields of {@link ContextFields}. */
+	/** The route's definition. */
 	declare readonly "~betterrest": DefinitionFor<TState> &
 		ContextFields<TInitial, TContext>;
 
@@ -154,7 +147,7 @@ export class ServerRouteBuilder<
 		return this.clone({ ...defaultRouteState(this["~betterrest"]), handler });
 	}
 
-	/** Completes the route with a response that is the same for every request, serialized once instead of per request. Routes with request segments, path params or middleware cannot be static. @see {@link https://better-rest.vercel.app/docs/route-builder#static-responses} */
+	/** Completes the route with a response that never changes, serialized once at startup. The route can't have request input or middleware. @see {@link https://better-rest.vercel.app/docs/route-builder#static-responses} */
 	static<const TResult extends AllowedHandlerResult<HandlerRoute<TState>>>(
 		this: AvailableCheck<TState, "static"> & this,
 		value: TResult & ValidStaticResult<HandlerRoute<TState>, TResult>,
@@ -166,7 +159,7 @@ export class ServerRouteBuilder<
 		});
 	}
 
-	/** Wraps downstream execution after request validation. It returns the response of `next()`, which can add context, or a `respond()` result. @see {@link https://better-rest.vercel.app/docs/middleware} */
+	/** Adds middleware, which runs after the request is validated and returns the response of `next()` or `respond()`. @see {@link https://better-rest.vercel.app/docs/middleware#add-middleware} */
 	use<TResult extends MaybePromise<MiddlewareResponse>>(
 		middleware: (
 			request: MiddlewareRequest<HandlerRoute<TState>, TContext>,
@@ -180,7 +173,7 @@ export class ServerRouteBuilder<
 				WithoutStatic<TState>
 			>
 		: never;
-	/** Wraps downstream execution with middleware defined with `route.middleware()` that reads context the route lacks, which becomes initial context the host provides. @see {@link https://better-rest.vercel.app/docs/middleware#reuse-middleware} */
+	/** Adds middleware defined with `route.middleware()`. The server must provide the context that it reads and the route lacks. @see {@link https://better-rest.vercel.app/docs/middleware#reuse-middleware} */
 	use<TMiddleware extends AnyReusableMiddleware>(
 		middleware: TMiddleware &
 			NoInfer<
@@ -211,7 +204,7 @@ export class ServerRouteBuilder<
 		});
 	}
 
-	/** Defines a reusable middleware function typed by this builder's request, errors, context and metadata shape. @see {@link https://better-rest.vercel.app/docs/middleware#reuse-middleware} */
+	/** Defines middleware once to add to many routes, typed by what this builder declares. @see {@link https://better-rest.vercel.app/docs/middleware#reuse-middleware} */
 	middleware<
 		TRequest extends RequestFields = EmptyObject,
 		TResult extends MaybePromise<MiddlewareResponse> =
@@ -235,7 +228,7 @@ export class ServerRouteBuilder<
 		return Object.assign(middleware, { "~betterrest": {} }) as never;
 	}
 
-	/** Declares initial context the host provides for routes built from this builder. Repeated declarations must all be satisfied. @see {@link https://better-rest.vercel.app/docs/middleware#context} */
+	/** Declares initial context the server provides for every request. @see {@link https://better-rest.vercel.app/docs/middleware#context} */
 	$context<TValues extends object>(): BuilderFor<
 		ServerRouteBuilderKind<
 			ExtendContext<TInitial, TValues>,
@@ -250,10 +243,10 @@ export class ServerRouteBuilder<
 /**
  * Defines routes with handlers.
  *
- * @remarks Without `.response()`, responses are inferred from the handler. The
- * same route works with the Fetch and Node handlers.
+ * @remarks Every call returns a new builder, so you can use a partial route as
+ * a base. Without `.response()`, responses are inferred from the handler.
  *
- * @see {@link https://better-rest.vercel.app/docs/quickstart#define-routes}
+ * @see {@link https://better-rest.vercel.app/docs/route-builder}
  */
 export const route: BuilderFor<
 	ServerRouteBuilderKind<DefaultContext, DefaultContext>,

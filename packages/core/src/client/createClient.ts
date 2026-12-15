@@ -20,12 +20,7 @@ import type {
 } from "../contract/response.ts";
 import type { ClientPromise } from "./safe.ts";
 
-/**
- * Infers the callable client operation for one defined route.
- *
- * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#type-helpers}
- * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#call-routes}
- */
+/** The client function that calls one route. */
 export type ClientRouteValue<
 	E extends RouteDefinition = RouteDefinition,
 	TClientHeaders extends ClientHeaders = Record<never, string>,
@@ -39,7 +34,7 @@ export type ClientRouteValue<
 		: never;
 
 /**
- * Infers the client tree for a contract.
+ * The type of a whole client.
  *
  * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#type-helpers}
  */
@@ -57,71 +52,42 @@ export type ClientFor<
 /**
  * Options of `createClient()`.
  *
- * @remarks A defined header that `headers` sets becomes optional in calls. A
- * call's `fetchOptions` override `fetchOptions`.
- *
  * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#client-options}
  */
 export type CreateClientOptions<
 	TClientHeaders extends ClientHeaders = Record<never, string>,
 > = {
 	/**
-	 * The origin of the server, such as `https://api.example.com`, without a
-	 * path. In browsers it defaults to the page's origin.
-	 *
-	 * @remarks Required outside browsers, where a URL without an origin
-	 * cannot be resolved. A trailing slash is ignored, and an origin with a
-	 * path throws a `TypeError` when the client is created.
+	 * The server's origin, such as `https://api.example.com`, without a path.
+	 * Defaults to the page's origin in browsers. Required elsewhere.
 	 */
 	origin?: string;
-	/**
-	 * The path the routes are served under, such as `/api`, the same as the
-	 * server's `mountPath`. Route paths do not include it.
-	 */
+	/** The path the routes are served under, the same as the server's. */
 	mountPath?: AbsolutePath;
-	/**
-	 * Codecs for other body formats, selected before the built-in ones. Pass
-	 * the same codecs as the server's.
-	 */
+	/** Codecs for other body formats, the same as the server's. */
 	bodyCodecs?: readonly BodyCodec[];
-	/**
-	 * Sends each request after the interceptors.
-	 *
-	 * @default `globalThis.fetch`
-	 */
+	/** Sends each request. Defaults to the global `fetch`. */
 	fetch?: FetchLike;
-	/**
-	 * Fetch options merged into every request. A call's `fetchOptions` override
-	 * them, and `signal` can only be passed per call.
-	 */
+	/** Fetch options for every request. Per-call options override them. */
 	fetchOptions?: ClientFetchOptions;
 	/**
-	 * Headers added to every request, each a value, a promise of one, or a
-	 * function called for each request. A defined header that these set
-	 * becomes optional in calls.
+	 * Headers added to every request: values, promises, or functions called for
+	 * each request. A route header that these always set becomes optional in
+	 * calls.
 	 */
 	headers?: TClientHeaders;
-	/**
-	 * Functions that run around each request, with the first one outermost,
-	 * such as for logging, retries or refreshing credentials.
-	 */
+	/** Functions that run around each request. */
 	interceptors?: readonly ClientInterceptor[];
 	/** Options of Server-Sent Event responses. */
 	sse?: {
-		/** The data format of events, the same as the server's. JSON by default. */
+		/** Event data format, the same as the server's. JSON by default. */
 		format?: SseFormat;
 	};
-	/**
-	 * Validates response bodies, defined response headers and stream event data
-	 * against the contract's schemas.
-	 *
-	 * @default false
-	 */
+	/** Validates responses with the contract's schemas. `false` by default. */
 	validateResponses?: boolean;
 };
 
-// A trailing slash is ignored. A path throws when the client is created, since
-// it belongs in `mountPath`.
+// A path belongs in `mountPath`, so it throws.
 const toOrigin = (origin: string) => {
 	const url = new URL(origin);
 	if (url.pathname !== "/" || url.search || url.hash) {
@@ -145,7 +111,6 @@ export function createClient<
 	options: CreateClientOptions<TClientHeaders> = {},
 ): ClientFor<TContract, TClientHeaders> {
 	const codecs = createBodyCodecRegistry(options.bodyCodecs ?? []);
-	// A trailing slash of the mount path is ignored, as on the server.
 	const mountPath = options.mountPath?.endsWith("/")
 		? ((options.mountPath.slice(0, -1) || undefined) as
 				| AbsolutePath

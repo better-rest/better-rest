@@ -1,19 +1,19 @@
 import type { AbsolutePath, RouteDefinition } from "./routeDefinition.ts";
 
-/** Rejects a path that ends with a slash, which doubles the slash where it is joined with another path. */
+// Rejects a path that ends with a slash, which doubles the slash where it is
+// joined with another path.
 export type NoTrailingSlashCheck<TPath extends string> =
 	TPath extends `${string}/`
 		? { "~error": `Path "${TPath}" must not end with a slash, such as "/api".` }
 		: unknown;
 
-/** Joins a prefix and a path. The `/` path resolves to the prefix itself. */
 export const joinPrefix = (
 	prefix: AbsolutePath | undefined,
 	path: AbsolutePath,
 ): AbsolutePath =>
 	prefix === undefined ? path : path === "/" ? prefix : `${prefix}${path}`;
 
-/** The defined path, which includes the prefix, or the prefix followed by the path from the route's keys. */
+// A defined path already includes the prefix.
 export const resolveRoutePath = (
 	route: Pick<RouteDefinition, "path" | "prefix">,
 	treePath: readonly string[],
@@ -39,7 +39,6 @@ type PathParamSegmentName<TSegment extends string> =
 			: TName
 		: never;
 
-/** The names of the dynamic segments of a literal path, or `never` without any. */
 export type PathParamNames<TPath> =
 	TPath extends `${infer TSegment}/${infer TRest}`
 		? PathParamSegmentName<TSegment> | PathParamNames<TRest>
@@ -59,6 +58,5 @@ export const replacePathParams = (
 		})
 		.join("/");
 
-/** Rewrites `:name` params to the `{name}` form OpenAPI paths use. */
 export const toOpenApiPath = (path: string) =>
 	replacePathParams(path, (name) => `{${name}}`);

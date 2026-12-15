@@ -9,7 +9,6 @@ export const hasBody = (request: IncomingMessage) =>
 	(request.headers["transfer-encoding"] !== undefined ||
 		Number(request.headers["content-length"]) > 0);
 
-/** Aborts when the response closes before it is fully written. */
 export const createRequestSignal = (response: ServerResponse): AbortSignal => {
 	const controller = new AbortController();
 	const close = () => !response.writableFinished && controller.abort();
@@ -41,11 +40,8 @@ const utf8Bom = 0xfeff;
 
 const bodyUsed = () => new TypeError("The request body was already read.");
 
-/**
- * Reads a Node request body once, the first time a codec asks for it. A class
- * keeps the methods on the prototype, so a request allocates one object. Like
- * a Fetch body, it can be read once, since every read consumes the request.
- */
+// A class keeps the methods on the prototype, so a request allocates one
+// object. Like a Fetch body, it can be read once.
 class NodeBody implements IncomingBody {
 	#request: IncomingMessage;
 	#contentType: string;
@@ -77,8 +73,7 @@ class NodeBody implements IncomingBody {
 		return JSON.parse(await this.text());
 	}
 
-	// A buffer that owns its whole memory is returned without a copy. Small
-	// buffers are slices of a shared pool, so they are copied.
+	// Small buffers are slices of a shared pool, so they are copied.
 	async arrayBuffer(): Promise<ArrayBuffer> {
 		const bytes = await this.#read();
 		return (
@@ -97,8 +92,7 @@ class NodeBody implements IncomingBody {
 		});
 	}
 
-	// Parsed like a Fetch body, with the content type that carries the
-	// multipart boundary.
+	// The content type carries the multipart boundary.
 	async formData(): Promise<FormData> {
 		return new Response((await this.#read()) as Uint8Array<ArrayBuffer>, {
 			headers: { "content-type": this.#contentType },

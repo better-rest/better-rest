@@ -25,7 +25,6 @@ const rejected: StandardSchemaV1<unknown, Record<string, string>> = {
 	},
 };
 
-// Serves one route at `/` and sends one request to it.
 const send = (
 	implementation: RuntimeImplementationTree,
 	init?: RequestInit,

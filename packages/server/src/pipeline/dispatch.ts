@@ -50,20 +50,15 @@ const withNormalizedContentType = (
 		: { ...headers, "content-type": normalizeMediaType(contentType) };
 };
 
-/** Reads the parts of a runtime's request that routes use. */
 export type RequestReader<TRequest> = {
-	/** The request URL or target, with the query. */
 	url: (request: TRequest) => string;
 	contentType: (request: TRequest) => string;
 	headers: (request: TRequest) => Record<string, string>;
-	/** Throws when the body was already read, such as by a body parser. */
+	// Throws when the body was already read, such as by a body parser.
 	body: (request: TRequest, contentType: string) => IncomingBody;
 };
 
-/**
- * Turns a route result into a runtime's response. It runs inside the
- * dispatch, so a request creates one promise.
- */
+// Runs inside the dispatch, so a request creates one promise.
 export type ResponseWriter<TTarget, TOut> = {
 	result: (
 		result: HttpRouteResult | Response,
@@ -72,12 +67,9 @@ export type ResponseWriter<TTarget, TOut> = {
 	) => MaybePromise<TOut>;
 };
 
-/**
- * Runs a route for a request routed to it and responds with the writer.
- * Routes without a body schema whose schemas, middleware, handler and codecs
- * are synchronous respond synchronously. It never throws: route errors reject,
- * for interceptors and the app to send.
- */
+// Never throws: route errors reject, for interceptors and the app to send.
+// Responds synchronously when the route has no body schema and all its steps
+// are synchronous.
 export type Dispatch<TRequest, TTarget, TOut> = (
 	implementation: RuntimeImplementation,
 	pathParams: PathParams,
@@ -87,7 +79,8 @@ export type Dispatch<TRequest, TTarget, TOut> = (
 	options: HandleOptions<object> | undefined,
 ) => MaybePromise<TOut>;
 
-/** The error for a body read before the route, which would otherwise look malformed. */
+// The error for a body read before the route, which would otherwise look
+// malformed.
 export const bodyAlreadyRead = () =>
 	new Error(
 		"The request body was already read. Pass the parsed body as the `body` option.",
@@ -155,9 +148,8 @@ const createDispatch = <TRequest extends object, TTarget, TOut>(
 		// promise, and V8 doesn't unwind them through the callers.
 		try {
 			const schemas = implementation.route.request;
-			// The URL is only read for the params of dynamic path segments and a
-			// defined query, and params a router attached to the request are used
-			// as-is.
+			// The URL is only read when the route needs it, and params a router
+			// attached to the request are used as they are.
 			let params: Record<string, string> | undefined;
 			if (pathParams.params.length > 0) {
 				params = handleOptions?.params
@@ -169,7 +161,7 @@ const createDispatch = <TRequest extends object, TTarget, TOut>(
 						));
 			}
 
-			// The received headers are read once, for the headers schema and the codec.
+			// Read once, for the headers schema and the codec.
 			let receivedHeaders: Record<string, string> | undefined;
 			const headers = schemas?.headers?.length
 				? withNormalizedContentType((receivedHeaders = reader.headers(request)))
@@ -199,7 +191,6 @@ const createDispatch = <TRequest extends object, TTarget, TOut>(
 						writer.result(toHttpRouteResult(result, sse), target, codecs),
 				);
 
-			// Routes without a body schema ignore the request body and its content type.
 			if (!schemas?.body) return execute(undefined, headers, false);
 			return readBody(
 				implementation,
@@ -213,22 +204,15 @@ const createDispatch = <TRequest extends object, TTarget, TOut>(
 	};
 };
 
-/** A route of a compiled route tree, before a runtime makes a handler of it. */
 export type CompiledRoute = {
 	method: HttpMethod;
 	path: string;
-	/** The route's definition with its resolved path, for interceptors. */
 	definition: InterceptedRoute;
 	implementation: RuntimeImplementation;
 	pathParams: PathParams;
-	/** The response of a route completed with `.static()`, or the `Response` it returned. */
 	staticResponse?: SerializedHttpResponse | Response;
 };
 
-/**
- * Flattens a route tree, prepares static responses and creates the dispatch
- * shared by the handlers of a runtime.
- */
 export const compileRouteTree = <TRequest extends object, TTarget, TOut>(
 	implementations: RuntimeImplementationTree,
 	options: CreateRouteHandlersOptions,

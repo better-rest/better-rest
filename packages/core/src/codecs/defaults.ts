@@ -8,7 +8,7 @@ import type {
 	IncomingBody,
 } from "./types.ts";
 
-/** The built-in JSON serializer. Fetch handlers detect it to send `Response.json` instead. */
+// Fetch handlers detect it to send `Response.json` instead.
 export const serializeJson = (value: unknown): string => {
 	const body = JSON.stringify(value);
 	if (body === undefined) throw new TypeError("Expected a JSON body");
@@ -30,19 +30,15 @@ const builtIn = <TSerialized extends BodyValue, TDecoded>(
 	bodyCodec(mediaTypes, operations) as BuiltInBodyCodec<TSerialized, TDecoded>;
 
 /**
- * The built-in codec of `application/json` and `+json` media types. It
- * serializes any value `JSON.stringify` encodes, and throws for others, such
- * as `undefined`.
+ * The built-in codec of `application/json` and `+json` media types.
  *
- * @remarks The receiving side's type is the schema's output, or the handler's
- * return type without a schema, but it receives what `JSON.stringify` made of
- * the value: a `Date` is
- * typed as a `Date` and arrives as a string, a `Map` or `Set` as `{}`, and an
- * `undefined` property is left out. A `bigint` throws, which fails the
- * request. Use schemas whose output JSON can represent, or a codec for a
- * format that can.
+ * @remarks The client's types are the schema's output or the handler's return
+ * type, but the value has been through JSON: a `Date` arrives as a string, and
+ * a `Map` as `{}`. Use schemas whose output is what JSON sends, or a codec that
+ * keeps the types.
  *
- * @see {@link https://better-rest.vercel.app/docs/http-behavior/encoding#built-in-codecs}
+ * @see {@link http-behavior/encoding#built-in-codecs}
+ * @see {@link http-behavior/encoding#what-the-client-receives}
  */
 export const jsonCodec: BuiltInBodyCodec<string, unknown> = builtIn(
 	["application/json", /\+json$/],
@@ -55,10 +51,10 @@ export const jsonCodec: BuiltInBodyCodec<string, unknown> = builtIn(
 );
 
 /**
- * The built-in codec of `application/x-www-form-urlencoded`. It serializes
- * `URLSearchParams` and throws a `BodySerializationError` for other values.
+ * The built-in codec of `application/x-www-form-urlencoded`, as
+ * `URLSearchParams`.
  *
- * @see {@link https://better-rest.vercel.app/docs/http-behavior/encoding#built-in-codecs}
+ * @see {@link http-behavior/encoding#built-in-codecs}
  */
 export const urlEncodedCodec: BuiltInBodyCodec<
 	URLSearchParams,
@@ -78,13 +74,9 @@ export const urlEncodedCodec: BuiltInBodyCodec<
 });
 
 /**
- * The built-in codec of `multipart/form-data`. It serializes `FormData` and
- * throws a `BodySerializationError` for other values.
+ * The built-in codec of `multipart/form-data`, as `FormData`.
  *
- * @remarks Wrap it in a custom codec to send other values as multipart, such
- * as objects with `File` fields.
- *
- * @see {@link https://better-rest.vercel.app/docs/http-behavior/encoding#built-in-codecs}
+ * @see {@link http-behavior/encoding#built-in-codecs}
  */
 export const formDataCodec: BuiltInBodyCodec<FormData, FormData> = builtIn(
 	"multipart/form-data",
@@ -103,9 +95,7 @@ export const formDataCodec: BuiltInBodyCodec<FormData, FormData> = builtIn(
 	},
 );
 
-// The text and binary formats have no structure of their own, so their codecs
-// send any body the runtime can send. The items of an async iterable are only
-// checked as they are sent.
+// The items of an async iterable can only be checked as they are sent.
 const serializeBodyValue = (
 	value: unknown,
 	headers?: Readonly<Record<string, string>>,
@@ -138,18 +128,13 @@ const serializeBodyValue = (
 };
 
 /**
- * The built-in codec of `text/*` media types. It serializes any `BodyValue`
- * as is, such as a string, a `Blob` or a stream, and throws a
- * `BodySerializationError` for other values. It decodes a body whole into a
- * string, as UTF-8.
+ * The built-in codec of `text/*` media types. Sends any body Fetch can send,
+ * and receives a UTF-8 string.
  *
- * @remarks The receiving side always gets a string, whatever was sent, but its
- * type is the schema's output, or the handler's return type without a schema.
- * A `Blob` a handler returns as `text/csv` is typed as a `Blob` on the client
- * and arrives as a string. Strings are sent as UTF-8, while bytes, a `Blob` or
- * a stream are sent as they are, so text in another encoding arrives garbled.
+ * @remarks Type text bodies as `string`, which is what they arrive as, whatever
+ * was sent.
  *
- * @see {@link https://better-rest.vercel.app/docs/http-behavior/encoding#built-in-codecs}
+ * @see {@link http-behavior/encoding#built-in-codecs}
  */
 export const textCodec: BuiltInBodyCodec<BodyValue, string> = builtIn(
 	/^text\//,
@@ -160,27 +145,20 @@ export const textCodec: BuiltInBodyCodec<BodyValue, string> = builtIn(
 );
 
 /**
- * The built-in codec of every media type no other codec lists. It serializes
- * any `BodyValue` as is, such as a string, bytes, a `Blob` or a stream,
- * streams as their chunks arrive, and throws a `BodySerializationError` for
- * other values. It decodes a body whole into a `Blob`.
+ * The built-in codec of every other media type. Sends any body Fetch can send,
+ * and receives a `Blob`.
  *
- * @remarks The receiving side always gets a `Blob`, whatever was sent, but its
- * type is the schema's output, or the handler's return type without a schema.
- * A `Uint8Array` a handler returns is typed as a `Uint8Array` on the client
- * and arrives as a `Blob`, and a request body schema that expects a
- * `Uint8Array` rejects every request. Type received binary
- * bodies as `Blob`, or decode them with a custom codec.
+ * @remarks Type binary bodies as `Blob`, which is what they arrive as, whatever
+ * was sent.
  *
- * @see {@link https://better-rest.vercel.app/docs/http-behavior/encoding#built-in-codecs}
+ * @see {@link http-behavior/encoding#built-in-codecs}
  */
 export const binaryCodec: BuiltInBodyCodec<BodyValue, Blob> = builtIn(/.*/, {
 	serialize: serializeBodyValue,
 	deserialize: (body) => body.blob(),
 });
 
-// The codecs every client and server uses after those in `bodyCodecs`,
-// ordered from specific media types to the binary fallback.
+// Ordered from specific media types to the binary fallback.
 export const defaultBodyCodecs: readonly BodyCodec[] = [
 	jsonCodec,
 	urlEncodedCodec,

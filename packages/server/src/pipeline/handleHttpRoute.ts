@@ -19,14 +19,10 @@ import { sseBody, type SseOptions } from "./sse.ts";
 import type { MaybePromise } from "@better-rest/core/utils";
 import { allMaybePromise, mapMaybePromise } from "./maybePromise.ts";
 
-/** Inputs needed to invoke one route handler with decoded request segments. */
 type ExecuteRouteOptions = {
 	request: RequestSegments;
-	/** Aborts when the client disconnects. */
 	signal: AbortSignal;
-	/** Whether the headers were validated before the body was decoded. */
 	headersValidated?: boolean;
-	/** The initial context the host provides. */
 	context?: object;
 	disableRequestValidation?: boolean;
 	disableResponseValidation?: boolean;
@@ -37,7 +33,6 @@ type ResponseHeaderFields = {
 	cookies?: readonly string[];
 };
 
-/** A validated route result before SSE framing and header serialization. */
 export type RouteResult = ResponseHeaderFields & {
 	status: number;
 	body?:
@@ -65,7 +60,6 @@ type DefinedResponseEnvelope = ResponseHeaderFields & {
 	sse?: RespondOptions["sse"];
 };
 
-// A body's content type is its `content-type` header, and JSON without one.
 const contentTypeOf = (headers: Record<string, unknown> | undefined) => {
 	const contentType = headers?.["content-type"];
 	return typeof contentType === "string" ? contentType : undefined;
@@ -86,7 +80,6 @@ const normalizeResponseResult = (
 		? result.headers
 		: validateResponseHeaders(schema.headers, result.headers);
 
-	// An `sse` schema validates each item of the stream.
 	if (schema.sse) {
 		const body = result.body as AsyncIterable<unknown>;
 		const items = schema.sse;
@@ -118,10 +111,8 @@ const normalizeResponseResult = (
 	);
 };
 
-/** A validated logical response for the Fetch and Node handlers to serialize and write. */
 export type HttpRouteResult = ResponseHeaderFields & {
 	status: number;
-	/** A value for the codecs, or a framed SSE stream, which skips them. */
 	body?:
 		| { value: unknown; contentType: string }
 		| { events: AsyncIterable<string> };
@@ -149,11 +140,9 @@ const toImplicitBody = (
 		? { stream: body, sse }
 		: { value: body, contentType: contentType ?? "application/json" };
 
-// Only `respond()` results are envelopes; any other value is the body.
 const toEnvelope = (result: unknown): RespondOptions & { body?: unknown } =>
 	isResponseEnvelope(result) ? result : { body: result };
 
-/** Normalizes the result of a handler on a route without defined responses. */
 const normalizeImplicitResponse = (result: unknown): RouteResult => {
 	const { status = 200, body, headers, cookies, sse } = toEnvelope(result);
 	assertImplicitStatus(status);
@@ -167,7 +156,6 @@ const normalizeImplicitResponse = (result: unknown): RouteResult => {
 	};
 };
 
-/** Normalizes and validates a handler result, synchronously when the response schemas and headers are. */
 export const normalizeHandlerResult = (
 	implementation: RuntimeImplementation,
 	handlerResult: unknown,
@@ -190,11 +178,6 @@ export const normalizeHandlerResult = (
 
 const emptyContext = Object.freeze({});
 
-/**
- * Validates the request, runs middleware and the handler, and validates the
- * output, throwing validation errors. A returned `Response` is sent as is.
- * Synchronous unless a schema, middleware or the handler is asynchronous.
- */
 export function executeRoute(
 	implementation: RuntimeImplementation,
 	options: ExecuteRouteOptions,
@@ -260,7 +243,6 @@ const toRouteResult = (
 	);
 };
 
-/** Frames a stream body as SSE; other results are already HTTP results. */
 export const toHttpRouteResult = (
 	result: RouteResult | Response,
 	sse: SseOptions | undefined,

@@ -10,44 +10,26 @@ const respondBrand = Symbol("better-rest.respond");
  * @see {@link https://better-rest.vercel.app/docs/route-builder#responses}
  */
 export type RespondOptions = {
-	/**
-	 * HTTP status of the response, from 200 to 299. Defaults to 200, or to the
-	 * only status the route defines.
-	 */
+	/** From 200 to 299. Defaults to the only status the route defines, or `200`. */
 	status?: number;
-	/**
-	 * Response headers. A `content-type` header selects the body's codec.
-	 * Without one, an async iterable is a Server-Sent Event stream and other
-	 * bodies are JSON. `FormData` is always sent as `multipart/form-data`.
-	 */
+	/** Response headers. A `content-type` header selects the body's codec. */
 	headers?: Record<string, unknown>;
 	/** `Set-Cookie` header values, each sent as its own header. */
 	cookies?: readonly string[];
-	/**
-	 * Overrides the app's Server-Sent Event options for this stream. It is
-	 * ignored when the body isn't a Server-Sent Event stream.
-	 */
+	/** Overrides the app's `sse` options for this stream. */
 	sse?: Pick<SseOptions, "keepAlive" | "initialComment">;
 };
 
-/**
- * A response returned with {@link respond}.
- *
- * @see {@link https://better-rest.vercel.app/docs/route-builder#responses}
- */
+/** A response returned with {@link respond}. */
 export type ResponseEnvelope<TBody, TOptions extends object> = TOptions &
 	ResponseEnvelopeBase<TBody>;
 
-/**
- * The body of a {@link ResponseEnvelope} and the brand that tells it apart
- * from a plain body.
- */
+/** The body of a {@link ResponseEnvelope}. */
 export interface ResponseEnvelopeBase<TBody> {
 	readonly body: TBody;
 	readonly [respondBrand]: true;
 }
 
-/** The fields of a `respond()` result, with the default status and without an undefined body. */
 export type ResponseEnvelopeFields<T> = Merge<
 	Omit<T, typeof respondBrand | "status" | "body"> & {
 		status: T extends { status: infer TStatus extends number } ? TStatus : 200;
@@ -58,7 +40,7 @@ export type ResponseEnvelopeFields<T> = Merge<
 			: unknown)
 >;
 
-/** Rejects a `Response` body, which is sent as it is instead of with options. */
+// A `Response` is sent as it is, so options can't apply to it.
 export type RespondBodyCheck<TBody> = [Extract<TBody, Response>] extends [never]
 	? unknown
 	: {
@@ -66,8 +48,7 @@ export type RespondBodyCheck<TBody> = [Extract<TBody, Response>] extends [never]
 		};
 
 /**
- * Builds a response with a status, headers such as a `content-type`, or
- * cookies.
+ * Builds a response with a status, headers or cookies.
  *
  * @remarks An `undefined` body sends no body.
  *

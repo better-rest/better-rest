@@ -6,10 +6,6 @@ import type {
 import type { EmptyObject, Merge } from "../utils/typeUtils.ts";
 import type { PathParamNames } from "./path.ts";
 
-/**
- * A params, query or headers schema. Each is an object of named values, which
- * the client sends as strings.
- */
 export type RecordSchema = StandardSchemaV1<Record<string, unknown>, unknown>;
 
 type RightMerge<TLeft, TRight> = Merge<Omit<TLeft, keyof TRight> & TRight>;
@@ -50,8 +46,7 @@ type InferRequestSegments<TRequest, TIO extends "input" | "output"> = {
 		: never;
 };
 
-// Clients may omit a body whose schema accepts `undefined`. Its content type is
-// a `content-type` header, so it is part of the headers.
+// Clients may omit a body whose schema accepts `undefined`.
 type InferRequestBody<
 	TBody,
 	TIO extends "input" | "output",
@@ -69,8 +64,7 @@ type DefinedRequest<E> = E extends { request: infer TRequest }
 	? TRequest
 	: EmptyObject;
 
-// A defined path includes the prefix; a path from the route's keys adds only
-// static segments to it.
+// A path from the route's keys adds only static segments to the prefix.
 type ParamsPath<E> = E extends { path: infer TPath extends string }
 	? TPath
 	: E extends { prefix: infer TPrefix }
@@ -99,7 +93,6 @@ type InferRequestWith<
 					: unknown)
 		>;
 
-/** Infers each defined request segment, or `TEmpty` when none is defined. */
 type InferRequestFor<
 	E extends { request?: RouteRequestDefinition },
 	TIO extends "input" | "output",
@@ -115,13 +108,10 @@ type PartialKeys<T, TKey extends keyof T> = Merge<
 	Omit<T, TKey> & Partial<Pick<T, TKey>>
 >;
 
-/** Headers a call sends that its route doesn't define, with lowercase names. */
 export type ExtraHeaders = { [name: Lowercase<string>]: unknown };
 
-// A call may send headers its route doesn't define, and defined headers that
-// the client's `headers` always provide are optional. The extra headers are
-// added after `PartialKeys`, whose `Omit` would drop the defined names into
-// the index signature.
+// The extra headers are added after `PartialKeys`, whose `Omit` would drop the
+// defined names into the index signature.
 type CallHeaders<THeaders, TOptionalKeys extends PropertyKey> = [
 	Extract<keyof THeaders, TOptionalKeys>,
 ] extends [never]
@@ -149,10 +139,6 @@ type IsOmittable<
 		: false
 	: false;
 
-/**
- * The request a client sends, with `TFields` added. Routes without request
- * input take only headers.
- */
 export type ClientRequestForDefinition<
 	E extends RouteDefinition,
 	TOptionalKeys extends PropertyKey = never,

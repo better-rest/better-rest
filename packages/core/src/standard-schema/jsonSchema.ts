@@ -8,7 +8,6 @@ type JsonSchema = Record<string, unknown>;
 const isObject = (value: unknown): value is JsonSchema =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 
-// The converter Standard JSON Schema adds next to `validate`.
 const standardJsonSchemaOf = (
 	schema: StandardSchemaV1,
 ): StandardJSONSchemaV1.Converter | undefined => {
@@ -22,11 +21,6 @@ const standardJsonSchemaOf = (
 		: undefined;
 };
 
-/**
- * The JSON Schema a schema's own Standard JSON Schema converter generates.
- * `undefined` when the schema has no converter, or when the converter throws
- * because it can't represent the schema, such as the output of a transform.
- */
 export const toStandardJsonSchema = (
 	schema: StandardSchemaV1,
 	mode: "input" | "output",
@@ -38,15 +32,11 @@ export const toStandardJsonSchema = (
 		const jsonSchema = converter[mode]({ target });
 		return isObject(jsonSchema) ? jsonSchema : undefined;
 	} catch {
+		// Converters throw for schemas they can't represent, such as transforms.
 		return undefined;
 	}
 };
 
-/**
- * A converter that falls back to a schema's own Standard JSON Schema
- * converter for the schemas the given one doesn't convert, or for all of them
- * without one.
- */
 export const withStandardJsonSchema =
 	(
 		converter:
@@ -63,10 +53,6 @@ export const withStandardJsonSchema =
 	): JsonSchema | undefined =>
 		converter?.(schema, mode) ?? toStandardJsonSchema(schema, mode, target);
 
-/**
- * The query keys whose input JSON Schema is an array, read from the top-level
- * `properties` of the query schemas that implement Standard JSON Schema.
- */
 export const queryArrayKeys = (
 	schemas: readonly StandardSchemaV1[] | undefined,
 ): ReadonlySet<string> => {

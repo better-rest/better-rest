@@ -5,16 +5,12 @@ import { InternalServerError } from "@better-rest/core/contract";
 export { InternalServerError };
 import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 
-/**
- * A Standard Schema issue from server request validation.
- *
- * @see {@link https://better-rest.vercel.app/docs/http-behavior/validation#requests}
- */
+/** An issue of a request that failed validation. */
 export type ValidationIssue = StandardSchemaV1.Issue;
 
 /**
- * Standard Schema validation issues grouped by HTTP request location, sent as
- * the `data` of `REQUEST_VALIDATION_FAILED` errors.
+ * The issues of a request that failed validation, by `body`, `query`, `params`
+ * and `headers`. Sent as the `data` of `REQUEST_VALIDATION_FAILED`.
  *
  * @see {@link https://better-rest.vercel.app/docs/errors#built-in-errors}
  */
@@ -25,7 +21,6 @@ export type RequestValidationIssues = {
 	headers: readonly ValidationIssue[];
 };
 
-/** Where a server response failed validation, kept in the error's `cause`. */
 export type ResponseValidationLocation = "body" | "headers" | "stream" | "data";
 
 /**
@@ -55,9 +50,8 @@ export const MalformedRequestBody = routeError("MALFORMED_REQUEST_BODY", {
 });
 
 /**
- * The built-in error sent when the request `Content-Type` of a route with a
- * body is not one its headers schema declares, or not `application/json` or
- * `multipart/form-data` when it declares none.
+ * The built-in error sent when the route doesn't accept the request's content
+ * type.
  *
  * @remarks Add it to a route with `.error()` for the client to type it.
  *
@@ -69,8 +63,7 @@ export const UnsupportedMediaType = routeError("UNSUPPORTED_MEDIA_TYPE", {
 });
 
 /**
- * The built-in error `createApp` sends by default for requests that match no
- * route.
+ * The built-in error `createApp` sends when no route matches.
  *
  * @remarks Add it to a route with `.error()` for the client to type it.
  *

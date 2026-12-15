@@ -1,21 +1,24 @@
 import type { StandardSchemaV1 } from "../standard-schema/index.ts";
 
-/** A Server-Sent Event returned by streaming clients. */
+/**
+ * An event received from a stream.
+ *
+ * @see {@link https://better-rest.vercel.app/docs/server-sent-events#read-events}
+ */
 export type SseEvent<T> = {
+	/** The yielded value. */
 	data: T;
+	/** The last event ID: this event's `id`, or the previous one's. */
 	id?: string;
+	/** The event name. */
 	event?: string;
+	/** The reconnection time the server suggests, in milliseconds. */
 	retry?: number;
 };
 
 const sseResponseBrand = Symbol("better-rest.sse-response");
 
-/**
- * A Server-Sent Event stream response declared with {@link sse}, whose schema
- * validates the data of each event.
- *
- * @see {@link https://better-rest.vercel.app/docs/server-sent-events}
- */
+/** A stream response declared with {@link sse}. */
 export type SseResponse<TSchema extends StandardSchemaV1 = StandardSchemaV1> = {
 	readonly [sseResponseBrand]: TSchema;
 };
@@ -37,7 +40,6 @@ export function sse<const TSchema extends StandardSchemaV1>(
 export const isSseResponse = (value: unknown): value is SseResponse =>
 	typeof value === "object" && value !== null && sseResponseBrand in value;
 
-/** The schema of each event's data in a stream declared with {@link sse}. */
 export const sseSchema = (value: SseResponse): StandardSchemaV1 =>
 	value[sseResponseBrand];
 
@@ -55,10 +57,10 @@ export type SseFormat = {
 };
 
 /**
- * Defines a data format for Server-Sent Events, to use in place of JSON.
+ * Defines how event data is encoded, to send values JSON can't.
  *
  * @remarks Pass the same format to the server and the client in their `sse`
- * option. It changes only how data is encoded.
+ * option.
  *
  * @see {@link https://better-rest.vercel.app/docs/server-sent-events#data-format}
  */

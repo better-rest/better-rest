@@ -27,7 +27,7 @@
 		"readme:verify": "node scripts/sync-readme.ts --check",
 		"check": "pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run api:docs:verify && pnpm run readme:verify && pnpm run docs:validate && pnpm run docs:build",
 		"docs:dev": "pnpm --filter content dev",
-		"docs:validate": "pnpm --filter content validate",
+		"docs:validate": "pnpm --filter content validate && node scripts/check-docs-links.ts",
 		"docs:build": "pnpm --filter content build",
 		"docs:preview": "pnpm --filter content preview"
 	},

@@ -36,12 +36,6 @@ const decodeEvent = async (
 
 const lineBreak = /\r\n|\r|\n/;
 
-/**
- * Follows the parsing algorithm of the SSE spec. Events that cannot be decoded
- * or fail validation end the stream with an `Error`.
- *
- * @see {@link https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation}
- */
 export async function* parseSseStream(
 	schema: StandardSchemaV1 | undefined,
 	response: Response & { body: ReadableStream<Uint8Array<ArrayBuffer>> },
@@ -84,7 +78,6 @@ export async function* parseSseStream(
 		return undefined;
 	};
 
-	// An incomplete last line or event is dropped.
 	for await (const chunk of decoded) {
 		buffer += chunk;
 		// A trailing CR may be the first half of a CRLF split across chunks.

@@ -8,7 +8,6 @@ import {
 	type CreateOpenApiDocumentOptions,
 } from "./document.ts";
 
-// Documents a contract with one route and returns that route's operation.
 const operationOf = (
 	contract: Contract,
 	options: Omit<CreateOpenApiDocumentOptions, "info"> = {},
@@ -21,7 +20,6 @@ const operationOf = (
 	return Object.values(pathItem!)[0]!;
 };
 
-// An unchecked schema whose library converts it with Standard JSON Schema.
 const withJsonSchema = <T>(
 	convert: (options: { target: string }) => object,
 ) => {

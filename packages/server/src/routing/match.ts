@@ -45,23 +45,17 @@ const compareRouteSpecificity = (
 	return left.method.localeCompare(right.method);
 };
 
-/** A route's definition and handler, with values derived once instead of per request. */
 export type RuntimeImplementation = {
 	route: RouteDefinition & { path: string };
 	handler: (...args: never[]) => unknown;
 	middleware?: readonly RuntimeRouteHandler[];
-	/** Whether the route was completed with `.static()`, so its response is prepared once. */
 	isStatic: boolean;
-	/** The first defined response status, sent for plain handler results. */
 	defaultStatus: number | undefined;
-	/** Creates each defined error by code, received by handlers and middleware as `errors`. */
 	errorFactories: Readonly<Record<string, (options?: unknown) => RouteError>>;
-	/** Query keys the query schemas accept arrays for, read from their Standard JSON Schema. */
 	queryArrayKeys: ReadonlySet<string>;
 };
 
-// `TContext` is the initial context the routes accept. By default they may
-// require any.
+// By default, the routes may require any initial context.
 export type ImplementedRoute<TContext extends object = never> = {
 	readonly "~betterrest": RouteDefinition & {
 		readonly handler: (...args: never[]) => unknown;
@@ -75,7 +69,6 @@ export type RuntimeImplementationTree<TContext extends object = never> =
 	| ImplementedRoute<TContext>
 	| { readonly [key: string]: RuntimeImplementationTree<TContext> };
 
-// The `initialContext` parameter types of the routes in a tree, as a union.
 type InitialContextParameters<T> = T extends {
 	readonly "~betterrest": { readonly initialContext?: infer TParameter };
 }
@@ -84,10 +77,8 @@ type InitialContextParameters<T> = T extends {
 		? { [K in keyof T]: InitialContextParameters<T[K]> }[keyof T]
 		: never;
 
-/**
- * The initial context a route tree requires: the intersection of its routes'
- * initial contexts.
- */
+// Inferring from a parameter turns the union of the routes' contexts into an
+// intersection.
 export type TreeInitialContext<T> =
 	InitialContextParameters<T> extends (context: infer TContext) => void
 		? [TContext] extends [never]
@@ -141,7 +132,6 @@ export function toRuntimeImplementation(
 	};
 }
 
-/** Flattens and orders an implementation tree for route registration. */
 export function flattenRouteImplementations(
 	implementation: RuntimeImplementationTree,
 ): RuntimeImplementation[] {
@@ -152,7 +142,6 @@ export function flattenRouteImplementations(
 		.sort((left, right) => compareRouteSpecificity(left.route, right.route));
 }
 
-/** Normalizes a route path. */
 export function resolveImplementationPath(path: string): string {
 	return `/${splitPath(path).join("/")}`;
 }
@@ -168,20 +157,15 @@ const decodePathSegment = (segment: string) => {
 	}
 };
 
-/** A route matched by a route matcher, with its percent-decoded params. */
 type MatchedRoute<TRoute> = {
 	route: TRoute;
-	/** `undefined` for routes without params. */
 	params: Record<string, string> | undefined;
 };
 
-/** Routes without params, by path and then by method. */
 type StaticRoutes<TRoute> = Map<string, Map<string, TRoute>>;
 
-/** A route registered on a trie node, with its param names in path order. */
 type RouteLeaf<TRoute> = { route: TRoute; paramNames: readonly string[] };
 
-/** Static children are tried before the param child at every depth. */
 type RouteNode<TRoute> = {
 	staticChildren: Map<string, RouteNode<TRoute>>;
 	paramChild: RouteNode<TRoute> | undefined;
@@ -207,7 +191,6 @@ const getOrCreate = <TKey, TValue>(
 	return value;
 };
 
-// The first route registered for a path and method wins.
 const addStaticRoute = <TRoute extends { method: string; path: string }>(
 	staticRoutes: StaticRoutes<TRoute>,
 	route: TRoute,
@@ -248,7 +231,7 @@ const trimTrailingSlash = (path: string) =>
 	path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
 
 // Backtracks to the param child when the static branch has no route for the
-// method, and collects the raw param values in path order.
+// method.
 const findLeaf = <TRoute>(
 	node: RouteNode<TRoute>,
 	segments: readonly string[],
@@ -293,11 +276,6 @@ const matchParamRoute = <TRoute>(
 	return { route: leaf.route, params };
 };
 
-/**
- * Compiles routes into a matcher. It matches the path of a request URL or
- * target, without the mount path, and requests outside the mount path are
- * unmatched. A `HEAD` request matches the `GET` route of its path.
- */
 export function createRouteMatcher<
 	TRoute extends { readonly method: string; readonly path: string },
 >(
@@ -307,8 +285,7 @@ export function createRouteMatcher<
 	url: string,
 	mountPath?: string,
 ) => MatchedRoute<TRoute> | undefined {
-	// Routes without params are matched by their exact path, so only routes
-	// with params go in the trie.
+	// Routes without params are matched by their exact path, without the trie.
 	const staticRoutes: StaticRoutes<TRoute> = new Map();
 	const root = createRouteNode<TRoute>();
 	for (const route of routes) {
@@ -333,7 +310,6 @@ export function createRouteMatcher<
 	};
 }
 
-/** The param segments of a route path, parsed once per route. */
 export type PathParams = {
 	path: string;
 	segmentCount: number;
@@ -352,7 +328,8 @@ export function parsePathParams(path: string): PathParams {
 	};
 }
 
-/** Params are aligned to the end of `pathname`, which may start with a mount prefix the router did not strip. */
+// Params are aligned to the end of `pathname`, which may start with a mount
+// prefix the router did not strip.
 export function readPathParams(
 	{ path, segmentCount, params }: PathParams,
 	pathname: string,
@@ -374,7 +351,7 @@ export function readPathParams(
 	return values;
 }
 
-/** Reads `request.params` set by a router such as Bun's or Express, or `undefined` unless every param is a string. */
+// Params of another route, such as a wildcard mount, are not used.
 export function readAttachedPathParams(
 	{ params }: PathParams,
 	request: object,
@@ -388,7 +365,6 @@ export function readAttachedPathParams(
 	return values as Record<string, string>;
 }
 
-/** Checks that caller-provided params include every param of a route path. */
 export function assertPathParams(
 	{ path, params }: PathParams,
 	values: Record<string, string>,

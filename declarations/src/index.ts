@@ -24,7 +24,6 @@ import { createTanstackQueryUtils } from "@better-rest/tanstack-query";
 const Unauthorized = routeError("UNAUTHORIZED", { status: 401 });
 const schema = type<{ name: string }>();
 
-// Partially built server routes, one per builder method.
 export const prefixed = route.prefix("/api");
 export const withContext = route.$context<{ user: string }>();
 export const withHeaders = route.headers(type<{ authorization: string }>());
@@ -66,7 +65,6 @@ export const responding = respondingMiddleware
 	.get("/responding")
 	.handler(({ respond }) => respond(undefined, { status: 204 }));
 
-// A shared base extended after middleware.
 export const authenticated = route
 	.prefix("/protected")
 	.$context<{ user: string }>()
@@ -75,7 +73,6 @@ export const authenticated = route
 	.use(({ next }) => next())
 	.$context<{ tenant: string }>();
 
-// Reusable middleware, including one that injects context.
 export const timing = route.middleware(({ next }) => next());
 export const injecting = route.middleware(({ next }) =>
 	next({ context: { requestId: "1" } }),
@@ -89,7 +86,6 @@ export const baseMiddleware = authenticated.middleware(({ headers, next }) =>
 	next({ context: { user: headers.authorization } }),
 );
 
-// Completed server routes and a route tree.
 export const getItem = authenticated
 	.use(baseMiddleware)
 	.get("/items/:id")
@@ -104,7 +100,6 @@ export const router = {
 	},
 };
 
-// Partially built contract routes.
 export const contractBase = contractRoute
 	.$meta<{ cacheKey: string }>()
 	.prefix("/users")
@@ -132,7 +127,6 @@ export const contract = {
 	},
 };
 
-// Contract implementers at each stage.
 export const implemented = implement(contract);
 export const implementedContext = implement(contract).$context<{
 	user: string;
@@ -147,7 +141,6 @@ export const implementedRoute = implement(contract).users.get.handler(
 	({ params }) => ({ id: params.id }),
 );
 
-// Apps and clients.
 export const app = createApp(router, {
 	context: { user: "user", tenant: "tenant" },
 });
@@ -166,7 +159,6 @@ export const serverClient = createClient(extractedContract, {
 });
 export const client = createClient(contract, { origin: "http://localhost" });
 
-// TanStack Query utils and their options.
 export const queryUtils = createTanstackQueryUtils(client);
 const authorization = { authorization: "token" };
 export const userQuery = queryUtils.users.get.queryOptions({
@@ -187,7 +179,6 @@ export const usersPage = queryUtils.users.list.infiniteQueryOptions({
 	getNextPageParam: (_last, _all, page) => page + 1,
 });
 
-// Interceptors.
 export const passThrough = interceptor(({ next }) => next());
 export const nodePassThrough = node.interceptor(({ next }) => next());
 export const clientPassThrough = clientInterceptor(({ next }) => next());

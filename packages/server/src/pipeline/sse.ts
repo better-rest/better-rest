@@ -2,7 +2,7 @@ import type { SseEvent, SseFormat } from "@better-rest/core";
 
 const sseBrand = Symbol("better-rest.sse");
 
-/** A branded SSE value yielded by server handlers when event metadata is needed. */
+/** An event created with {@link sseEvent}. */
 export type SseServerEvent<T> = SseEvent<T> & {
 	readonly [sseBrand]: true;
 };
@@ -29,7 +29,6 @@ export const isSseServerEvent = (
 	value !== null &&
 	(value as Record<symbol, unknown>)[sseBrand] === true;
 
-/** Converts a stream item into a plain SSE event without the server brand. */
 export const toSseEvent = (value: unknown): SseEvent<unknown> => {
 	if (!isSseServerEvent(value)) return { data: value };
 	const { [sseBrand]: _brand, ...event } = value;
@@ -42,17 +41,14 @@ export const toSseEvent = (value: unknown): SseEvent<unknown> => {
  * @see {@link https://better-rest.vercel.app/docs/server-sent-events#stream-options}
  */
 export type SseOptions = {
-	/** The data format of events, the same as the client's. JSON by default. */
+	/** How event data is encoded, the same as the client's. JSON by default. */
 	format?: SseFormat;
 	/**
-	 * Milliseconds without an event before a `: keepalive` comment is sent, so
-	 * proxies don't close an idle connection. Off by default.
+	 * Sends a comment after this many milliseconds without an event. Set it lower
+	 * than your server's idle timeout. Off by default.
 	 */
 	keepAlive?: number;
-	/**
-	 * Sends a `: ok` comment right after the headers, so buffering proxies
-	 * forward the start of the stream. Off by default.
-	 */
+	/** Sends a comment right after the headers. Off by default. */
 	initialComment?: boolean;
 };
 
@@ -131,12 +127,15 @@ export const frameSseStream = (
 	return keepAlive === undefined ? events : withKeepAlive(events, keepAlive);
 };
 
-/** Frames stream items as an SSE response body, which is sent without codecs. */
 export const sseBody = (body: AsyncIterable<unknown>, options: SseOptions) => ({
 	events: frameSseStream(body, options),
 });
 
-/** Wraps stream data with Server-Sent Event metadata. */
+/**
+ * Gives a yielded event an `id`, a name or a retry hint.
+ *
+ * @see {@link https://better-rest.vercel.app/docs/server-sent-events#event-ids-and-names}
+ */
 export function sseEvent<T>(
 	data: T,
 	options: Omit<SseEvent<T>, "data"> = {},

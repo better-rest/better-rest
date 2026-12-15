@@ -43,12 +43,10 @@ type Trim<T extends string> = T extends ` ${infer TRest}`
 		? Trim<TRest>
 		: T;
 
-// The lowercase base media type, without parameters, used to detect SSE envelopes.
 type BaseMediaType<T extends string> = Lowercase<
 	Trim<T extends `${infer TBase};${string}` ? TBase : T>
 >;
 
-// The base media type of an envelope's `content-type` header, if it has one.
 type ImplicitContentType<TResponse> = TResponse extends {
 	headers: { "content-type": infer TContentType extends string };
 }
@@ -82,7 +80,6 @@ type ImplicitStreamSchema<TBody> =
 		? InferredSchema<TItem, SseData<TItem>>
 		: never;
 
-// The envelopes of one status share one body schema, with SSE streams apart.
 type ImplicitResponseContent<TResponse> = ([PlainBodies<TResponse>] extends [
 	never,
 ]
@@ -98,7 +95,6 @@ type ImplicitResponseHeaders<TResponse> = TResponse extends {
 	? THeaders
 	: never;
 
-// Groups every envelope returned with one status into one definition.
 type ImplicitResponseDefinition<TResponse> =
 	ImplicitResponseContent<TResponse> &
 		([ImplicitResponseHeaders<TResponse>] extends [never]
@@ -152,17 +148,15 @@ export type ValidImplicitResult<TResult> =
 			: ValidEnvelopes<EnvelopeOf<TAwaited>>
 		: never;
 
-// Inferred responses cannot be streamed as `text/event-stream` without a
-// stream body, and errors are thrown, so their statuses are successful.
+// Errors are thrown, so returned statuses are successful.
 type ValidEnvelopes<TEnvelope> = [
 	InvalidStreamEnvelope<TEnvelope> | NonSuccessStatus<TEnvelope>,
 ] extends [never]
 	? unknown
 	: never;
 
-// A returned `Response` is sent as is, so a route that may return one
-// describes any response, like a route defined with `raw()`. The completed
-// route flattens it.
+// A returned `Response` is sent as is, so a route that may return one describes
+// any response, like a route defined with `raw()`.
 export type InferredRoute<TRoute, TResult> = Omit<TRoute, "responses"> & {
 	responses: [Extract<Awaited<TResult>, Response>] extends [never]
 		? InferredResponses<EnvelopeOf<Awaited<TResult>>>
@@ -176,7 +170,6 @@ export type RuntimeRouteHandler = (
 export type ServerRouteBuilderState = Partial<RouteDefinition> & {
 	readonly handler?: unknown;
 	readonly middleware?: readonly RuntimeRouteHandler[];
-	/** Set by `.static()`, whose handler returns the same response for every request. */
 	readonly static?: true;
 };
 
@@ -196,7 +189,6 @@ type DefaultStatus<TRoute extends RouteDefinition> =
 		? Extract<DefinedStatus<TRoute>, 200>
 		: DefinedStatus<TRoute>;
 
-// The `respond()` results a handler may return, one for each defined status.
 type RespondResults<TRoute extends RouteDefinition> = {
 	[TStatus in keyof TRoute["responses"]]: TStatus extends number
 		? ResponseEnvelope<
@@ -209,7 +201,6 @@ type RespondResults<TRoute extends RouteDefinition> = {
 		: never;
 }[keyof TRoute["responses"]];
 
-// Handlers may return the body of the default status's response directly.
 type PlainResponseBody<TRoute extends RouteDefinition> = [
 	DefaultStatus<TRoute>,
 ] extends [never]
@@ -228,10 +219,8 @@ type HandlerResult<TRoute extends RouteDefinition> = MaybePromise<
 >;
 
 /**
- * The `respond` handlers and middleware receive: `respond()`, with `status`
- * limited to `TStatus`.
- *
- * @see {@link https://better-rest.vercel.app/docs/route-builder#responses}
+ * The `respond()` that handlers and middleware receive, limited to the route's
+ * statuses.
  */
 export type RouteRespond<TStatus extends number = number> = <
 	TBody,
@@ -243,11 +232,9 @@ export type RouteRespond<TStatus extends number = number> = <
 	options?: TOptions & LowercaseHeadersOptionCheck<TOptions>,
 ) => ResponseEnvelope<TBody, NoInfer<TOptions>>;
 
-// Routes with defined responses respond with one of their statuses.
 type RespondStatusFor<TRoute extends RouteDefinition> =
 	HasDefinedResponses<TRoute> extends true ? DefinedStatus<TRoute> : number;
 
-/** Request fields every handler and middleware receives besides the validated request. */
 type HandlerFields = {
 	/** Aborts when the client disconnects. */
 	signal: AbortSignal;
@@ -277,7 +264,7 @@ export type RouteRequest<
 			route: TRoute;
 			context: Merge<Readonly<TContext>>;
 			errors: ErrorsOf<TRoute>;
-			/** Returns a response with a status or headers the route defines. */
+			/** Builds a response with a status, headers or cookies. */
 			respond: RouteRespond<RespondStatusFor<TRoute>>;
 		}
 >;
@@ -289,21 +276,18 @@ export type RouteHandler<
 	...args: [request: RouteRequest<TRoute, TContext>]
 ) => HandlerResult<TRoute>;
 
-/** A route, a route tree, or a contract implementer tree, whose `$context()` and `use()` are ignored. */
 export type HandlerTree =
 	| { readonly "~betterrest": RouteDefinition }
 	| { readonly [key: string]: HandlerTree | ((...args: never) => unknown) };
 
-// Server routes and implementer leaves carry their handler context and the
-// initial context the host provides as type-only definition fields. Contract
-// routes do not, because the context is selected when they are implemented.
+// Contract routes carry no context, because it is selected when they are
+// implemented.
 export type ContextOf<TRoute> = TRoute extends {
 	readonly context?: infer TContext extends object;
 }
 	? TContext
 	: DefaultContext;
 
-/** The initial context the host must provide for a route. */
 export type InitialContextOf<TRoute> = TRoute extends {
 	readonly initialContext?: (context: infer TContext extends object) => void;
 }
@@ -311,9 +295,8 @@ export type InitialContextOf<TRoute> = TRoute extends {
 	: DefaultContext;
 
 /**
- * Type-only definition fields of a server route: the context its handler
- * receives, and the initial context the host provides. The initial context is
- * a parameter, so a route tree requires the intersection of its routes'.
+ * Type-only fields that carry a route's context. The initial context is a
+ * parameter, so a route tree requires the intersection of its routes'.
  */
 export type ContextFields<TInitial extends object, TContext extends object> = {
 	readonly context?: TContext;
@@ -328,12 +311,11 @@ type HandlerRouteOf<TRoute extends RouteDefinition> = Extract<
 >;
 
 /**
- * Infers the handler signature for a route definition.
+ * The full handler signature of a route.
  *
- * @remarks Use a route defined without `.handler()` to write its handler
- * separately. Pass a route tree or a contract implementer to infer a matching
- * tree of handler types. The context is the one selected with `$context()`, or
- * `DefaultContext` for contract routes passed directly.
+ * @remarks Infer it from a route before `.handler()` to write the handler
+ * separately. Also takes a route tree or contract implementer, and returns a
+ * tree of types.
  *
  * @see {@link https://better-rest.vercel.app/docs/route-builder#type-helpers}
  */
@@ -355,17 +337,14 @@ export type HasDefinedResponses<TRoute> = TRoute extends {
 		: true
 	: false;
 
-/** Routes with defined responses must return one of them; other routes may return any valid result. */
 export type AllowedHandlerResult<TRoute extends RouteDefinition> =
 	HasDefinedResponses<TRoute> extends true ? HandlerResult<TRoute> : unknown;
 
-/** Rejects invalid implicit response envelopes. */
 export type ValidHandlerResult<TRoute extends RouteDefinition, TResult> =
 	HasDefinedResponses<TRoute> extends true
 		? unknown
 		: ValidImplicitResult<TResult>;
 
-/** Whether a route reads no request input, so `.static()` can complete it. */
 export type IsStaticRoute<TRoute> = keyof (TRoute extends {
 	request: infer TRequest;
 }
@@ -386,7 +365,7 @@ type StaticBody<TResult> =
 
 type Includes<T, TValue> = [Extract<T, TValue>] extends [never] ? false : true;
 
-/** Rejects promises, function bodies, which are not called, and stream bodies, which can be sent only once. */
+// Functions are not called, and streams can be sent only once.
 export type ValidStaticResult<TRoute extends RouteDefinition, TResult> =
 	Includes<TResult | StaticBody<TResult>, PromiseLike<unknown>> extends true
 		? {
@@ -414,10 +393,9 @@ type HandlerResponses<T> = T extends (...args: never) => unknown
 	: { [K in keyof T]: HandlerResponses<T[K]> };
 
 /**
- * Infers the request a handler receives, including context and `signal`.
+ * The object a handler receives, with every handler argument.
  *
- * @remarks The first parameter of {@link InferServerHandler}. Pass a route
- * tree to infer a matching tree of request types.
+ * @remarks Also takes a route tree, and returns a tree of types.
  *
  * @see {@link https://better-rest.vercel.app/docs/route-builder#type-helpers}
  */
@@ -426,10 +404,9 @@ export type InferServerRequest<TRoute extends HandlerTree> = HandlerRequests<
 >;
 
 /**
- * Infers the result a handler may return.
+ * What a handler can return for the route's responses.
  *
- * @remarks The awaited return type of {@link InferServerHandler}. Pass a route
- * tree to infer a matching tree of response types.
+ * @remarks Also takes a route tree, and returns a tree of types.
  *
  * @see {@link https://better-rest.vercel.app/docs/route-builder#type-helpers}
  */
@@ -440,24 +417,17 @@ export type InferServerResponse<TRoute extends HandlerTree> = HandlerResponses<
 declare const injectedContext: unique symbol;
 
 /**
- * A response middleware may return: the response `next()` resolves to, a
- * `respond()` result, or an object of the same shape, such as a response
- * restored from a cache.
+ * A response middleware may return: the one from `next()`, a `respond()`
+ * result, or an object of the same shape.
  */
 export type MiddlewareResponse = RespondOptions & { readonly body?: unknown };
 
-/**
- * The response `next()` resolves to: the downstream result as a `respond()`
- * envelope with its status set. It carries the context injected with `next()`
- * as a type-only key, so returning it types the context of later middleware
- * and the handler.
- */
+/** The response `next()` resolves to, typed with the context it injects. */
 export type NextResponse<TInjected extends object> = ResponseEnvelope<
 	unknown,
 	Omit<RespondOptions, "status"> & { status: number }
 > & { readonly [injectedContext]: TInjected };
 
-/** The context a middleware returning `TResponse` injects. */
 // The tuple collects the injected context of every member of a union of
 // responses, so responses that inject nothing do not add `EmptyObject` to it.
 export type InjectedOf<TResponse> = [
@@ -493,7 +463,6 @@ type UnknownRequest = {
 
 export type RequestFields = Partial<UnknownRequest>;
 
-/** The metadata shape a route carries, or `DefaultMeta` for routes without one. */
 export type MetaShapeOf<TRoute> = TRoute extends {
 	readonly metaShape?: infer TShape;
 }
@@ -514,7 +483,7 @@ export type MiddlewareRequest<
 	TContext extends object,
 > = RouteRequest<MiddlewareRoute<TRoute>, TContext> & UnknownRequest & Controls;
 
-/** The request reusable middleware receives, with request segments typed as unknown and `route.meta` typed by the declared shape. */
+/** The request reusable middleware receives. */
 export type ReusableMiddlewareRequest<
 	TRequest extends RequestFields,
 	TContext extends object,
@@ -529,15 +498,11 @@ export type ReusableMiddlewareRequest<
 			readonly meta?: Partial<TMetaShape>;
 		};
 		context: Readonly<TContext>;
-		/** Returns a response with a status, media type, or headers. */
+		/** Builds a response with a status, headers or cookies. */
 		respond: RouteRespond;
 	} & Controls;
 
-/**
- * Middleware defined with `route.middleware()`. It carries the context it
- * reads as a type-only field. `.use()` adds the part of that context the route
- * doesn't have yet to the route's initial context.
- */
+/** Middleware defined with `route.middleware()`. */
 export type ReusableMiddleware<
 	TRequest extends RequestFields,
 	TContext extends object,
@@ -557,20 +522,22 @@ type MiddlewareContext<TMiddleware extends AnyReusableMiddleware> = NonNullable<
 	TMiddleware["~betterrest"]["context"]
 >;
 
-// Context the middleware reads but the route does not have yet.
 type MissingContext<
 	TContext extends object,
 	TMiddleware extends AnyReusableMiddleware,
 > = Omit<MiddlewareContext<TMiddleware>, keyof TContext>;
 
-/** The route's initial context after using reusable middleware: the context it reads and the route lacks is provided by the host. */
+/**
+ * The initial context after reusable middleware, with what it reads and the
+ * route lacks.
+ */
 export type InitialAfterReusable<
 	TInitial extends object,
 	TContext extends object,
 	TMiddleware extends AnyReusableMiddleware,
 > = ExtendContext<TInitial, MissingContext<TContext, TMiddleware>>;
 
-/** The context after using reusable middleware: missing context it reads is added, then the context it injects. */
+/** The context after reusable middleware, with what it reads and injects. */
 export type ContextAfterReusable<
 	TContext extends object,
 	TMiddleware extends AnyReusableMiddleware,

@@ -43,7 +43,6 @@ export const routes = {
 		)
 		.get("/middleware")
 		.handler(({ context }) => context.user),
-	// Validates every request segment and a defined response with headers.
 	validated: route
 		.put("/posts/:id")
 		.params(z.object({ id: z.coerce.number() }))

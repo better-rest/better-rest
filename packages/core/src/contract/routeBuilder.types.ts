@@ -12,7 +12,6 @@ import type {
 import type { EmptyObject, Merge } from "../utils/typeUtils.ts";
 import type { PathParamNames } from "./path.ts";
 
-/** `omit` lists the builder methods that are no longer available. */
 export type BuilderState = {
 	method: HttpMethod | undefined;
 	path: AbsolutePath | undefined;
@@ -21,7 +20,6 @@ export type BuilderState = {
 	responses: object;
 	errors: RouteErrors;
 	meta: RouteMeta | undefined;
-	/** The shape declared with `$meta()` and `DefaultMeta`, which `.meta()` values must match. */
 	metaShape: object;
 	openApi: boolean;
 	omit: PropertyKey;
@@ -40,25 +38,21 @@ export type RootBuilderState = {
 	omit: never;
 };
 
-/** The state with `TChanges` applied. */
 export type NextState<
 	TState extends BuilderState,
 	TChanges extends Partial<BuilderState>,
 > = Omit<TState, keyof TChanges> & TChanges;
 
-/** The method after a route step: leaving the root selects `POST`, matching the runtime default. */
+// A root builder's route is a `POST`, as at runtime.
 export type DefaultMethod<TState extends BuilderState> =
 	TState["method"] extends HttpMethod ? TState["method"] : "POST";
 
-/** The builder methods a state leaves out. `.meta()` needs a declared metadata shape. */
+// `.meta()` needs a declared metadata shape.
 export type OmittedMethods<TState extends BuilderState> =
 	| TState["omit"]
 	| (keyof TState["metaShape"] extends never ? "meta" : never);
 
-/**
- * Rejects calling a builder method that the state rules out, with the reason.
- * The methods stay on the type, so the error names what is wrong.
- */
+// The methods stay on the type, so the error names what is wrong.
 export type AvailableCheck<
 	TState extends BuilderState,
 	TMethod extends string,
@@ -82,7 +76,7 @@ type UnavailableReason<
 					? "The route already has a method."
 					: "GET routes cannot define a body.";
 
-/** Maps a builder state to a builder type, so packages extending the builder get their own type back. */
+// Gives packages that extend the builder their own type back.
 export interface BuilderKind {
 	// `unknown` so applying a kind does not intersect the state with `BuilderState`.
 	readonly state: unknown;
@@ -99,7 +93,6 @@ export type DefinitionFor<TState extends BuilderState> =
 		? DefinitionWithMethod<TState, TState["method"]>
 		: { readonly path: undefined };
 
-/** The definition of a route with method `TMethod`, which a root builder's route defaults to `POST`. */
 export type DefinitionWithMethod<
 	TState extends BuilderState,
 	TMethod extends HttpMethod,
@@ -132,7 +125,6 @@ export type DefinitionWithMethod<
 
 type HttpMethodName = "get" | "post" | "put" | "patch" | "delete";
 
-/** Joins a prefix and a path the same way the route builder does at runtime. */
 export type JoinPrefix<
 	TPrefix extends AbsolutePath | undefined,
 	TPath extends AbsolutePath,
@@ -256,7 +248,6 @@ type ResponseHeadersOption<TOptions> = TOptions extends {
 	? { headers: THeaders }
 	: EmptyObject;
 
-/** The body of a defined response: `{ body }`, `{ sse }`, or none. */
 export type WithResponse<
 	TState extends BuilderState,
 	TBody extends object,
@@ -278,19 +269,16 @@ export type WithRawResponse<TState extends BuilderState> = NextState<
 	}
 >;
 
-/** Rejects `raw()` on a route that already defines responses. */
 export type RawResponseCheck<TState extends BuilderState> =
 	keyof TState["responses"] extends never
 		? unknown
 		: { "~error": "raw() must be a route's only response." };
 
-/** Rejects other responses on a route defined with `raw()`. */
 export type AfterRawResponseCheck<TState extends BuilderState> =
 	number extends keyof TState["responses"]
 		? { "~error": "raw() must be a route's only response." }
 		: unknown;
 
-/** Rejects a response for a status the route already defines. */
 export type NewStatusCheck<TState extends BuilderState, TOptions> =
 	StatusFor<TOptions> extends keyof TState["responses"]
 		? { "~error": "The route already defines a response for this status." }
@@ -302,10 +290,7 @@ export type NewStatusCheck<TState extends BuilderState, TOptions> =
 
 type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
 
-/**
- * Whether a status literal is outside 200 to 299, for each member of a union.
- * A widened `number` is checked at runtime instead.
- */
+// A widened `number` is checked at runtime instead.
 export type IsNonSuccessStatus<TStatus extends number> = number extends TStatus
 	? false
 	: TStatus extends unknown

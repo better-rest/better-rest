@@ -3,19 +3,14 @@ import type { BodyValue, SerializedBody } from "./types.ts";
 const serializedBodyBrand = Symbol("better-rest.serializedBody");
 
 /**
- * Creates a body that is sent with its own headers. They replace headers of
- * the same name that a handler or a call sets. Without a `content-type`
- * header, the body is sent with the selected content type.
+ * Creates a body that is sent with its own headers, which replace those of the
+ * same name set by a handler or call.
  *
- * @remarks A `FormData` body is always sent as `multipart/form-data`, with
- * the boundary the runtime generates, so its `content-type` header is
- * ignored.
+ * @remarks A `content-type` header changes what is sent, but not the content
+ * type in the route's types and OpenAPI. `FormData` is always sent as
+ * `multipart/form-data`.
  *
- * A `content-type` header replaces the selected one. The receiving side
- * decodes the body with the codec for the content type it receives. Route
- * types and OpenAPI documents still show the declared content type.
- *
- * @see {@link https://better-rest.vercel.app/docs/http-behavior/encoding#codec-headers}
+ * @see {@link http-behavior/encoding#codec-headers}
  */
 export function serializedBody(
 	body: BodyValue,

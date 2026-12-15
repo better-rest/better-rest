@@ -20,8 +20,10 @@ import type { RequestSegments } from "./validation.ts";
 import { toSseEvent } from "./sse.ts";
 
 /**
- * The input of `call`: the request a client call takes, the route's initial
- * `context`, required when the route requires any, and a `signal`.
+ * What `call()` takes: the request of a client call, plus the route's initial
+ * `context` and a `signal`.
+ *
+ * @see {@link https://better-rest.vercel.app/docs/client/local-calls}
  */
 export type CallInput<TRoute extends ImplementedRoute> = Merge<
 	InferClientRequest<TRoute> &
@@ -31,7 +33,6 @@ export type CallInput<TRoute extends ImplementedRoute> = Merge<
 		}
 >;
 
-// The input may be omitted when nothing in it is required.
 type CallArgs<TRoute extends ImplementedRoute> =
 	{} extends CallInput<TRoute>
 		? [input?: CallInput<TRoute>]
@@ -60,7 +61,6 @@ const toCallResult = ({
 	body: body && ("stream" in body ? toSseEvents(body.stream) : body.value),
 });
 
-/** The promise a local call returns, which carries the errors it rejects with. */
 // The conditional keeps editors from displaying this alias instead of the resolved promise.
 type CallResult<TRoute extends ImplementedRoute> = TRoute extends unknown
 	? ClientPromise<InferClientResponse<TRoute>, InferClientError<TRoute> | Error>
@@ -117,12 +117,11 @@ const callRoute = async (
 };
 
 /**
- * Runs a route in the same process, without HTTP.
+ * Runs one route in the same process, without HTTP.
  *
- * @remarks The input is the request a client call takes, plus the route's
- * initial `context` and a `signal`. Like the fetch client, it rejects with the
- * `RouteError` that would be sent, marked as defined when the route defines
- * its code. Other thrown errors reject unchanged.
+ * @remarks The request and response are validated, and middleware runs, as over
+ * HTTP. Nothing is encoded or decoded, so the result is the handler's validated
+ * output. It rejects like a client call.
  *
  * @see {@link https://better-rest.vercel.app/docs/client/local-calls}
  */

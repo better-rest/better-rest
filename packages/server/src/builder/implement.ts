@@ -59,9 +59,9 @@ const createImplementer = (contract: Contract): object => {
 
 /**
  * Turns a contract route, or a tree of them, into server routes that need only
- * a handler. Add context and middleware to the result.
+ * a handler.
  *
- * @see {@link https://better-rest.vercel.app/docs/contract-first}
+ * @see {@link https://better-rest.vercel.app/docs/contract-first#implement-it}
  */
 export function implement<const TContract extends Contract>(
 	contract: TContract & ReservedImplementerKeyCheck<TContract>,

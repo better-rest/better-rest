@@ -5,47 +5,36 @@ import { serializeRouteErrorParts } from "../pipeline/serializeHttpRouteResult.t
 import { toFetchResponse } from "./response.ts";
 
 /**
- * A function that runs around everything a Fetch app does for a request. Use
- * it for work before the route runs or on every response, such as API key
- * checks, logging, or CORS headers and preflights.
+ * A function that runs around every request a Fetch app serves, such as for
+ * CORS, logging or rate limiting.
  *
- * @remarks It runs for every request, including ones that match no route,
- * except requests that a `.static()` route serves. `next()` continues with
- * the request, and `next(request)` continues with another one, such as one
- * with other headers. Routing isn't repeated, so keep the URL and method.
- * `next()` resolves with the response before its body streams. It rejects
- * with every error thrown after the interceptor: a `RouteError`, such as a
- * validation failure or `NOT_FOUND`, with the status, `data` and headers it's
- * sent with, and any other value unchanged. Throw to send an error. The app
- * sends the errors that reach it with {@link errorResponse}.
+ * @remarks It runs after the route is matched and before the request is
+ * validated, for unmatched requests too, but not for static routes. `next()`
+ * resolves when the response starts, before a streamed body is sent, and
+ * rejects with any error thrown after the interceptor. Return a `Response`
+ * without calling `next()` to answer the request yourself, or throw to send an
+ * error.
  *
  * @see {@link https://better-rest.vercel.app/docs/server/interceptors}
  */
 export type Interceptor = (args: {
 	request: Request;
-	/**
-	 * The matched route's definition, with its `meta` and its path without the
-	 * mount path. `undefined` when no route matches the request. A request
-	 * passed to `next` keeps the route.
-	 */
+	/** The matched route's definition, or `undefined` when none matches. */
 	route: InterceptedRoute | undefined;
 	/**
-	 * The arguments the runtime passed to `fetch` after the request, such as
-	 * the `env` of Cloudflare Workers, as the `context` function receives them.
-	 * They are not typed, so narrow them where they are read, such as with
-	 * `const [env] = args as [Env]`. Route handlers pass none.
+	 * What the runtime passed after the request, such as Cloudflare Workers'
+	 * `env`. Untyped: `const [env] = args as [Env]`.
 	 */
 	args: readonly unknown[];
 	/**
-	 * Handles `request`, or the given request, with the later interceptors and
-	 * the app. Rejects with every error thrown after this interceptor.
+	 * Runs the later interceptors and the route. Pass a request to continue with
+	 * it instead, keeping its URL and method.
 	 */
 	next: (request?: Request) => Promise<Response>;
 }) => Response | Promise<Response>;
 
 /**
- * Types an interceptor for `createApp`'s `interceptors` option. Returns the
- * function unchanged.
+ * Types an interceptor, and returns it unchanged.
  *
  * @example
  * ```ts
@@ -63,7 +52,6 @@ export function interceptor(interceptor: Interceptor): Interceptor {
 	return interceptor;
 }
 
-/** Handles a request through the interceptors in order, the first outermost. */
 export const intercept = (
 	interceptors: readonly Interceptor[],
 	request: Request,
@@ -85,15 +73,11 @@ export const intercept = (
 };
 
 /**
- * Creates the response the app sends for a thrown value: a `RouteError` with
- * its status and headers and a JSON `{ code, message, data? }` body, and
- * anything else as an `INTERNAL_SERVER_ERROR` with the value as `cause`.
- * Clients decode it as a `RouteError`.
+ * Turns a thrown value into the response the app would send: a `RouteError` as
+ * its error response, and anything else as `INTERNAL_SERVER_ERROR`.
  *
  * @remarks Catch errors with it in an interceptor, and the interceptors before
- * that one receive responses instead of errors, such as to add CORS headers
- * to error responses. A `RouteError` thrown outside a route is sent with its
- * own status, `data` and headers, without validation.
+ * that one see the response, such as to add CORS headers.
  *
  * @example
  * ```ts
@@ -106,7 +90,7 @@ export const intercept = (
  * });
  * ```
  *
- * @see {@link https://better-rest.vercel.app/docs/server/interceptors#errors}
+ * @see {@link https://better-rest.vercel.app/docs/server/interceptors#errors-and-order}
  */
 export function errorResponse(error: unknown): Response {
 	return toFetchResponse(serializeRouteErrorParts(asRouteError(error)));
@@ -120,15 +104,12 @@ const isEventStream = (response: Response) =>
 
 /**
  * Creates an interceptor that calls `callback` with every error thrown after
- * it, then rethrows the error. This includes `text/event-stream` bodies that
- * fail while they stream, after `next()` resolved. A client that cancels a
- * body isn't an error.
+ * it, then rethrows the error. It also reports Server-Sent Events streams that
+ * fail after the response started.
  *
- * @remarks Other bodies that fail while they stream, such as a raw
- * `ReadableStream` or a returned `Response`, aren't reported. An interceptor
- * listed before one that turns errors into responses, such as with
- * {@link errorResponse}, receives responses instead of errors, so list
- * `onError()` after it.
+ * @remarks List it after an interceptor that turns errors into responses, such
+ * as with {@link errorResponse}. Other bodies that fail while streaming aren't
+ * reported.
  *
  * @example
  * ```ts

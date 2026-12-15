@@ -3,29 +3,18 @@ import { normalizeMediaType } from "./operations.ts";
 import type { BodyCodec, BodySerializer, IncomingBody } from "./types.ts";
 
 export type BodyCodecRegistry = {
-	/** Serializes a value with the codec for the base media type of its `content-type` header. */
 	serialize: BodySerializer;
-	/**
-	 * Deserializes a body with the codec for its base media type, passing the
-	 * received headers to the codec. Only custom codecs read them, so callers
-	 * read the headers only when `hasCustomDeserializers` is `true`.
-	 */
+	// Only custom codecs read the headers, so they can be left out unless
+	// `hasCustomDeserializers` is `true`.
 	deserialize: (
 		body: IncomingBody,
 		mediaType: string,
 		headers?: Readonly<Record<string, string>>,
 	) => unknown;
-	/** Whether `application/json` is serialized by the built-in JSON serializer. */
 	jsonIsBuiltIn: boolean;
-	/**
-	 * Whether a custom codec deserializes bodies. Built-in codecs don't read
-	 * headers, so without one the headers can be left unread.
-	 */
 	hasCustomDeserializers: boolean;
 };
 
-// Indexes one operation of every codec in a group that has it. Strings are
-// looked up directly; the first codec listing a string owns it.
 const indexGroup = <TOperation>(
 	codecs: readonly BodyCodec[],
 	operation: (codec: BodyCodec) => TOperation | undefined,
@@ -54,10 +43,6 @@ const findDefaultDeserializer = indexGroup(
 	(codec) => codec.deserialize,
 );
 
-/**
- * Every custom codec takes precedence over the defaults, a pattern included,
- * and serializers and deserializers are selected independently.
- */
 export function createBodyCodecRegistry(
 	codecs: readonly BodyCodec[],
 ): BodyCodecRegistry {
@@ -74,8 +59,8 @@ export function createBodyCodecRegistry(
 				findCustomDeserializer(mediaType) ?? findDefaultDeserializer(mediaType)
 		: findDefaultDeserializer;
 
-	// The default binary codec matches every media type, so lookups always find
-	// an operation. JSON, the default content type, is resolved once.
+	// The default binary codec matches every media type, so a lookup always finds
+	// an operation.
 	const serializeJsonBody = findSerializer("application/json")!;
 	const resolveSerializer = (contentType: string): BodySerializer =>
 		contentType === "application/json"
@@ -85,8 +70,7 @@ export function createBodyCodecRegistry(
 	return {
 		serialize: (value, headers) =>
 			resolveSerializer(headers["content-type"])(value, headers),
-		// Callers pass headers whenever a custom codec could be selected, and
-		// built-in codecs don't read them.
+		// Callers pass headers whenever a custom codec could be selected.
 		deserialize: (body, mediaType, headers) =>
 			findDeserializer(mediaType)!(body, headers!),
 		jsonIsBuiltIn: serializeJsonBody === serializeJson,

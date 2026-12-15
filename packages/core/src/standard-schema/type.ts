@@ -6,10 +6,10 @@ const UNCHECKED_SCHEMA_VENDOR = "better-rest";
 type TypeMapper = (input: never) => unknown;
 
 /**
- * Creates a Standard Schema that accepts a value of type `TInput` as it is,
- * or passes it through `map` to produce the output.
+ * Creates a schema that types a value and accepts it as it is, or passes it
+ * through `map`, which can check or convert it.
  *
- * @see {@link https://better-rest.vercel.app/docs/http-behavior/validation#types-without-validation}
+ * @see {@link http-behavior/validation#types-without-validation}
  */
 export function type<TInput>(): StandardSchemaV1<TInput, TInput>;
 export function type<TMapper extends TypeMapper>(

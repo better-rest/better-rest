@@ -168,7 +168,6 @@ export interface RouteBuilderKind extends BuilderKind {
 // type arguments. Otherwise TypeScript also instantiates the return type for
 // each builder state on its own. Only shared builders such as `route` reuse
 // that work, so methods mostly called on a route's own builder defer it.
-/** Immutable route builder whose methods return a new builder typed by `TKind`. */
 export class RouteBuilder<
 	TState extends BuilderState = RootBuilderState,
 	TKind extends BuilderKind = RouteBuilderKind,
@@ -233,7 +232,7 @@ export class RouteBuilder<
 		return this.clone(httpState(this["~betterrest"], "DELETE", path));
 	}
 
-	/** Defines the request body. The route accepts the content types its headers declare in `content-type`, or JSON and `multipart/form-data` without one. @see {@link https://better-rest.vercel.app/docs/route-builder#request} */
+	/** Defines the request body, which is JSON or `multipart/form-data` unless the headers schema declares a `content-type`. @see {@link https://better-rest.vercel.app/docs/route-builder#request} */
 	body<const TSchema extends StandardSchemaV1>(
 		this: AvailableCheck<TState, "body"> & this,
 		schema: TSchema,
@@ -282,14 +281,14 @@ export class RouteBuilder<
 		);
 	}
 
-	/** Declares the metadata shape that `.meta()` values must match, whose types win for keys already in it. @see {@link https://better-rest.vercel.app/docs/middleware#metadata} */
+	/** Declares the metadata shape that `.meta()` values must match. @see {@link https://better-rest.vercel.app/docs/middleware#metadata} */
 	$meta<TShape extends object>(): [TShape] extends [unknown]
 		? BuilderFor<TKind, WithMetaShape<TState, TShape>>
 		: never {
 		return this as never;
 	}
 
-	/** Adds metadata matching the declared shape, shallow-merged with earlier metadata. @see {@link https://better-rest.vercel.app/docs/middleware#metadata} */
+	/** Adds metadata, merged with earlier metadata. @see {@link https://better-rest.vercel.app/docs/middleware#metadata} */
 	meta<const TMeta extends Partial<TState["metaShape"]>>(
 		this: AvailableCheck<TState, "meta"> & this,
 		meta: TMeta,
@@ -303,7 +302,7 @@ export class RouteBuilder<
 		});
 	}
 
-	/** Adds OpenAPI metadata, merged with earlier details. @see {@link https://better-rest.vercel.app/docs/tooling/openapi#describe-routes} */
+	/** Sets OpenAPI operation fields. Repeated calls merge `tags` and `extensions` and replace the other fields. @see {@link https://better-rest.vercel.app/docs/tooling/openapi#describe-routes} */
 	openAPI(
 		openApi: OpenApiRouteOptions,
 	): BuilderFor<
@@ -350,7 +349,7 @@ export class RouteBuilder<
 	): [TOptions] extends [unknown]
 		? BuilderFor<TKind, WithResponse<TState, EmptyObject, TOptions>>
 		: never;
-	/** Defines the route's only response as the Fetch `Response` its handler returns, sent as it is. @see {@link https://better-rest.vercel.app/docs/route-builder#raw-responses} */
+	/** Declares that the handler returns a Fetch `Response`, which is sent as it is. @see {@link https://better-rest.vercel.app/docs/route-builder#raw-responses} */
 	response(
 		raw: RawResponse & RawResponseCheck<TState>,
 	): BuilderFor<TKind, WithRawResponse<TState>>;
@@ -410,9 +409,10 @@ export class RouteBuilder<
 /**
  * Builds contract-first routes.
  *
- * @remarks Every builder method returns a new builder, so a partial route can
- * be a base for other routes.
+ * @remarks Every call returns a new builder, so you can use a partial route as
+ * a base.
  *
+ * @see {@link https://better-rest.vercel.app/docs/contract-first}
  * @see {@link https://better-rest.vercel.app/docs/route-builder}
  */
 export const route: BuilderFor<RouteBuilderKind, RootBuilderState> =

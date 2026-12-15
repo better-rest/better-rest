@@ -91,14 +91,12 @@ export const withFetchServer = (
 		}
 	}, run);
 
-// Runtimes
-
 type ServeOptions = {
 	handleOptions?: CatchAllHandleOptions;
 	bodyCodecs?: readonly BodyCodec[];
-	/** Reads the request body before better-rest, as a body parser does. */
+	// Reads the request body before better-rest, as a body parser does.
 	readBody?: boolean;
-	/** Adds the errors an `onError` interceptor receives. */
+	// Adds the errors an `onError` interceptor receives.
 	reported?: unknown[];
 };
 
@@ -144,13 +142,11 @@ const serveNode: Serve = (routes, options, run) => {
 	}, run);
 };
 
-/** The runtimes every route case runs on, which must handle it the same way. */
+// The runtimes every route case runs on, which must handle it the same way.
 export const runtimes = [
 	{ name: "fetch", serve: serveFetch },
 	{ name: "node", serve: serveNode },
 ];
-
-// Fixtures
 
 export const invalid: StandardSchemaV1<unknown, unknown> = {
 	"~standard": {

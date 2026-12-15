@@ -22,10 +22,8 @@ import {
 } from "./response.ts";
 
 /**
- * Result of dispatching a request with the Fetch catch-all handler.
- *
- * @remarks `matched` is `false` when no route matches, so the surrounding
- * runtime can provide fallback routing.
+ * The result of the catch-all handler. `matched` is `false` when no route
+ * matches.
  *
  * @see {@link https://better-rest.vercel.app/docs/server/framework-integration#catch-all-handler}
  */
@@ -34,28 +32,22 @@ export type FetchRouteHandlerResult =
 	| { matched: false; response: undefined };
 
 /**
- * A compiled route ready to be registered on a framework's router.
+ * A route to register on a framework's router.
  *
  * @see {@link https://better-rest.vercel.app/docs/server/framework-integration#route-handlers}
  */
 export type FetchRoute<TContext extends object = EmptyObject> = {
 	readonly method: HttpMethod;
-	/** Route path with `:name` params. */
+	/** The full path, with params as `:name`. */
 	readonly path: string;
-	/**
-	 * Handles a request already routed to this route. Params and the body are
-	 * read from the request unless passed in `options`.
-	 */
+	/** Handles a request the router matched to this route. */
 	readonly handle: (
 		request: Request,
 		...options: OptionsArgs<TContext, HandleOptions<TContext>>
 	) => MaybePromise<Response>;
 	/**
-	 * The response of a route completed with `.static()`, for routers that
-	 * serve a `Response` as is. It is `undefined` for other routes.
-	 *
-	 * @remarks It is the same object for every request, so call `handle` to
-	 * send the response in other ways.
+	 * For `.static()` routes, the same response every time. It's one object, so
+	 * send it only with a router that serves a `Response` as is.
 	 */
 	readonly staticResponse?: Response;
 };
@@ -70,28 +62,21 @@ const fetchResponseWriter: ResponseWriter<undefined, Response> = {
  * @see {@link https://better-rest.vercel.app/docs/server/framework-integration#errors-and-interceptors}
  */
 export type FetchRouteHandlersOptions = CreateRouteHandlersOptions & {
-	/**
-	 * Functions that run around each route's `handle`, with the first one
-	 * outermost. They run after the framework routed the request, so `route`
-	 * is always defined and `args` is empty.
-	 */
+	/** Functions that run around each matched route. */
 	interceptors?: readonly Interceptor[];
 };
 
-// Route errors are sent as error responses, and other thrown values reject for
-// the framework's error handling.
+// Other thrown values reject, for the framework's error handling.
 const toErrorResponse = (error: unknown) => {
 	if (error instanceof RouteError) return errorResponse(error);
 	throw error;
 };
 
 /**
- * Creates one Fetch route handler per method and path of a route tree, to
- * register on a framework's router.
+ * Creates one handler per route, to register on a framework's router.
  *
- * @remarks `handle` sends `RouteError`s as error responses, and rejects with
- * other thrown values, for the framework's error handling. Use
- * {@link createCatchAllHandler} to let better-rest do the routing instead.
+ * @remarks Route errors are sent as error responses. Anything else thrown
+ * rejects `handle`, and the framework's error handling takes over.
  *
  * @see {@link https://better-rest.vercel.app/docs/server/framework-integration#route-handlers}
  */
@@ -105,7 +90,6 @@ export function createRouteHandlers<TRouter extends RuntimeImplementationTree>(
 			method,
 			path,
 			staticResponse,
-			// Static routes skip interceptors, as in `createApp`.
 			handle: (request, ...handleOptions) => {
 				if (staticResponse !== undefined) {
 					return respondTo(request, handle(request, ...handleOptions));
@@ -127,15 +111,11 @@ export function createRouteHandlers<TRouter extends RuntimeImplementationTree>(
 	);
 }
 
-/**
- * A Fetch route with its definition, for the interceptors of an app. Its
- * `handle` never throws: errors reject.
- */
+// `handle` never throws: errors reject.
 export type CompiledFetchRoute = FetchRoute<object> & {
 	definition: InterceptedRoute;
 };
 
-/** Compiles a route tree into Fetch routes with their definitions. */
 export const compileFetchRoutes = (
 	router: RuntimeImplementationTree,
 	options: CreateRouteHandlersOptions,
@@ -189,12 +169,11 @@ export const compileFetchRoutes = (
 };
 
 /**
- * Creates a Fetch catch-all handler that routes requests to the routes of a
- * route tree.
+ * Creates a handler for every request under one framework route. It passes the
+ * requests it doesn't match back to the framework.
  *
- * @remarks An unmatched request resolves with `matched: false`, so the
- * framework can handle it. Interceptors run only for matched requests. Errors
- * are handled as in the `handle` of {@link createRouteHandlers}.
+ * @remarks Interceptors run only for matched requests. Errors are handled as in
+ * {@link createRouteHandlers}.
  *
  * @see {@link https://better-rest.vercel.app/docs/server/framework-integration#catch-all-handler}
  */
@@ -224,9 +203,8 @@ export function createCatchAllHandler<
 			return { matched: false, response: undefined };
 		}
 
-		// Unless the caller passes params, the matched ones are passed on, so they
-		// are not parsed from the URL again and params another router attached to
-		// the request are ignored.
+		// The matched params are passed on, so they are not parsed from the URL
+		// again and params another router attached to the request are ignored.
 		const { route, params } = match;
 		return {
 			matched: true,

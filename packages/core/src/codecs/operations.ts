@@ -1,4 +1,3 @@
-/** Extracts the lowercase base media type without header parameters. */
 export function normalizeMediaType(
 	contentType: string | undefined | null,
 ): string {
@@ -11,7 +10,6 @@ export function normalizeMediaType(
 		.toLowerCase();
 }
 
-/** Detects async iterable bodies, such as generators and Node streams. */
 export const isAsyncIterable = (
 	value: unknown,
 ): value is AsyncIterable<unknown> =>

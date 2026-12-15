@@ -9,11 +9,8 @@ import type {
 	TanstackQueryUtilsFor,
 } from "./createUtils.types.ts";
 
-// The fetch options of a call.
 type FetchOptions = Record<string, unknown>;
 
-// A route function of the client, which takes the request and its
-// `fetchOptions` as one input.
 type ClientRoute = (input?: object) => Promise<unknown>;
 
 type OptionsWithFetchOptions = Record<string, unknown> & {
@@ -54,7 +51,6 @@ const createUtilsForRoute = ({
 	routePath,
 	call,
 }: {
-	// The prefix and the route's keys in the client tree.
 	routePath: readonly unknown[];
 	call: ClientRoute;
 }): TanstackQueryUtilFunctions => {
@@ -144,9 +140,8 @@ const mapClientRoutes = (node: unknown, path: readonly unknown[]): unknown =>
 /**
  * Creates TanStack Query utils with the same shape as a client.
  *
- * @remarks The utils create query and mutation options and keys for any
- * TanStack Query adapter. Every node of the tree has `key()`, which matches
- * all of its queries, so `key` can't be a route or group name in the client.
+ * @remarks The utils create options and keys for any TanStack Query adapter.
+ * `key` can't be a route or group name in the client.
  *
  * @see {@link https://better-rest.vercel.app/docs/client/tanstack-query}
  */
@@ -154,8 +149,7 @@ export function createTanstackQueryUtils<TClient extends TanstackQueryClient>(
 	client: TClient & ReservedKeyCheck<TClient>,
 	options: {
 		/**
-		 * Keys that start every query and mutation key of the utils, such as
-		 * values sent with every request that change its response.
+		 * Starts every key, such as with a header value that changes the response.
 		 */
 		prefix?: QueryKey;
 	} = {},

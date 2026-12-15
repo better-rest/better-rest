@@ -37,7 +37,6 @@ const toFetchHeaders = (values: ResponseHeaders) => {
 	return headers;
 };
 
-/** Creates a Fetch `Response` from serialized response parts. */
 export const toFetchResponse = ({
 	status,
 	headers,
@@ -48,7 +47,6 @@ export const toFetchResponse = ({
 		headers: toFetchHeaders(headers),
 	});
 
-/** Serializes a route result as a Fetch `Response`. A returned `Response` is sent as is. */
 export const serializeFetchResult = (
 	result: HttpRouteResult | Response,
 	codecs: BodyCodecRegistry,
@@ -73,17 +71,14 @@ export const serializeFetchResult = (
 	);
 };
 
-// The `GET` response without its body, which is cancelled unread.
 const withoutBody = (response: Response): Response => {
 	void cancelBody(response.body);
 	return new Response(null, response);
 };
 
-/**
- * The response sent for a request. A `HEAD` request runs the `GET` route, so
- * its response is sent without the body. Applied once where a response leaves
- * better-rest, so interceptors see the same responses for both methods.
- */
+// A `HEAD` request runs the `GET` route. Its body is dropped only where a
+// response leaves better-rest, so interceptors see the same responses for both
+// methods.
 export const respondTo = <TResponse extends MaybePromise<Response>>(
 	request: Request,
 	response: TResponse,

@@ -19,7 +19,8 @@
 
 - The public API is each package root, plus `@better-rest/server/node`. Other subpaths are internal.
 - Export each public symbol by name, never with `export *`.
-- Each exported declaration has a TSDoc comment on the declaration itself, not the re-export.
+- Each exported declaration has a TSDoc comment on the declaration itself, not the re-export. Internal declarations have none.
+- A `//` comment gives a reason the code doesn't show.
 - Exported functions are `function` declarations, which the API reference needs. Other functions are arrow functions.
 - Export something only when it's hard to get right. What users can write in a few lines from the primitives, such as CORS or a body size limit, is a docs recipe, not an export.
 

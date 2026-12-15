@@ -85,6 +85,66 @@ const hasDocComment = (declarations: readonly Declaration[]) =>
 		Boolean(getNodeWithDocComment(declaration)),
 	);
 
+type Package = {
+	packageDir: string;
+	project: Project;
+	entryPoints: readonly { name: string; entryPath: string }[];
+};
+
+const getStatement = (node: Node): Node =>
+	isSourceFile(node.parent) ? node : getStatement(node.parent);
+
+const getKey = (node: Node) => `${node.getSourceFile().fileName}:${node.pos}`;
+
+// Copied unchanged from the Standard Schema spec.
+const vendoredFile = "standardSchema.ts";
+
+// Server exports some of core's declarations that core doesn't, so these are
+// collected from every package.
+const getPublicStatements = ({ project, entryPoints }: Package) =>
+	entryPoints
+		.flatMap(
+			({ entryPath }) => project.checker.getSymbolOfSourceFile(entryPath) ?? [],
+		)
+		.flatMap((moduleSymbol) => project.checker.getExportsOfModule(moduleSymbol))
+		.map((symbol) =>
+			symbol.flags & SymbolFlags.Alias
+				? project.checker.getAliasedSymbol(symbol)
+				: symbol,
+		)
+		.flatMap((symbol) => getDeclarations(project, symbol))
+		.map((declaration) => getKey(getStatement(declaration)));
+
+// TSDoc marks what users see, so internal declarations use `//`. Members are
+// not checked, since those of internal types can show up in public ones.
+const checkInternalComments = (
+	root: string,
+	{ packageDir, project }: Package,
+	publicStatements: ReadonlySet<string>,
+) =>
+	fs
+		.globSync("src/**/*.ts", { cwd: packageDir })
+		.filter((file) => !/\.test(-d)?\.ts$/.test(file))
+		.filter((file) => path.basename(file) !== vendoredFile)
+		.flatMap((file) => {
+			const sourceFile = project.program.getSourceFile(
+				path.join(packageDir, file),
+			);
+			if (!sourceFile) return [];
+			return sourceFile.statements
+				.filter(
+					(statement) =>
+						getLeadingCommentText(statement, sourceFile) &&
+						!publicStatements.has(getKey(statement)),
+				)
+				.map((statement) => {
+					const { line } = sourceFile.getLineAndCharacterOfPosition(
+						statement.getStart(sourceFile),
+					);
+					return `${formatPath(root, sourceFile.fileName)}:${line + 1}: internal declarations must not have a TSDoc comment. Remove it, or use \`//\` if it gives a reason the code doesn't show`;
+				});
+		});
+
 const isRegularFunctionDeclaration = (declarations: readonly Declaration[]) =>
 	declarations.some(
 		(declaration) =>
@@ -197,15 +257,8 @@ const checkEntryPoint = (
 	return failures;
 };
 
-const checkPackage = (api: API, root: string, packageDir: string) => {
-	const packageJsonPath = path.join(packageDir, "package.json");
-	const packageJson = readJson(packageJsonPath);
-	const entryPoints = getEntryPoints(packageJson);
-
-	if (entryPoints.length === 0) {
-		return [];
-	}
-
+const loadPackage = (api: API, root: string, packageDir: string): Package => {
+	const packageJson = readJson(path.join(packageDir, "package.json"));
 	const configPath = path.join(packageDir, "tsconfig.json");
 	const snapshot = api.createSnapshot({ openProjects: [configPath] });
 	const project = snapshot.getConfiguredProject(configPath);
@@ -214,27 +267,35 @@ const checkPackage = (api: API, root: string, packageDir: string) => {
 		throw new Error(`Could not load ${formatPath(root, configPath)}`);
 	}
 
-	return entryPoints.flatMap(([subpath, target]) =>
-		checkEntryPoint(
-			root,
-			path.posix.join(packageJson.name, subpath),
-			project,
-			path.join(packageDir, target),
-		),
-	);
+	return {
+		packageDir,
+		project,
+		entryPoints: getEntryPoints(packageJson).map(([subpath, target]) => ({
+			name: path.posix.join(packageJson.name, subpath),
+			entryPath: path.join(packageDir, target),
+		})),
+	};
 };
 
 const checkWorkspace = (root = process.cwd()) => {
 	using api = new API({ cwd: root });
 	const packagesDir = path.join(root, "packages");
 
-	return fs
+	const packages = fs
 		.readdirSync(packagesDir)
 		.map((name) => path.join(packagesDir, name))
 		.filter((packageDir) =>
 			fs.statSync(packageDir, { throwIfNoEntry: false })?.isDirectory(),
 		)
-		.flatMap((packageDir) => checkPackage(api, root, packageDir));
+		.map((packageDir) => loadPackage(api, root, packageDir));
+	const publicStatements = new Set(packages.flatMap(getPublicStatements));
+
+	return packages.flatMap((loaded) => [
+		...loaded.entryPoints.flatMap(({ name, entryPath }) =>
+			checkEntryPoint(root, name, loaded.project, entryPath),
+		),
+		...checkInternalComments(root, loaded, publicStatements),
+	]);
 };
 
 const run = () => {

@@ -1,7 +1,6 @@
 import { respond, route, sse, type } from "@better-rest/server";
 import { invalid, runtimes } from "./runtimes.ts";
 
-/** A promise resolved by calling `resolve`. */
 const signal = () => {
 	let resolve!: () => void;
 	const promise = new Promise<void>((done) => (resolve = done));

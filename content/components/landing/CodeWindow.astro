@@ -1,5 +1,4 @@
 ---
-// A framed code block with a title bar, and a copy button when `copy` is set.
 import Code from "./Code.astro";
 import CopyButton from "./CopyButton.astro";
 
@@ -7,7 +6,7 @@ interface Props {
 	code: string;
 	lang: string;
 	title: string;
-	/** The copy button's label. Without it, the window has no copy button. */
+	// The copy button's label. Without it, the window has no copy button.
 	copy?: string;
 	wrap?: boolean;
 }

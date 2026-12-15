@@ -1,20 +1,20 @@
 import type { Merge } from "@better-rest/core/utils";
 
 /**
- * The default initial context of every route: values the host provides for
- * each request. Augment this interface with `declare module "@better-rest/server"`.
+ * The initial context every route requires. Augment it with `declare module
+ * "@better-rest/server"`.
  *
- * @default {}
+ * @see {@link https://better-rest.vercel.app/docs/middleware#context}
  */
 export interface DefaultContext {}
 
-/** `TContext` with the keys of `TValues` added. Keys in both must satisfy both types. */
+/** `TContext` with the keys of `TValues` added. */
 export type ExtendContext<
 	TContext extends object,
 	TValues extends object,
 > = Merge<TContext & TValues>;
 
-/** `TContext` after middleware injects `TInjected`, whose types win for keys in both. */
+/** `TContext` with the values middleware injects. */
 export type InjectContext<
 	TContext extends object,
 	TInjected extends object,

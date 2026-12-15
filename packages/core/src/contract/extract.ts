@@ -4,18 +4,11 @@ import { resolveRoutePath } from "./path.ts";
 import { mapContractRoutes } from "./traversal.ts";
 
 /**
- * Extracts the client contract from a route tree, as plain JSON-compatible
- * data.
+ * Reduces a route tree to the plain data a client needs, without server code.
  *
- * @remarks The contract keeps each route's method and resolved path, whether
- * it has a request body, its response statuses and whether each has a body or
- * a stream, and the status of each error code. Schemas, metadata and handlers
- * are left out, so the contract can be serialized and shipped to a client
- * without server code. The return type is the route tree's type, so the
- * client is fully typed.
- *
- * Extraction runs the module that defines the routes, so call it at build
- * time, for example from a script or a bundler macro.
+ * @remarks Schemas, metadata and handlers are left out, and the type is the
+ * route tree's. Extraction runs the module that defines the routes, so call it
+ * at build time, such as in a macro.
  *
  * @example
  * ```ts
@@ -88,12 +81,9 @@ const assertExtractedContract = (value: unknown, keys: string[]): void => {
 };
 
 /**
- * Gives a contract that {@link extractContract} wrote to JSON the type of its
- * route tree, so a client can be created from it.
+ * Gives an extracted contract read from JSON the type of its route tree.
  *
- * @remarks Throws a `TypeError` when the value isn't shaped like an extracted
- * contract. Pass the route tree's type, such as `typeof router`. A contract
- * from a bundler macro is already typed.
+ * @remarks Throws a `TypeError` when the value isn't an extracted contract.
  *
  * @example
  * ```ts

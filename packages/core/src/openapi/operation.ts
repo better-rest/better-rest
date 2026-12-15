@@ -114,7 +114,6 @@ const createParameters = (
 ): OpenApiParameter[] => {
 	if (!schemas) return [];
 
-	// The keys the server receives as arrays without `[]`.
 	const arrayKeys = location === "query" ? queryArrayKeys(schemas) : undefined;
 	const properties: Record<string, OpenApiSchema> = {};
 	const requiredKeys = new Set<unknown>();
@@ -142,9 +141,8 @@ const createParameters = (
 			...describedBy(propertySchema),
 			schema: propertySchema,
 		};
-		// Query arrays are repeated keys. They're documented without `[]` when
-		// the server also receives them that way, and otherwise as the `name[]`
-		// keys the client sends.
+		// Arrays are documented as repeated keys when the server also receives them
+		// without `[]`, and otherwise as the `name[]` keys the client sends.
 		if (arrayKeys?.has(name)) {
 			return { ...parameter, style: "form", explode: true };
 		}
@@ -154,8 +152,7 @@ const createParameters = (
 	});
 };
 
-// Every segment of the path template is a parameter, as OpenAPI requires. One
-// the params schema doesn't convert is received as a string.
+// OpenAPI requires a parameter for every segment of the path template.
 const createPathParameters = (
 	route: RouteDefinition & { path: string },
 	options: CreateOperationOptions,
@@ -290,7 +287,6 @@ const createErrorBodySchema = (
 	required: definition.data ? ["code", "message", "data"] : ["code", "message"],
 });
 
-// Errors sharing a status are documented as one response.
 const createErrorResponses = (
 	errors: Readonly<Record<string, RouteErrorDefinition>>,
 	converter: SchemaConverter | undefined,
@@ -335,9 +331,8 @@ const createResponses = (
 ) => {
 	const defined = Object.entries(route.responses);
 	const errors = createErrorResponses(route.errors ?? {}, converter);
-	// Responses inferred from a handler, or sent as the `Response` it returns,
-	// have no schema. `default` documents them without claiming a status, and
-	// keeps the required Responses Object non-empty.
+	// `default` documents responses without a schema without claiming a status,
+	// and keeps the required Responses Object non-empty.
 	if (defined.length === 0) {
 		return {
 			default: route.raw
@@ -375,8 +370,8 @@ export const createOperation = (
 	];
 	const requestBody = createRequestBody(request, options.schemaConverter);
 	const { extensions, operationId, ...openApi } = route.openApi ?? {};
-	// The key path is unique in the tree, and the name of the client call. A
-	// route that sets `operationId`, even to an empty value, keeps its own.
+	// The key path is unique in the tree. A route that sets `operationId`, even
+	// to an empty value, keeps its own.
 	const id =
 		route.openApi && "operationId" in route.openApi
 			? operationId

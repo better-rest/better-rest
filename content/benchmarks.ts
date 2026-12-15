@@ -1,7 +1,5 @@
-// The tables of the benchmark repository's results, fetched from GitHub once
-// per build with a better-rest client of a contract for its results files.
-// components/BenchmarkResults.astro renders them, and `agents.markdownComponents`
-// in blume.config.ts gives agents the same tables as Markdown.
+// The tables are rendered by components/BenchmarkResults.astro, and by
+// `agents.markdownComponents` in blume.config.ts as Markdown for agents.
 import { bodyCodec, createClient, jsonCodec, route } from "@better-rest/core";
 import * as z from "zod";
 
@@ -20,7 +18,7 @@ const results = z.object({
 export type Cell = z.infer<typeof cell>;
 export type Table = z.infer<typeof results>["tables"][number];
 
-/** The results files of https://github.com/better-rest/benchmarks. */
+// The results files of https://github.com/better-rest/benchmarks.
 export const contract = {
 	http: route.get("/http.json").response(results),
 	typecheck: route.get("/typecheck.json").response(results),
@@ -46,7 +44,6 @@ const client = createClient(contract, {
 
 let loaded: Promise<Record<BenchmarkName, Table[]>> | undefined;
 
-/** Every benchmark's tables, fetched once. */
 export const loadBenchmarks = () =>
 	(loaded ??= Promise.all([
 		client.http(),
@@ -69,7 +66,6 @@ export const loadBenchmarks = () =>
 const markdownCell = (cell: Cell) =>
 	typeof cell === "string" ? cell : `\`${cell.code}\``;
 
-/** Tables as Markdown, each under its caption. */
 export const tablesMarkdown = (tables: Table[]) =>
 	tables
 		.flatMap(({ caption, headers, align, rows }) => [

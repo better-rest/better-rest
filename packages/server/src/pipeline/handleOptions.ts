@@ -3,99 +3,80 @@ import type { EmptyObject } from "@better-rest/core/utils";
 import type { SseOptions } from "./sse.ts";
 
 /**
- * Options of `createApp()`, `createRouteHandlers()` and
- * `createCatchAllHandler()` for codecs, validation and streams.
+ * The codec, validation and stream options of apps and framework handlers.
  *
  * @see {@link https://better-rest.vercel.app/docs/server/overview#options}
  */
 export type CreateRouteHandlersOptions = {
-	/**
-	 * Codecs for other body formats, selected before the built-in ones. Pass
-	 * the same codecs as the client's.
-	 */
+	/** Codecs for other body formats, the same as the client's. */
 	bodyCodecs?: readonly BodyCodec[];
 	/**
-	 * Skips request validation. Handlers receive the request as it arrived, but
-	 * the types stay as if the schemas ran. The schemas still type the routes
-	 * and document them in OpenAPI.
+	 * Skips request validation. The types stay as if the schemas ran.
 	 *
-	 * @remarks Coercions, transforms and defaults don't apply, so keep
-	 * validation on for schemas that change values. See {@link https://better-rest.vercel.app/docs/http-behavior/validation#disabling-validation}.
+	 * @remarks Coercions, transforms and defaults don't apply, so disable
+	 * validation only with schemas that don't change values.
 	 *
-	 * @default false
+	 * @see {@link http-behavior/validation#disabling-validation}
 	 */
 	disableRequestValidation?: boolean;
 	/**
-	 * Skips response validation. The handler's output is sent as it is. The
-	 * schemas still type the routes and document them in OpenAPI.
+	 * Skips response validation. The types stay as if the schemas ran.
 	 *
-	 * @remarks Coercions, transforms and defaults don't apply, so keep
-	 * validation on for schemas that change values. Errors are validated when
-	 * they're created, so their `data` and headers are validated either way.
-	 * See {@link https://better-rest.vercel.app/docs/http-behavior/validation#disabling-validation}.
+	 * @remarks Coercions, transforms and defaults don't apply, so disable
+	 * validation only with schemas that don't change values. Errors are still
+	 * validated when they're created.
 	 *
-	 * @default false
+	 * @see {@link http-behavior/validation#disabling-validation}
 	 */
 	disableResponseValidation?: boolean;
-	/**
-	 * Options of Server-Sent Event responses. A `respond()` call's `sse` option
-	 * overrides `keepAlive` and `initialComment` for its stream.
-	 */
+	/** Keepalive and data format of event streams. */
 	sse?: SseOptions;
 };
 
-/**
- * The `context` option of a route tree's handlers: required when its routes
- * require initial context.
- */
 export type ContextOption<TContext extends object> = object extends TContext
 	? {
-			/** The initial context the routes require, provided before middleware runs. */
+			/** The initial context the routes require, such as the framework's user. */
 			context?: TContext;
 		}
 	: {
-			/** The initial context the routes require, provided before middleware runs. */
+			/** The initial context the routes require, such as the framework's user. */
 			context: TContext;
 		};
 
 /**
- * Options for each request a route handler or the catch-all handler handles.
+ * Options that both kinds of framework handler take on each request.
  *
  * @see {@link https://better-rest.vercel.app/docs/server/framework-integration#handle-options}
  */
 export type HandleOptions<TContext extends object = EmptyObject> =
 	ContextOption<TContext> & {
 		/**
-		 * Percent-decoded path params, for requests whose URL doesn't contain the
-		 * route path. By default, the handler uses the params a router set as
-		 * `request.params`, as Bun and Express do, or else reads them from the
-		 * request URL.
+		 * Path params, for when the URL doesn't contain the route path, such as
+		 * after a rewrite. By default they're read from the framework, such as
+		 * `req.params`, or the URL.
 		 */
 		params?: Record<string, string>;
 		/**
-		 * An already decoded request body, such as one parsed by a framework's body
-		 * parser. The handler then skips reading the body, and validates this
-		 * value with the route's body schema.
+		 * A body the framework already parsed, such as with `express.json()`. It's
+		 * still validated.
 		 */
 		body?: unknown;
 	};
 
 /**
- * Per-request options for the catch-all handler.
+ * Options that the catch-all handler takes on each request.
  *
- * @see {@link https://better-rest.vercel.app/docs/server/framework-integration#catch-all-handler}
+ * @see {@link https://better-rest.vercel.app/docs/server/framework-integration#handle-options}
  */
 export type CatchAllHandleOptions<TContext extends object = EmptyObject> =
 	HandleOptions<TContext> & {
 		/**
-		 * The path the catch-all handler is mounted at, such as `/api`. Requests
-		 * outside it are unmatched, and it is removed from the request path before
-		 * matching. Route paths do not include it.
+		 * The path the handler is mounted under, such as `/api`. Requests outside
+		 * it are unmatched.
 		 */
 		mountPath?: AbsolutePath;
 	};
 
-/** Options, which are required when the routes require initial context. */
 export type OptionsArgs<
 	TContext extends object,
 	TOptions,

@@ -1,24 +1,22 @@
-/**
- * Each scenario is a directory in `scenarios/` of files that type-check as
- * they are, so the scenarios break with the API instead of drifting from it.
- * `$N` marks what each copy changes:
- *
- * - A file with `$N` in its name, such as `posts$N.ts`, is one copy, written
- *   once for each index with `$N` replaced by it. Copies differ in names and
- *   schema fields, so the checker cannot reuse one copy's types for another,
- *   the same as distinct resources of an app.
- * - In other files, each line with `$N` is repeated for every copy, such as the
- *   imports and keys of a route tree.
- *
- * A scenario that extends another one is checked together with its files, and
- * imports them from `../<name>/`.
- */
+// Each scenario is a directory in `scenarios/` of files that type-check as
+// they are, so the scenarios break with the API instead of drifting from it.
+// `$N` marks what each copy changes:
+//
+// - A file with `$N` in its name, such as `posts$N.ts`, is one copy, written
+//   once for each index with `$N` replaced by it. Copies differ in names and
+//   schema fields, so the checker cannot reuse one copy's types for another,
+//   the same as distinct resources of an app.
+// - In other files, each line with `$N` is repeated for every copy, such as the
+//   imports and keys of a route tree.
+//
+// A scenario that extends another one is checked together with its files, and
+// imports them from `../<name>/`.
 export type Scenario = {
 	name: string;
 	description: string;
-	/** Copies of the `$N` files. */
+	// Copies of the `$N` files.
 	count: number;
-	/** Routes in one copy. */
+	// Routes in one copy.
 	routes: number;
 	extends?: string;
 };

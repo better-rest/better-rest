@@ -67,7 +67,6 @@ body::before {
 	border-bottom: 1px solid var(--blume-border);
 }
 
-/* Labels in the monospace font. */
 [data-blume-toc] > p,
 .prose pre::before,
 [data-blume-footer] {
@@ -86,13 +85,11 @@ body::before {
 	font-size: 0.75rem;
 }
 
-/* Inline code takes a tint of the accent. */
 .prose :not(pre) > code {
 	background: color-mix(in oklab, var(--blume-accent) 9%, transparent);
 	border-color: color-mix(in oklab, var(--blume-accent) 22%, transparent);
 }
 
-/* Each section starts at a dashed rule. */
 .prose h2 {
 	margin-top: 2rem;
 	padding-top: 1.5rem;

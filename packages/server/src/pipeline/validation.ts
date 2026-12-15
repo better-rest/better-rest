@@ -53,10 +53,6 @@ const setQueryValue = (
 	else data[key] = [value];
 };
 
-/**
- * Keys ending in `[]`, and the array keys with or without it, collect arrays.
- * Other repeated keys keep the last value.
- */
 export function parseQuery(
 	search: string,
 	arrayKeys = noArrayKeys,
@@ -107,7 +103,6 @@ const toSegmentValidationResult = (
 		? { data: undefined, errors: result.issues }
 		: { data: result.value, errors: noIssues };
 
-// Schemas run in order and stay synchronous until one returns a promise.
 const validateStackedRequestSegment = (
 	schemas: readonly StandardSchemaV1[],
 	input: unknown,
@@ -185,10 +180,7 @@ const noRequestSegments: RequestSegmentValues = {
 	headers: undefined,
 };
 
-/**
- * Validates request headers alone, before the body is decoded, since they
- * declare its content type. Throws like {@link validateRequestSegments}.
- */
+// Runs before the body is decoded, since the headers declare its content type.
 export function validateRequestHeaders(
 	route: RouteDefinition,
 	headers: Record<string, string | undefined>,
@@ -209,10 +201,6 @@ export function validateRequestHeaders(
 	);
 }
 
-/**
- * Segments the route does not define are ignored, except params, which pass
- * through without a schema. Headers already validated are passed through.
- */
 export function validateRequestSegments(
 	route: RouteDefinition,
 	segments: RequestSegments,
@@ -255,8 +243,8 @@ export const validateResponseValue = (
 	});
 };
 
-// A response without a headers schema declares no contract for its headers,
-// so it sends the headers it was given. With one, the schema's output is sent.
+// A response without a headers schema declares no contract for its headers, so
+// it sends the ones it was given.
 export const validateResponseHeaders = (
 	schema: ResponseHeadersSchema | undefined,
 	headers: Record<string, unknown> | undefined,

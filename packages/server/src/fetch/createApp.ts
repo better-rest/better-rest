@@ -27,29 +27,22 @@ export type CreateAppOptions<
 	TContext extends object = EmptyObject,
 > = CreateRouteHandlersOptions & {
 	/**
-	 * The path the routes are served under, such as `/api`. Route paths do not
-	 * include it.
+	 * The path the routes are served under, such as `/api`. Clients take the same
+	 * `mountPath`.
 	 */
 	mountPath?: AbsolutePath;
-	/**
-	 * Functions that run around everything the app does for a request, with
-	 * the first one outermost. They run after the route is matched and before
-	 * it runs, also for Bun's native `routes`.
-	 */
+	/** Functions that run around every request. */
 	interceptors?: readonly Interceptor[];
 	/**
-	 * The initial context the routes require for each request, or a function
-	 * that returns it for the request. Required when the routes require
-	 * initial context.
+	 * The initial context the routes require, or a function that returns it for
+	 * each request. Required when any route declares initial context.
 	 *
-	 * @remarks The function also receives the arguments the runtime passes to
-	 * `fetch` after the request, such as the `env` of Cloudflare Workers. Their
-	 * types are inferred from the parameters of the function.
+	 * @remarks The function also receives what the runtime passes after the
+	 * request, such as Cloudflare Workers' `env`.
 	 */
 	context?: AppContext<TArgs, TContext>;
 };
 
-/** The `context` option of {@link createApp}: the initial context, or a function that returns it for a request. */
 export type AppContext<TArgs extends unknown[], TContext extends object> =
 	| TContext
 	| ((request: Request, ...args: TArgs) => TContext | Promise<TContext>);
@@ -57,28 +50,20 @@ export type AppContext<TArgs extends unknown[], TContext extends object> =
 /**
  * A Fetch app that serves a route tree.
  *
- * @remarks Runtimes that serve a default-exported `fetch` handler, such as
- * Bun, Deno and Cloudflare Workers, serve it as is. Spread it into
- * `Bun.serve()` to set other server options.
+ * @remarks Bun, Deno and Cloudflare Workers serve it as a default export.
+ * Spread it into `Bun.serve()` to set other options.
  *
  * @see {@link https://better-rest.vercel.app/docs/server/overview#create-an-app}
  */
 export type App<TArgs extends unknown[] = []> = {
 	/**
-	 * Routes a request to the matching route, or else sends a `NOT_FOUND`
-	 * error. The arguments after the request are passed to the `context`
+	 * Serves a request. The arguments after it are passed to the `context`
 	 * function.
 	 */
 	fetch: (request: Request, ...args: TArgs) => Promise<Response>;
 	/**
-	 * The routes in the format of Bun's `routes` server option, so Bun's
-	 * native router routes requests. Other runtimes ignore it, and `fetch`
-	 * serves every request on its own.
-	 *
-	 * @remarks Routes completed with `.static()` are `Response` values, which
-	 * interceptors do not run for. Every path also has an `OPTIONS` entry that
-	 * runs the interceptors without a route, as `fetch` does, so they can
-	 * answer CORS preflights.
+	 * The routes for Bun's `routes` server option, so Bun's own router matches
+	 * them. Other runtimes ignore it.
 	 */
 	routes: Record<
 		string,
@@ -95,11 +80,9 @@ export type App<TArgs extends unknown[] = []> = {
 /**
  * Creates a Fetch app that serves a route tree.
  *
- * @remarks Errors that no interceptor catches are sent with `errorResponse()`:
- * a `RouteError` as its error response, and any other thrown value as an
- * `INTERNAL_SERVER_ERROR` with the value as `cause`. To serve the routes from
- * a framework, use {@link createRouteHandlers} or
- * {@link createCatchAllHandler}.
+ * @remarks Route errors are sent as error responses, and anything else thrown
+ * as `INTERNAL_SERVER_ERROR`. To serve the routes from a framework, use {@link
+ * createRouteHandlers} or {@link createCatchAllHandler}.
  *
  * @see {@link https://better-rest.vercel.app/docs/server/overview#create-an-app}
  */
@@ -111,8 +94,8 @@ export function createApp<
 	options?: CreateAppOptions<TArgs, TreeInitialContext<TRouter>>,
 ): App<TArgs>;
 /**
- * Creates a Fetch app that serves a route tree whose routes require initial
- * context, so `context` is required.
+ * Creates a Fetch app for routes that require initial context, so `context` is
+ * required.
  *
  * @see {@link https://better-rest.vercel.app/docs/server/overview#create-an-app}
  */
@@ -134,9 +117,8 @@ export function createApp(
 	const matchRoute = createRouteMatcher(compiled);
 	const matchRequest = (request: Request): Match | undefined =>
 		matchRoute(request.method, request.url, mountPath);
-	// Static routes read no context, so the context function is not called.
-	// It never throws: errors reject, `NOT_FOUND` included, so interceptors
-	// observe them.
+	// Errors reject instead of being thrown, `NOT_FOUND` included, so
+	// interceptors observe them.
 	const serve = (
 		request: Request,
 		args: unknown[],
@@ -153,11 +135,8 @@ export function createApp(
 			: handleRoute(context);
 	};
 
-	// Static routes are sent as they are. Other requests run the interceptors
-	// with the matched route, which a request passed to `next` keeps. Errors
-	// that reach the outermost interceptor's caller are sent with
-	// `errorResponse`. Without interceptors, a route that responds
-	// synchronously is sent without a promise.
+	// Without interceptors, a route that responds synchronously is sent without a
+	// promise.
 	const run = (
 		request: Request,
 		args: unknown[],
@@ -183,16 +162,14 @@ export function createApp(
 	};
 
 	const routes: App<unknown[]>["routes"] = {};
-	// A trailing slash of the mount path is ignored, as in `fetch`.
 	const mountPrefix = mountPath?.endsWith("/")
 		? ((mountPath.slice(0, -1) || undefined) as AbsolutePath | undefined)
 		: mountPath;
 	for (const route of compiled) {
-		// The mount path alone serves the `/` route, as in the catch-all handler.
 		const path = joinPrefix(mountPrefix, route.path as AbsolutePath);
-		// Bun attaches the params to the request, so they are read from there.
-		// Bun answers a method a path lacks itself, so `OPTIONS` reaches the
-		// interceptors only through an entry. No route matches it, as in `fetch`.
+		// Bun attaches the params to the request, so they are read from there. Bun
+		// answers a method a path lacks itself, so `OPTIONS` reaches the
+		// interceptors only through an entry.
 		const methods = (routes[path] ??= {
 			OPTIONS: (request, ...args) => run(request, args, undefined),
 		});
@@ -202,10 +179,9 @@ export function createApp(
 	}
 
 	return {
-		// Bun routes requests the native routes do not match, such as ones with
-		// a trailing slash, here too, so they are served the same everywhere.
-		// Always a promise, unlike the route handlers, so `fetch` can stand in
-		// for the global `fetch`, whose type returns one.
+		// Bun sends the requests its router doesn't match here too. Always a
+		// promise, unlike the route handlers, so `fetch` can stand in for the
+		// global `fetch`.
 		fetch: async (request, ...args) => {
 			let match: Match | undefined;
 			try {

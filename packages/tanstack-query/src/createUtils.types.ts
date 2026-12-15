@@ -11,23 +11,16 @@ import type {
 	SkipToken,
 } from "@tanstack/query-core";
 
-/** A route function of a client created with `createClient`. */
 type ClientRoute = (...args: never[]) => Promise<unknown>;
 
-/**
- * A client tree created with `createClient`.
- *
- * @see {@link https://better-rest.vercel.app/docs/client/tanstack-query}
- */
+/** A client created with `createClient()`. */
 export type TanstackQueryClient =
 	| ClientRoute
 	| { readonly [key: string]: TanstackQueryClient };
 
-// The input of a call, with `undefined` when it may be omitted.
 type RouteInput<F extends ClientRoute> = Parameters<F>[0];
 
-// The request of a call: its input without `fetchOptions`, which are not part
-// of query keys or mutation variables. `undefined` when it may be omitted.
+// `fetchOptions` are not part of query keys or mutation variables.
 type RouteRequestValue<F extends ClientRoute> =
 	RouteInput<F> extends infer TInput
 		? TInput extends object
@@ -39,7 +32,6 @@ type RouteRequestValue<F extends ClientRoute> =
 			: TInput
 		: never;
 
-// The request without `undefined`, or `never` for routes without request input.
 type DefinedRequest<F extends ClientRoute> = Exclude<
 	RouteRequestValue<F>,
 	undefined
@@ -65,13 +57,11 @@ type InfiniteQueryDataFor<
 	TPageParam = unknown,
 > = InfiniteData<RouteDataFor<F>, TPageParam>;
 
-// The fetch options of a call, the same for every route. Queries pass their
-// own abort signal.
+// Queries pass their own abort signal.
 type QueryFetchOptions = Omit<FetchOptions, "signal">;
 
 type WithFetchOptions<T, TFetchOptions> = T & { fetchOptions?: TFetchOptions };
 
-// `TRequest` is the request, or the function that returns it for a page.
 // `TSkip` is `never` for options that always run their query.
 type RequestOption<F extends ClientRoute, TRequest, TSkip = SkipToken> =
 	undefined extends RouteRequestValue<F>
@@ -208,9 +198,7 @@ type MutationOptionsArgs<F extends ClientRoute> = OptionsArgument<
 	MutationOptionsFor<F>
 >;
 
-/**
- * The TanStack Query option and key utils of one client route.
- */
+/** The TanStack Query options and keys of one client route. */
 export type TanstackQueryRouteValue<F extends ClientRoute> = {
 	fetch: (...args: Parameters<F>) => ReturnType<F>;
 	mutationOptions: (
@@ -244,11 +232,11 @@ export type TanstackQueryRouteValue<F extends ClientRoute> = {
 			options: InfiniteQueryOptionsFor<F, TInitialPageParam, TPageParam, TData>,
 		): InfiniteQueryOptionsResultFor<F, TPageParam, TData>;
 	};
-	// The key that matches every query of the route, of every kind.
+	/** Matches every query of the route, of every kind. */
 	key: () => QueryKey;
 	mutationKey: () => MutationKey;
 	queryKey: (...args: QueryKeyArgs<F>) => RouteQueryKeyTag<F, RouteDataFor<F>>;
-	// The request is the one of the initial page.
+	/** Takes the request of the initial page. */
 	infiniteQueryKey: <TPageParam = unknown>(
 		...args: QueryKeyArgs<F>
 	) => RouteQueryKeyTag<F, InfiniteQueryDataFor<F, TPageParam>>;
@@ -257,7 +245,7 @@ export type TanstackQueryRouteValue<F extends ClientRoute> = {
 type TanstackQueryTreeFor<T> = {
 	[K in keyof T]: TanstackQueryUtilsFor<T[K]>;
 } & {
-	/** The key that matches every query of the routes in this tree. */
+	/** Matches every query under this node of the tree. */
 	key: () => QueryKey;
 };
 
@@ -272,14 +260,7 @@ export type ReservedKeyCheck<T> = T extends ClientRoute
 				}
 			: unknown) & { [K in keyof T]: ReservedKeyCheck<T[K]> };
 
-/**
- * Infers the TanStack Query utils for a client.
- *
- * @remarks The utils have the same shape as the client. Each route has query
- * and mutation options and keys.
- *
- * @see {@link https://better-rest.vercel.app/docs/client/tanstack-query}
- */
+/** The TanStack Query utils of a client. */
 export type TanstackQueryUtilsFor<T> = T extends ClientRoute
 	? TanstackQueryRouteValue<T>
 	: TanstackQueryTreeFor<T>;

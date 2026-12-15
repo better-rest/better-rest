@@ -53,10 +53,6 @@ const writeStream = async (
 	}
 };
 
-/**
- * Writes serialized response parts to a Node `ServerResponse`, without the
- * body for a `HEAD` request.
- */
 export const writeNodeResponse = async (
 	response: ServerResponse,
 	parts: SerializedHttpResponse,
@@ -104,7 +100,6 @@ export const writeNodeResponse = async (
 	);
 };
 
-/** Serializes a route result and writes it to a Node `ServerResponse`. A returned `Response` is written as is. */
 export const writeNodeResult = async (
 	response: ServerResponse,
 	result: HttpRouteResult | Response,

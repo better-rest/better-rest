@@ -40,13 +40,7 @@ export type {
 	OpenApiDocument,
 } from "./openapi/index.ts";
 export { createOpenApiDocument } from "./openapi/index.ts";
-export {
-	sse,
-	sseFormat,
-	type SseEvent,
-	type SseFormat,
-	type SseResponse,
-} from "./contract/sse.ts";
+export { sse, type SseEvent, type SseResponse } from "./contract/sse.ts";
 export { type } from "./standard-schema/type.ts";
 export type { ClientRouteValue } from "./client/index.ts";
 export type {

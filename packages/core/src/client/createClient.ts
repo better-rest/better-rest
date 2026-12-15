@@ -4,7 +4,6 @@ import type { RouteDefinition } from "../contract/routeDefinition.ts";
 import { mapContractRoutes } from "../contract/traversal.ts";
 import { resolveRoutePath } from "../contract/path.ts";
 import { createBodyCodecRegistry, type BodyCodec } from "../codecs/index.ts";
-import type { SseFormat } from "../contract/sse.ts";
 import {
 	type ClientFetchOptions,
 	type ClientHeaders,
@@ -78,11 +77,6 @@ export type CreateClientOptions<
 	headers?: TClientHeaders;
 	/** Functions that run around each request. */
 	interceptors?: readonly ClientInterceptor[];
-	/** Options of Server-Sent Event responses. */
-	sse?: {
-		/** Event data format, the same as the server's. JSON by default. */
-		format?: SseFormat;
-	};
 	/** Validates responses with the contract's schemas. `false` by default. */
 	validateResponses?: boolean;
 };
@@ -135,7 +129,6 @@ export function createClient<
 				resolvedRoute,
 				validate,
 				codecs,
-				options.sse?.format,
 			);
 	}) as ClientFor<TContract, TClientHeaders>;
 }

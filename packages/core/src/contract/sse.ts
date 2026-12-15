@@ -42,31 +42,3 @@ export const isSseResponse = (value: unknown): value is SseResponse =>
 
 export const sseSchema = (value: SseResponse): StandardSchemaV1 =>
 	value[sseResponseBrand];
-
-/**
- * Serializes the data of each Server-Sent Event, and deserializes it on the
- * client.
- *
- * @see {@link https://better-rest.vercel.app/docs/server-sent-events#data-format}
- */
-export type SseFormat = {
-	/** Returns the event data to send. It may span several lines. */
-	serialize: (data: unknown) => string;
-	/** Reads the data of a received event, with its lines joined by `\n`. */
-	deserialize: (data: string) => unknown;
-};
-
-/**
- * Defines how event data is encoded, to send values JSON can't.
- *
- * @remarks Pass the same format to the server and the client in their `sse`
- * option.
- *
- * @see {@link https://better-rest.vercel.app/docs/server-sent-events#data-format}
- */
-export function sseFormat<T>(format: {
-	serialize: (data: T) => string;
-	deserialize: (data: string) => T;
-}): SseFormat {
-	return format as SseFormat;
-}

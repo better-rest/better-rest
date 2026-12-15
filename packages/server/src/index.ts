@@ -96,7 +96,6 @@ export {
 	safe,
 	serializedBody,
 	sse,
-	sseFormat,
 	textCodec,
 	type,
 	urlEncodedCodec,
@@ -135,7 +134,6 @@ export type {
 	SafeResult,
 	SerializedBody,
 	SseEvent,
-	SseFormat,
 	SseResponse,
 } from "@better-rest/core";
 export {

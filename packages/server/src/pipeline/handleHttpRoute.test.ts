@@ -6,7 +6,6 @@ import {
 	routeError,
 	serializedBody,
 	sse,
-	sseFormat,
 	type,
 } from "@better-rest/core";
 import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
@@ -614,28 +613,6 @@ describe("route pipeline", () => {
 		expect(received).toEqual([{ data: 1 }]);
 		const error = await client.gone().catch((error: unknown) => error);
 		expect(isDefinedError(error) && error.code).toBe("GONE");
-	});
-
-	it("sends and reads events with a custom data format", async () => {
-		const lines = sseFormat({
-			serialize: (data: string[]) => data.join("\n"),
-			deserialize: (data) => data.split("\n"),
-		});
-		const routes = {
-			events: route.get("/").handler(async function* () {
-				yield ["first", "second"];
-			}),
-		};
-		const app = createApp(routes, { sse: { format: lines } });
-		const client = createClient(routes, {
-			origin: "http://localhost",
-			fetch: app.fetch,
-			sse: { format: lines },
-		});
-		const { body } = await client.events();
-		const events = [];
-		for await (const event of body) events.push(event);
-		expect(events).toEqual([{ data: ["first", "second"] }]);
 	});
 
 	it("sends a keepalive comment after the stream is idle", async () => {

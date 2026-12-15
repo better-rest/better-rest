@@ -17,7 +17,7 @@ export type RespondOptions = {
 	/** `Set-Cookie` header values, each sent as its own header. */
 	cookies?: readonly string[];
 	/** Overrides the app's `sse` options for this stream. */
-	sse?: Pick<SseOptions, "keepAlive" | "initialComment">;
+	sse?: SseOptions;
 };
 
 /** A response returned with {@link respond}. */

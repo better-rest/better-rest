@@ -29,7 +29,7 @@ export type CreateRouteHandlersOptions = {
 	 * @see {@link http-behavior/validation#disabling-validation}
 	 */
 	disableResponseValidation?: boolean;
-	/** Keepalive and data format of event streams. */
+	/** Options of event streams. */
 	sse?: SseOptions;
 };
 

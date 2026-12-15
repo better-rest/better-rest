@@ -53,7 +53,7 @@ export type FetchRoute<TContext extends object = EmptyObject> = {
 };
 
 const fetchResponseWriter: ResponseWriter<undefined, Response> = {
-	result: (result, _target, codecs) => serializeFetchResult(result, codecs),
+	result: serializeFetchResult,
 };
 
 /**

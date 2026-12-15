@@ -1,7 +1,7 @@
 import { bodyAlreadyRead, type RequestReader } from "../pipeline/dispatch.ts";
 
-// The body was read when it can no longer be, so codecs do not fail on it as
-// if it were malformed.
+// The body was read when it can no longer be, so it is not reported as
+// malformed.
 const readFetchBody = (request: Request) => {
 	if (request.bodyUsed) throw bodyAlreadyRead();
 	return request;

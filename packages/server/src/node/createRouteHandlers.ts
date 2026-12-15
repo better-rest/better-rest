@@ -34,8 +34,7 @@ export type CompiledNodeRoute = NodeRoute<object> & {
 };
 
 const nodeResponseWriter: ResponseWriter<ServerResponse, void> = {
-	result: (result, response, codecs) =>
-		writeNodeResult(response, result, codecs),
+	result: (result, response) => writeNodeResult(response, result),
 };
 
 export const compileNodeRoutes = (

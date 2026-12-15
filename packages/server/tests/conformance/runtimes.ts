@@ -2,7 +2,6 @@ import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import {
 	createCatchAllHandler,
 	onError,
-	type BodyCodec,
 	type CatchAllHandleOptions,
 } from "@better-rest/server";
 import * as node from "@better-rest/server/node";
@@ -93,7 +92,6 @@ export const withFetchServer = (
 
 type ServeOptions = {
 	handleOptions?: CatchAllHandleOptions;
-	bodyCodecs?: readonly BodyCodec[];
 	// Reads the request body before better-rest, as a body parser does.
 	readBody?: boolean;
 	// Adds the errors an `onError` interceptor receives.
@@ -108,7 +106,6 @@ type Serve = (
 
 const serveFetch: Serve = (routes, options, run) => {
 	const handler = createCatchAllHandler(routes, {
-		bodyCodecs: options.bodyCodecs,
 		interceptors: options.reported && [
 			onError((error) => void options.reported!.push(error)),
 		],
@@ -124,7 +121,6 @@ const serveFetch: Serve = (routes, options, run) => {
 
 const serveNode: Serve = (routes, options, run) => {
 	const handler = node.createCatchAllHandler(routes, {
-		bodyCodecs: options.bodyCodecs,
 		interceptors: options.reported && [
 			node.onError((error) => void options.reported!.push(error)),
 		],

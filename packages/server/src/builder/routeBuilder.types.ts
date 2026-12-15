@@ -54,7 +54,7 @@ type ImplicitContentType<TResponse> = TResponse extends {
 	: undefined;
 
 // Async iterables are SSE streams unless a `content-type` header sends them
-// through the body codecs; other bodies are JSON without one.
+// as plain chunks; other bodies are JSON without one.
 type IsSseEnvelope<TResponse> = TResponse extends {
 	body: AsyncIterable<unknown>;
 }

@@ -1,11 +1,4 @@
-import {
-	bodyCodec,
-	respond,
-	route,
-	routeError,
-	serializedBody,
-	type,
-} from "@better-rest/server";
+import { respond, route, routeError, type } from "@better-rest/server";
 import { runtimes } from "./runtimes.ts";
 
 describe.each(runtimes)("$name response conformance", ({ serve }) => {
@@ -166,37 +159,6 @@ describe.each(runtimes)("$name response conformance", ({ serve }) => {
 			expect(await read("/inferred")).toEqual(cookies);
 			expect(await read("/defined")).toEqual([...cookies, "seen=1"]);
 			expect(await read("/expired")).toEqual(["session=; Max-Age=0"]);
-		});
-	});
-
-	it("sends the headers of a serialized body over the route's headers, content type included", async () => {
-		const bodyCodecs = [
-			bodyCodec("text/x-custom", {
-				serialize: (value) =>
-					serializedBody(String(value), {
-						headers: {
-							"content-type": "text/x-custom; charset=utf-8",
-							"x-codec": "custom",
-							"x-route": "codec",
-						},
-					}),
-			}),
-		];
-		const routes = {
-			custom: route.get("/custom").handler(() =>
-				respond("value", {
-					headers: { "content-type": "text/x-custom", "x-route": "route" },
-				}),
-			),
-		};
-		await serve(routes, { bodyCodecs }, async (url) => {
-			const response = await fetch(`${url}/custom`);
-			expect(response.headers.get("content-type")).toBe(
-				"text/x-custom; charset=utf-8",
-			);
-			expect(response.headers.get("x-codec")).toBe("custom");
-			expect(response.headers.get("x-route")).toBe("codec");
-			expect(await response.text()).toBe("value");
 		});
 	});
 

@@ -1,9 +1,9 @@
-import type { IncomingBody } from "@better-rest/core/codecs";
+import type { IncomingBody } from "@better-rest/core/body";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { bodyAlreadyRead, type RequestReader } from "../pipeline/dispatch.ts";
 
 // A body is present only when framed by content-length or transfer-encoding.
-export const hasBody = (request: IncomingMessage) =>
+const hasBody = (request: IncomingMessage) =>
 	request.method !== "GET" &&
 	request.method !== "HEAD" &&
 	(request.headers["transfer-encoding"] !== undefined ||
@@ -38,27 +38,19 @@ const readBuffer = (request: IncomingMessage) =>
 
 const utf8Bom = 0xfeff;
 
-const bodyUsed = () => new TypeError("The request body was already read.");
-
 // A class keeps the methods on the prototype, so a request allocates one
-// object. Like a Fetch body, it can be read once.
+// object.
 class NodeBody implements IncomingBody {
 	#request: IncomingMessage;
 	#contentType: string;
-	#framed: boolean;
-	#used = false;
-	#stream: ReadableStream<Uint8Array> | null | undefined;
 
 	constructor(request: IncomingMessage, contentType: string) {
 		this.#request = request;
 		this.#contentType = contentType;
-		this.#framed = hasBody(request);
 	}
 
 	#read(): Promise<Buffer> {
-		if (this.#used) return Promise.reject(bodyUsed());
-		this.#used = true;
-		return this.#framed
+		return hasBody(this.#request)
 			? readBuffer(this.#request)
 			: Promise.resolve(emptyBuffer);
 	}
@@ -73,19 +65,6 @@ class NodeBody implements IncomingBody {
 		return JSON.parse(await this.text());
 	}
 
-	// Small buffers are slices of a shared pool, so they are copied.
-	async arrayBuffer(): Promise<ArrayBuffer> {
-		const bytes = await this.#read();
-		return (
-			bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
-				? bytes.buffer
-				: bytes.buffer.slice(
-						bytes.byteOffset,
-						bytes.byteOffset + bytes.byteLength,
-					)
-		) as ArrayBuffer;
-	}
-
 	async blob(): Promise<Blob> {
 		return new Blob([(await this.#read()) as Uint8Array<ArrayBuffer>], {
 			type: this.#contentType,
@@ -97,16 +76,6 @@ class NodeBody implements IncomingBody {
 		return new Response((await this.#read()) as Uint8Array<ArrayBuffer>, {
 			headers: { "content-type": this.#contentType },
 		}).formData();
-	}
-
-	// The stream is created once and returned again, as on a Fetch body.
-	get body(): ReadableStream<Uint8Array> | null {
-		if (this.#stream !== undefined) return this.#stream;
-		if (this.#used) throw bodyUsed();
-		this.#used = true;
-		return (this.#stream = this.#framed
-			? ReadableStream.from(this.#request as AsyncIterable<Uint8Array>)
-			: null);
 	}
 }
 

@@ -1,7 +1,4 @@
-import {
-	isAsyncIterable,
-	type BodyCodecRegistry,
-} from "@better-rest/core/codecs";
+import { isAsyncIterable } from "@better-rest/core/body";
 import type { MaybePromise } from "@better-rest/core/utils";
 import type { RuntimeImplementation } from "../routing/match.ts";
 import {
@@ -17,7 +14,6 @@ import {
 // request.
 export const prepareStaticResponse = (
 	implementation: RuntimeImplementation,
-	codecs: BodyCodecRegistry,
 	disableResponseValidation: boolean,
 ): SerializedHttpResponse | Response => {
 	const { method, path } = implementation.route;
@@ -35,7 +31,7 @@ export const prepareStaticResponse = (
 		if (!(value instanceof Promise)) return value;
 		value.catch(() => {});
 		throw new Error(
-			`Static response of route ${name} must validate and serialize synchronously. Use .handler() for async response schemas and codecs.`,
+			`Static response of route ${name} must validate synchronously. Use .handler() for async response schemas.`,
 		);
 	};
 
@@ -47,13 +43,12 @@ export const prepareStaticResponse = (
 	const result = prepare(() =>
 		normalizeHandlerResult(implementation, value, disableResponseValidation),
 	) as HttpRouteResult;
-	const parts = prepare(() => serializeHttpResponseParts(result, codecs));
+	const parts = prepare(() => serializeHttpResponseParts(result));
 	const { body } = parts;
-	// Other bodies are read again for every response, but a stream only once,
-	// and a codec may serialize any value to one.
+	// Other bodies are read again for every response, but a stream only once.
 	if (body instanceof ReadableStream || isAsyncIterable(body)) {
 		throw new Error(
-			`Static response of route ${name} cannot serialize to a stream, which can be sent only once.`,
+			`Static response of route ${name} cannot be a stream, which can be sent only once.`,
 		);
 	}
 	return parts;

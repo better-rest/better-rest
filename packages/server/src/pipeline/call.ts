@@ -5,7 +5,6 @@ import {
 	type InferClientRequest,
 	type InferClientResponse,
 } from "@better-rest/core";
-import { createBodyCodecRegistry } from "@better-rest/core/codecs";
 import { readResponse } from "@better-rest/core/client";
 import { markDefined, type RouteDefinition } from "@better-rest/core/contract";
 import type { Merge } from "@better-rest/core/utils";
@@ -80,8 +79,6 @@ const toClientError = (route: RouteDefinition, error: RouteError) => {
 	);
 };
 
-const defaultCodecs = createBodyCodecRegistry([]);
-
 const callRoute = async (
 	route: ImplementedRoute,
 	input: { context?: object; signal?: AbortSignal } | undefined,
@@ -112,7 +109,7 @@ const callRoute = async (
 	}
 	// A returned `Response` is received as the fetch client receives it.
 	return result instanceof Response
-		? readResponse(result, implementation.route, false, defaultCodecs)
+		? readResponse(result, implementation.route, false)
 		: toCallResult(result);
 };
 

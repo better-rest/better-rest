@@ -1,8 +1,4 @@
-import {
-	createBodyCodecRegistry,
-	normalizeMediaType,
-	type BodyCodecRegistry,
-} from "../codecs/index.ts";
+import { decodeBody, normalizeMediaType } from "../body/index.ts";
 import type { Contract } from "../contract/contract.ts";
 import type { RouteDefinition } from "../contract/routeDefinition.ts";
 import type { SseEvent } from "../contract/sse.ts";
@@ -152,18 +148,10 @@ const readHeaders = async (
 	return { headers: { ...headers, ...result.value }, cookies };
 };
 
-const readBody = async (
-	rawResponse: Response,
-	mediaType: string,
-	codecs: BodyCodecRegistry,
-) => {
+const readBody = async (rawResponse: Response, mediaType: string) => {
 	if (!mediaType || rawResponse.body === null) return undefined;
 	try {
-		return await codecs.deserialize(
-			rawResponse,
-			mediaType,
-			codecs.hasCustomDeserializers ? readHeaderRecord(rawResponse) : undefined,
-		);
+		return await decodeBody(rawResponse, mediaType);
 	} catch (cause) {
 		throw contractError("Response body could not be decoded.", cause);
 	}
@@ -189,9 +177,6 @@ const readCode = (body: unknown) =>
 		? body.code
 		: undefined;
 
-// Errors are always JSON, so custom codecs never read them.
-const defaultCodecs = createBodyCodecRegistry([]);
-
 const readErrorResponse = async (
 	rawResponse: Response,
 	mediaType: string,
@@ -199,7 +184,7 @@ const readErrorResponse = async (
 	validate: boolean,
 ): Promise<Error> => {
 	const { status } = rawResponse;
-	const body = await readBody(rawResponse, mediaType, defaultCodecs);
+	const body = await readBody(rawResponse, mediaType);
 	const code = readCode(body);
 	if (code === undefined) {
 		// The cause mirrors the envelope of a successful response.
@@ -243,7 +228,6 @@ export const readResponse = async <E extends RouteDefinition>(
 	rawResponse: Response,
 	route: E,
 	validateResponse: boolean,
-	codecs: BodyCodecRegistry,
 ) => {
 	const { status } = rawResponse;
 	const mediaType = normalizeMediaType(rawResponse.headers.get("content-type"));
@@ -289,7 +273,7 @@ export const readResponse = async <E extends RouteDefinition>(
 		};
 	}
 
-	const value = await readBody(rawResponse, mediaType, codecs);
+	const value = await readBody(rawResponse, mediaType);
 	if (breaksContract) {
 		throw contractError(contractMismatch);
 	}

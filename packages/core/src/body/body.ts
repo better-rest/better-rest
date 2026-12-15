@@ -19,6 +19,7 @@ export type IncomingBody = {
 };
 
 const JSON_TYPE = "application/json";
+const BINARY_TYPE = "application/octet-stream";
 
 export function normalizeMediaType(
 	contentType: string | undefined | null,
@@ -42,14 +43,10 @@ export const isAsyncIterable = (
 const isJsonType = (mediaType: string) =>
 	mediaType === JSON_TYPE || mediaType.endsWith("+json");
 
-const isBodyValue = (value: unknown): value is BodyValue =>
-	typeof value === "string" ||
+const isBinary = (value: unknown) =>
 	value instanceof ArrayBuffer ||
 	ArrayBuffer.isView(value) ||
-	value instanceof Blob ||
-	value instanceof URLSearchParams ||
-	value instanceof ReadableStream ||
-	isAsyncIterable(value);
+	value instanceof ReadableStream;
 
 const toJson = (value: unknown): string => {
 	const body = JSON.stringify(value);
@@ -57,19 +54,34 @@ const toJson = (value: unknown): string => {
 	return body;
 };
 
-// `FormData` is multipart, whatever the headers say.
+// Follows `new Response()`, except that strings are data, so they are JSON.
+// Binary types are stated, since runtimes disagree on them.
 export const contentTypeFor = (
 	value: unknown,
 	declared: string | undefined,
-): string =>
-	value instanceof FormData ? "multipart/form-data" : (declared ?? JSON_TYPE);
+): string => {
+	// Multipart whatever the headers say.
+	if (value instanceof FormData) return "multipart/form-data";
+	if (declared !== undefined) return declared;
+	if (value instanceof Blob) return value.type || BINARY_TYPE;
+	if (value instanceof URLSearchParams)
+		return "application/x-www-form-urlencoded";
+	return isBinary(value) ? BINARY_TYPE : JSON_TYPE;
+};
 
 // Takes the content type from `contentTypeFor()`. Senders leave out the header
 // of `FormData`, since the runtime sets one with the boundary it generates.
 export const encodeBody = (value: unknown, contentType: string): BodyValue => {
-	if (value instanceof FormData) return value;
+	if (
+		value instanceof FormData ||
+		value instanceof Blob ||
+		value instanceof URLSearchParams ||
+		isBinary(value) ||
+		isAsyncIterable(value)
+	)
+		return value as BodyValue;
 	if (isJsonType(normalizeMediaType(contentType))) return toJson(value);
-	if (isBodyValue(value)) return value;
+	if (typeof value === "string") return value;
 	throw new TypeError(
 		`Cannot send ${value === null ? "null" : typeof value} as ${contentType}.`,
 	);

@@ -108,6 +108,58 @@ describe.each(runtimes)("$name response conformance", ({ serve }) => {
 		});
 	});
 
+	it("sends binary bodies and forms as they are, with a default content type", async () => {
+		const bytes = new TextEncoder().encode("data");
+		const stream = () =>
+			new ReadableStream<Uint8Array>({
+				start: (controller) => {
+					controller.enqueue(bytes);
+					controller.close();
+				},
+			});
+		const cases: [string, () => unknown, string, string][] = [
+			[
+				"file",
+				() => new Blob(["data"], { type: "image/png" }),
+				"image/png",
+				"data",
+			],
+			["blob", () => new Blob(["data"]), "application/octet-stream", "data"],
+			["bytes", () => bytes, "application/octet-stream", "data"],
+			["buffer", () => bytes.buffer, "application/octet-stream", "data"],
+			["stream", stream, "application/octet-stream", "data"],
+			[
+				"form",
+				() => new URLSearchParams({ a: "1" }),
+				"application/x-www-form-urlencoded",
+				"a=1",
+			],
+			// A declared type labels them without changing what is sent.
+			[
+				"encoded",
+				() =>
+					respond(new Blob(['{"a":1}']), {
+						headers: { "content-type": "application/json" },
+					}),
+				"application/json",
+				'{"a":1}',
+			],
+		];
+		const routes = Object.fromEntries(
+			cases.map(([name, handler]) => [
+				name,
+				route.get(`/${name}`).handler(handler),
+			]),
+		);
+		await serve(routes, {}, async (url) => {
+			for (const [name, , contentType, body] of cases) {
+				const response = await fetch(`${url}/${name}`);
+				expect(response.headers.get("content-type")).toBe(contentType);
+				expect(await response.text()).toBe(body);
+			}
+		});
+	});
+
 	it("sends text bodies with characters outside ASCII intact", async () => {
 		const text = "Hyvää päivää ✓";
 		const routes = {

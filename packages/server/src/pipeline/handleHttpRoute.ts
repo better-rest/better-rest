@@ -132,13 +132,14 @@ const assertImplicitStatus = (status: number) => {
 };
 
 // Async iterables are SSE streams unless a `content-type` header sends them
-// as plain chunks.
+// as plain chunks. A `ReadableStream` is sent as it is.
 const toImplicitBody = (
 	body: unknown,
 	contentType: string | undefined,
 	sse: RespondOptions["sse"],
 ): NonNullable<RouteResult["body"]> =>
 	isAsyncIterable(body) &&
+	!(body instanceof ReadableStream) &&
 	(contentType === undefined ||
 		normalizeMediaType(contentType) === "text/event-stream")
 		? { stream: body, sse }

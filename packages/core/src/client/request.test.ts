@@ -125,6 +125,30 @@ describe("request", () => {
 		]);
 	});
 
+	it("sends a Blob with its own type unless a content type is passed", async () => {
+		const fetch = vi.fn(
+			async (_request: Request) => new Response(null, { status: 204 }),
+		);
+		const post = (headers?: Record<string, string>) =>
+			executeRequest(
+				{ method: "POST", path: "/", request: { body: [] } },
+				{ body: new Blob(["data"], { type: "image/png" }), headers },
+				{ origin: "http://localhost", fetch },
+			);
+		await post();
+		await post({ "content-type": "application/octet-stream" });
+		const sent = await Promise.all(
+			fetch.mock.calls.map(async ([request]) => [
+				request.headers.get("content-type"),
+				await request.text(),
+			]),
+		);
+		expect(sent).toEqual([
+			["image/png", "data"],
+			["application/octet-stream", "data"],
+		]);
+	});
+
 	it("leaves the content type of a FormData body to the runtime over a passed header", async () => {
 		const fetch = vi.fn(
 			async (_request: Request) => new Response(null, { status: 204 }),

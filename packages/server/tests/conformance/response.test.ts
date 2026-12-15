@@ -1,0 +1,238 @@
+import {
+	bodyCodec,
+	respond,
+	route,
+	routeError,
+	serializedBody,
+	type,
+} from "@better-rest/server";
+import { runtimes } from "./runtimes.ts";
+
+describe.each(runtimes)("$name response conformance", ({ serve }) => {
+	it("sends bodiless responses without a body", async () => {
+		const routes = {
+			inferred: route
+				.delete("/inferred")
+				.handler(() => respond(undefined, { status: 204 })),
+			declared: route
+				.delete("/declared")
+				.response({ status: 204 })
+				.handler(() => respond(undefined, { status: 204 })),
+		};
+		await serve(routes, {}, async (url) => {
+			for (const path of ["inferred", "declared"]) {
+				const response = await fetch(`${url}/${path}`, {
+					method: "DELETE",
+				});
+				expect(response.status).toBe(204);
+				expect(await response.text()).toBe("");
+			}
+		});
+	});
+
+	it("serves the same static response to every request", async () => {
+		const routes = {
+			robots: route.get("/robots.txt").static(
+				respond("User-agent: *", {
+					headers: {
+						"content-type": "text/plain",
+						"cache-control": "max-age=60",
+					},
+				}),
+			),
+			legacy: route
+				.get("/legacy.txt")
+				.static(
+					new Response("legacy", { headers: { "content-type": "text/plain" } }),
+				),
+		};
+		await serve(routes, {}, async (url) => {
+			for (let index = 0; index < 2; index += 1) {
+				const response = await fetch(`${url}/robots.txt`);
+				expect(response.headers.get("cache-control")).toBe("max-age=60");
+				expect(await response.text()).toBe("User-agent: *");
+				const raw = await fetch(`${url}/legacy.txt`);
+				expect(raw.headers.get("content-type")).toBe("text/plain");
+				expect(await raw.text()).toBe("legacy");
+			}
+		});
+	});
+
+	it("answers HEAD requests to GET routes with the GET status and headers, without a body", async () => {
+		let streamed = false;
+		const routes = {
+			post: route
+				.get("/posts/:id")
+				.handler(({ params }) =>
+					respond({ id: params.id }, { headers: { etag: '"1"' } }),
+				),
+			events: route.get("/events").handler(async function* () {
+				streamed = true;
+				yield 1;
+			}),
+		};
+		await serve(routes, {}, async (url) => {
+			const head = await fetch(`${url}/posts/1`, { method: "HEAD" });
+			expect(head.status).toBe(200);
+			expect(head.headers.get("etag")).toBe('"1"');
+			expect(head.headers.get("content-type")).toBe("application/json");
+			expect(await head.text()).toBe("");
+			// The generator of a stream body never runs.
+			const events = await fetch(`${url}/events`, { method: "HEAD" });
+			expect(await events.text()).toBe("");
+			expect(streamed).toBe(false);
+		});
+	});
+
+	it("serializes FormData response bodies", async () => {
+		const routes = {
+			form: route.get("/form").handler(() => {
+				const body = new FormData();
+				body.set("name", "Ada");
+				return respond(body);
+			}),
+		};
+		await serve(routes, {}, async (url) => {
+			const response = await fetch(`${url}/form`);
+			expect((await response.formData()).get("name")).toBe("Ada");
+		});
+	});
+
+	it("sends Blob response bodies with the content type of their header", async () => {
+		const routes = {
+			file: route.get("/file").handler(() =>
+				respond(new Blob(["file"], { type: "text/plain" }), {
+					headers: { "content-type": "application/octet-stream" },
+				}),
+			),
+		};
+		await serve(routes, {}, async (url) => {
+			const response = await fetch(`${url}/file`);
+			expect(response.headers.get("content-type")).toBe(
+				"application/octet-stream",
+			);
+			expect(await response.text()).toBe("file");
+		});
+	});
+
+	it("sends text bodies with characters outside ASCII intact", async () => {
+		const text = "Hyvää päivää ✓";
+		const routes = {
+			json: route.get("/json").handler(() => ({ text })),
+			text: route
+				.get("/text")
+				.handler(() =>
+					respond(text, { headers: { "content-type": "text/plain" } }),
+				),
+			static: route
+				.get("/static")
+				.static(respond(text, { headers: { "content-type": "text/plain" } })),
+		};
+		await serve(routes, {}, async (url) => {
+			expect(await (await fetch(`${url}/json`)).json()).toEqual({ text });
+			expect(await (await fetch(`${url}/text`)).text()).toBe(text);
+			expect(await (await fetch(`${url}/static`)).text()).toBe(text);
+		});
+	});
+
+	it("sends each cookie of a response or an error as its own set-cookie header", async () => {
+		const Expired = routeError("SESSION_EXPIRED", { status: 401 });
+		const cookies = ["session=abc; HttpOnly", "theme=dark"];
+		const routes = {
+			inferred: route
+				.get("/inferred")
+				.handler(({ respond }) => respond("ok", { cookies })),
+			defined: route
+				.get("/defined")
+				.response(type<string>())
+				.use(async ({ next }) => {
+					const response = await next();
+					return {
+						...response,
+						cookies: [...(response.cookies ?? []), "seen=1"],
+					};
+				})
+				.handler(({ respond }) => respond("ok", { cookies })),
+			expired: route
+				.get("/expired")
+				.error(Expired)
+				.handler(({ errors }): string => {
+					throw errors.SESSION_EXPIRED({ cookies: ["session=; Max-Age=0"] });
+				}),
+		};
+		await serve(routes, {}, async (url) => {
+			const read = async (path: string) =>
+				(await fetch(`${url}${path}`)).headers.getSetCookie();
+			expect(await read("/inferred")).toEqual(cookies);
+			expect(await read("/defined")).toEqual([...cookies, "seen=1"]);
+			expect(await read("/expired")).toEqual(["session=; Max-Age=0"]);
+		});
+	});
+
+	it("sends the headers of a serialized body over the route's headers, content type included", async () => {
+		const bodyCodecs = [
+			bodyCodec("text/x-custom", {
+				serialize: (value) =>
+					serializedBody(String(value), {
+						headers: {
+							"content-type": "text/x-custom; charset=utf-8",
+							"x-codec": "custom",
+							"x-route": "codec",
+						},
+					}),
+			}),
+		];
+		const routes = {
+			custom: route.get("/custom").handler(() =>
+				respond("value", {
+					headers: { "content-type": "text/x-custom", "x-route": "route" },
+				}),
+			),
+		};
+		await serve(routes, { bodyCodecs }, async (url) => {
+			const response = await fetch(`${url}/custom`);
+			expect(response.headers.get("content-type")).toBe(
+				"text/x-custom; charset=utf-8",
+			);
+			expect(response.headers.get("x-codec")).toBe("custom");
+			expect(response.headers.get("x-route")).toBe("codec");
+			expect(await response.text()).toBe("value");
+		});
+	});
+
+	it("sends a returned Response with the changes middleware makes", async () => {
+		const withRequestId = route.use(async ({ next }) => {
+			const response = await next({ context: { format: "xml" } });
+			return {
+				...response,
+				headers: { ...response.headers, "x-request-id": "1" },
+			};
+		});
+		const routes = {
+			redirect: withRequestId
+				.get("/redirect")
+				.handler(() => Response.redirect("https://example.com/next", 302)),
+			legacy: withRequestId.get("/legacy").handler(({ context }) => {
+				const headers = new Headers({ "content-type": "application/xml" });
+				headers.append("set-cookie", "a=1");
+				headers.append("set-cookie", "b=2");
+				return new Response(`<${context.format} />`, {
+					status: 202,
+					headers,
+				});
+			}),
+		};
+		await serve(routes, {}, async (url) => {
+			const response = await fetch(`${url}/legacy`);
+			expect(response.status).toBe(202);
+			expect(response.headers.get("content-type")).toBe("application/xml");
+			expect(response.headers.get("x-request-id")).toBe("1");
+			expect(response.headers.getSetCookie()).toEqual(["a=1", "b=2"]);
+			expect(await response.text()).toBe("<xml />");
+			const redirect = await fetch(`${url}/redirect`, { redirect: "manual" });
+			expect(redirect.status).toBe(302);
+			expect(redirect.headers.get("location")).toBe("https://example.com/next");
+			expect(redirect.headers.get("x-request-id")).toBe("1");
+		});
+	});
+});

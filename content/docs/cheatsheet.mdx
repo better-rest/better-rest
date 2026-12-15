@@ -90,17 +90,11 @@ import * as z from "zod";
 const search = route
 	.get("/users/:id/posts")
 	.params(z.object({ id: z.coerce.number() }))
-	.query(
-		z.object({
-			sort: z.enum(["new", "top"]).optional(),
-			tags: z.array(z.string()).optional(),
-		}),
-	)
+	.query(z.object({ sort: z.enum(["new", "top"]).optional() }))
 	.headers(z.object({ "x-request-id": z.string() }))
 	.handler(({ params, query, headers }) => ({
 		userId: params.id, // number
 		sort: query.sort ?? "new",
-		tags: query.tags ?? [], // sent as tags[]=a&tags[]=b
 		requestId: headers["x-request-id"],
 	}));
 ```
@@ -165,6 +159,77 @@ const create = route
 	.handler(({ body, respond }) =>
 		respond({ id: crypto.randomUUID(), ...body }, { status: 201 }),
 	);
+```
+
+## Raw and Static Responses
+
+Return a Fetch `Response` for what the builder can't describe, such as a
+redirect. Declare it with `raw()` to describe it in OpenAPI. Use `.static()`
+for a response that never changes; it's built once at startup.
+
+[Raw Responses](/docs/route-builder#raw-responses)
+
+```ts
+import { raw, route } from "@better-rest/server";
+
+const download = route
+	.get("/images/:id")
+	.response(raw({ description: "Redirects to the image on the CDN" }))
+	.handler(({ params }) =>
+		Response.redirect(`https://cdn.example.com/${params.id}`, 302),
+	);
+
+const health = route.get("/health").static({ ok: true });
+```
+
+## HTTP Behavior
+
+Plain data is sent as JSON, and files, bytes and forms as they are. To send
+text in another format, set its `content-type`. Each side reads a body by that
+header: JSON is parsed, text is a string, forms are `FormData` or
+`URLSearchParams`, and anything else is a `Blob`. Arrays in a query are sent as
+`key[]` keys.
+
+A route accepts JSON and `multipart/form-data`, and answers other types with a
+`415` unless its headers schema declares them. A response that fails its schema
+is a server bug, so the client gets a `500` without the validation issues.
+
+[Wire Format](/docs/http-behavior/wire-format) and
+[Validation](/docs/http-behavior/validation)
+
+```ts
+import { createApp, createClient, route } from "@better-rest/server";
+import * as z from "zod";
+
+const router = {
+	export: route
+		.get("/posts.csv")
+		.query(z.object({ tags: z.array(z.string()) }))
+		.handler(({ query, respond }) =>
+			respond(`id,title,tags\n1,Hello,${query.tags.join(" ")}`, {
+				headers: { "content-type": "text/csv" },
+			}),
+		),
+	upload: route
+		.post("/images")
+		.body(z.instanceof(FormData))
+		.handler(({ body }) => ({ count: body.getAll("image").length })),
+};
+
+const app = createApp(router);
+const client = createClient(router, {
+	origin: "http://localhost",
+	fetch: app.fetch,
+});
+
+// GET /posts.csv?tags[]=news&tags[]=release
+const csv = await client.export({ query: { tags: ["news", "release"] } });
+console.log(csv.body); // "id,title,tags\n1,Hello,news release"
+
+const form = new FormData();
+form.set("image", new Blob(["..."], { type: "image/png" }), "cover.png");
+const uploaded = await client.upload({ body: form }); // multipart/form-data
+console.log(uploaded.body.count); // 1
 ```
 
 ## Errors
@@ -381,62 +446,6 @@ const client = createClient(router, {
 
 const { body } = await client.notifications();
 for await (const event of body) console.log(event.id, event.data.message);
-```
-
-## Content Types
-
-Plain data is sent as JSON, and files, bytes and forms as they are. A
-`content-type` header sends a string as another type. A binary body arrives as
-a `Blob`.
-
-[Wire Format](/docs/http-behavior/wire-format#bodies)
-
-```ts
-import { createApp, createClient, route } from "@better-rest/server";
-import * as z from "zod";
-
-const router = {
-	upload: route
-		.post("/upload")
-		.body(z.instanceof(FormData))
-		.handler(({ body, respond }) =>
-			respond(`Got ${body.getAll("file").length} file(s)`, {
-				headers: { "content-type": "text/plain" },
-			}),
-		),
-};
-
-const app = createApp(router);
-const client = createClient(router, {
-	origin: "http://localhost",
-	fetch: app.fetch,
-});
-
-const form = new FormData();
-form.set("file", new Blob(["Hello"]), "hello.txt");
-const { body } = await client.upload({ body: form });
-console.log(body); // "Got 1 file(s)"
-```
-
-## Raw and Static Responses
-
-Return a Fetch `Response` for what the builder can't describe, such as a
-redirect. Declare it with `raw()` to describe it in OpenAPI. Use `.static()`
-for a response that never changes; it's built once at startup.
-
-[Raw Responses](/docs/route-builder#raw-responses)
-
-```ts
-import { raw, route } from "@better-rest/server";
-
-const download = route
-	.get("/images/:id")
-	.response(raw({ description: "Redirects to the image on the CDN" }))
-	.handler(({ params }) =>
-		Response.redirect(`https://cdn.example.com/${params.id}`, 302),
-	);
-
-const health = route.get("/health").static({ ok: true });
 ```
 
 ## Interceptors

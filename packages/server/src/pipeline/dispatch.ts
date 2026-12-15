@@ -1,4 +1,4 @@
-import type { InterceptedRoute } from "@better-rest/core";
+import { RouteError, type InterceptedRoute } from "@better-rest/core";
 import {
 	decodeBody,
 	normalizeMediaType,
@@ -81,8 +81,10 @@ export const bodyAlreadyRead = () =>
 		"The request body was already read. Pass the parsed body as the `body` option.",
 	);
 
-const rejectBody = (): never => {
-	throw new MalformedRequestBody();
+// An interceptor can pass on a body that throws a `RouteError`, such as `413`
+// for one over its size limit. Any other error means a malformed body.
+const rejectBody = (error: unknown): never => {
+	throw error instanceof RouteError ? error : new MalformedRequestBody();
 };
 
 const createDispatch = <TRequest extends object, TTarget, TOut>(

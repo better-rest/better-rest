@@ -1,4 +1,4 @@
-import { type } from "@better-rest/core";
+import { RouteError, type } from "@better-rest/core";
 import { route } from "../builder/routeBuilder.ts";
 import { createApp } from "./createApp.ts";
 import { interceptor } from "./interceptor.ts";
@@ -151,6 +151,33 @@ describe("createApp", () => {
 		const response = await app.fetch(new Request("http://localhost/echo"));
 		expect(await response.json()).toBe("2");
 		expect(attempts).toBe(2);
+	});
+
+	it("sends a route error thrown while the body is read, such as by a size limit", async () => {
+		const create = route
+			.post("/posts")
+			.body(type<string>())
+			.handler(({ body }) => body);
+		const bodyLimit = interceptor(({ request, next }) => {
+			const body = request.body!.pipeThrough(
+				new TransformStream({
+					transform: () => {
+						throw new RouteError("PAYLOAD_TOO_LARGE", { status: 413 });
+					},
+				}),
+			);
+			const init: RequestInit & { duplex: "half" } = { body, duplex: "half" };
+			return next(new Request(request, init));
+		});
+		const app = createApp({ create }, { interceptors: [bodyLimit] });
+		const response = await app.fetch(
+			new Request("http://localhost/posts", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: '"Hello"',
+			}),
+		);
+		expect(response.status).toBe(413);
 	});
 
 	it("runs interceptors with the route for Bun's routes, except static ones", async () => {

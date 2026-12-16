@@ -89,6 +89,20 @@ describe("routeError", () => {
 		expect(thrown).toMatchObject({ cause: { location: "data", issues } });
 	});
 
+	it("leaves out the stack trace of 4xx errors only", () => {
+		const NotFound = routeError("NOT_FOUND", { status: 404 });
+		const Unavailable = routeError("UNAVAILABLE", { status: 503 });
+		expect(new NotFound().stack ?? "").not.toContain("routeError.test");
+		expect(new Unavailable().stack).toContain("routeError.test");
+	});
+
+	it("restores the global stack trace limit after creating a 4xx error", () => {
+		const { stackTraceLimit } = Error;
+		const NotFound = routeError("NOT_FOUND", { status: 404 });
+		new NotFound();
+		expect(Error.stackTraceLimit).toBe(stackTraceLimit);
+	});
+
 	it("rejects asynchronous schemas", () => {
 		const Async = routeError("ASYNC", {
 			data: type(async (value: number) => value),

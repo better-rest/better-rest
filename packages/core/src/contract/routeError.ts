@@ -250,7 +250,7 @@ export function routeError<
 		static readonly description = description;
 
 		constructor(errorOptions: Omit<RouteErrorOptions, "status"> = {}) {
-			super(code, {
+			const validated = {
 				...errorOptions,
 				status,
 				message: errorOptions.message ?? message,
@@ -260,7 +260,16 @@ export function routeError<
 				headers: (headers
 					? validate(headers, errorOptions.headers ?? {}, "headers")
 					: errorOptions.headers) as Record<string, unknown> | undefined,
-			});
+			};
+			// A 4xx error is an expected outcome, so it skips the stack trace, which is
+			// slow to capture.
+			const { stackTraceLimit } = Error;
+			if (status < 500) Error.stackTraceLimit = 0;
+			try {
+				super(code, validated);
+			} finally {
+				Error.stackTraceLimit = stackTraceLimit;
+			}
 		}
 	} as never;
 }

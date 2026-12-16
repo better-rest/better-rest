@@ -25,6 +25,7 @@ export function normalizeMediaType(
 	contentType: string | undefined | null,
 ): string {
 	if (!contentType) return "";
+	if (contentType === JSON_TYPE) return contentType;
 	const parametersStart = contentType.indexOf(";");
 	return (
 		parametersStart === -1 ? contentType : contentType.slice(0, parametersStart)

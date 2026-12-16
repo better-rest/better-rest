@@ -142,7 +142,7 @@ const withUserNotFound = route.error(UserNotFound).use(async ({ next }) => {
 
 ```ts
 const transaction = route.middleware(({ next }) =>
-	db.transaction(() => next()),
+	db.transaction(async () => next()),
 );
 
 const list = route

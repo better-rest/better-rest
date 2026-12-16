@@ -449,10 +449,13 @@ export type NextOptions<TInjected extends object> = {
 };
 
 type Controls = {
-	/** Runs later middleware and the handler, and resolves to their response. */
+	/**
+	 * Runs later middleware and the handler, and returns their response. It's a
+	 * promise when any of them is asynchronous.
+	 */
 	next: <TInjected extends object = EmptyObject>(
 		options?: NextOptions<TInjected>,
-	) => Promise<NextResponse<TInjected>>;
+	) => MaybePromise<NextResponse<TInjected>>;
 };
 
 type UnknownRequest = {

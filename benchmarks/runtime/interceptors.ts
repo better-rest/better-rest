@@ -20,7 +20,13 @@ const corsHeaders = {
 
 const passThrough = interceptor(({ next }) => next());
 const report = onError(() => {});
-const sendErrors = interceptor(({ next }) => next().catch(errorResponse));
+const sendErrors = interceptor(async ({ next }) => {
+	try {
+		return await next();
+	} catch (error) {
+		return errorResponse(error);
+	}
+});
 // Copies the response, since a returned `Response` may have immutable headers.
 const corsCopy = interceptor(async ({ next }) => {
 	const response = await next();
@@ -52,12 +58,14 @@ export const fetchStacks: Record<string, Interceptor[]> = {
 };
 
 const nodePassThrough = nodeInterceptor(({ next }) => next());
-const nodeSendErrors = nodeInterceptor(({ response, next }) =>
-	next().catch((error) => {
+const nodeSendErrors = nodeInterceptor(async ({ response, next }) => {
+	try {
+		await next();
+	} catch (error) {
 		if (response.headersSent) throw error;
-		return writeErrorResponse(response, error);
-	}),
-);
+		await writeErrorResponse(response, error);
+	}
+});
 // Node sets headers on the response before it is written, so both CORS
 // stacks run the same interceptor.
 const nodeCors = nodeInterceptor(({ response, next }) => {

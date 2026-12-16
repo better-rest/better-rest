@@ -135,26 +135,23 @@ export function createApp(
 			: handleRoute(context);
 	};
 
-	// Without interceptors, a route that responds synchronously is sent without a
+	// Interceptors and a route that all respond synchronously are sent without a
 	// promise.
 	const run = (
 		request: Request,
 		args: unknown[],
 		match: Match | undefined,
 	): MaybePromise<Response> => {
-		if (interceptors?.length && !match?.route.staticResponse) {
-			return respondTo(
-				request,
-				intercept(
-					interceptors,
-					request,
-					match?.route.definition,
-					args,
-					(current) => Promise.resolve(serve(current, args, match)),
-				).catch(errorResponse),
-			);
-		}
-		const response = serve(request, args, match);
+		const response =
+			interceptors?.length && !match?.route.staticResponse
+				? intercept(
+						interceptors,
+						request,
+						match?.route.definition,
+						args,
+						(current) => serve(current, args, match),
+					)
+				: serve(request, args, match);
 		return respondTo(
 			request,
 			response instanceof Promise ? response.catch(errorResponse) : response,

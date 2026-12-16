@@ -1,4 +1,5 @@
 import type { InterceptedRoute } from "@better-rest/core";
+import type { MaybePromise } from "@better-rest/core/utils";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { asRouteError } from "../pipeline/asRouteError.ts";
 import { serializeRouteErrorParts } from "../pipeline/serializeHttpRouteResult.ts";
@@ -23,8 +24,8 @@ export type NodeInterceptor = (args: {
 	/** The matched route's definition, or `undefined` when none matches. */
 	route: InterceptedRoute | undefined;
 	/** Runs the later interceptors and the route. */
-	next: () => Promise<void>;
-}) => void | Promise<void>;
+	next: () => MaybePromise<void>;
+}) => MaybePromise<void>;
 
 /**
  * Types a Node interceptor, and returns it unchanged.
@@ -50,17 +51,21 @@ export const intercept = (
 	request: IncomingMessage,
 	response: ServerResponse,
 	route: InterceptedRoute | undefined,
-	handle: () => Promise<void>,
-): Promise<void> => {
-	const run = async (index: number): Promise<void> => {
+	handle: () => MaybePromise<void>,
+): MaybePromise<void> => {
+	const run = (index: number): MaybePromise<void> => {
 		const interceptor = interceptors[index];
 		if (!interceptor) return handle();
-		return interceptor({
-			request,
-			response,
-			route,
-			next: () => run(index + 1),
-		});
+		try {
+			return interceptor({
+				request,
+				response,
+				route,
+				next: () => run(index + 1),
+			});
+		} catch (error) {
+			return Promise.reject(error);
+		}
 	};
 	return run(0);
 };
@@ -74,21 +79,23 @@ export const intercept = (
  *
  * @example
  * ```ts
- * const sendErrors = interceptor(({ response, next }) =>
- * 	next().catch((error) => {
+ * const sendErrors = interceptor(async ({ response, next }) => {
+ * 	try {
+ * 		await next();
+ * 	} catch (error) {
  * 		if (response.headersSent) throw error;
- * 		return writeErrorResponse(response, error);
- * 	}),
- * );
+ * 		await writeErrorResponse(response, error);
+ * 	}
+ * });
  * ```
  *
  * @see {@link https://better-rest.vercel.app/docs/server/interceptors#node}
  */
-export function writeErrorResponse(
+export async function writeErrorResponse(
 	response: ServerResponse,
 	error: unknown,
 ): Promise<void> {
-	return writeNodeResponse(
+	await writeNodeResponse(
 		response,
 		serializeRouteErrorParts(asRouteError(error)),
 	);
@@ -119,12 +126,12 @@ export function onError(
 		args: Parameters<NodeInterceptor>[0],
 	) => void | Promise<void>,
 ): NodeInterceptor {
-	return async (args) => {
-		try {
-			await args.next();
-		} catch (error) {
+	return (args) => {
+		const written = args.next();
+		if (!(written instanceof Promise)) return;
+		return written.catch(async (error: unknown) => {
 			await callback(error, args);
 			throw error;
-		}
+		});
 	};
 }

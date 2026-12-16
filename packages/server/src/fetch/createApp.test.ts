@@ -1,7 +1,7 @@
 import { RouteError, type } from "@better-rest/core";
 import { route } from "../builder/routeBuilder.ts";
 import { createApp } from "./createApp.ts";
-import { interceptor } from "./interceptor.ts";
+import { interceptor, onError } from "./interceptor.ts";
 
 // Behavior shared with the Node app is covered by the app conformance tests.
 
@@ -29,6 +29,23 @@ const user = route
 	.handler(({ context }) => context.user);
 
 describe("createApp", () => {
+	it("responds without a promise when interceptors, middleware and the handler are synchronous", async () => {
+		const app = createApp(
+			{
+				user: route
+					.use(({ next }) => next({ context: { user: "Ada" } }))
+					.get("/user")
+					.handler(({ context }) => context.user),
+			},
+			{ interceptors: [onError(() => {}), ({ next }) => next()] },
+		);
+		const response = handlerOf(app.routes["/user"]!.GET)(
+			new Request("http://localhost/user"),
+		) as unknown as Response;
+		expect(response).toBeInstanceOf(Response);
+		expect(await response.json()).toBe("Ada");
+	});
+
 	it("lists routes in Bun's routes format with colon params", async () => {
 		const app = createApp(routes, { mountPath: "/api" });
 		const listed = {

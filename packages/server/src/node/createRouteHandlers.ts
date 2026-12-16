@@ -141,7 +141,7 @@ const toNodeRoutes = (
 			handle: (request, response, ...handleOptions) => {
 				const handled = interceptors?.length
 					? intercept(interceptors, request, response, definition, () =>
-							Promise.resolve(handle(request, response, ...handleOptions)),
+							handle(request, response, ...handleOptions),
 						)
 					: handle(request, response, ...handleOptions);
 				// `handle` never throws, so only a promise can carry an error.

@@ -89,7 +89,7 @@ describe("middleware", () => {
 	});
 
 	it("rejects middleware that does not return a response", async () => {
-		const run = (callback: (value: unknown) => unknown) =>
+		const run = async (callback: (value: unknown) => unknown) =>
 			invokeWithMiddleware([callback], () => "ok", { context: {} }, 200);
 		await expect(run(() => "stopped")).rejects.toThrow();
 		await expect(

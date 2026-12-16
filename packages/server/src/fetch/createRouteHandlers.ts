@@ -96,7 +96,7 @@ export function createRouteHandlers<TRouter extends RuntimeImplementationTree>(
 				}
 				const response = interceptors?.length
 					? intercept(interceptors, request, definition, [], (current) =>
-							Promise.resolve(handle(current, ...handleOptions)),
+							handle(current, ...handleOptions),
 						)
 					: handle(request, ...handleOptions);
 				// `handle` never throws, so only a promise can carry an error.

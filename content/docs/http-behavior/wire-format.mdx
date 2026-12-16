@@ -68,8 +68,9 @@ route.get("/posts.csv").handler(({ respond }) =>
 
 Both sides read a body by its `content-type`: JSON is parsed, `text/*` is a
 string, forms are `FormData` or `URLSearchParams`, and anything else is a `Blob`,
-even when bytes or a stream were sent. The client reads the whole body before the
-call resolves, so use `fetch` to stream a large download.
+even when bytes or a stream were sent. The client types JSON as it arrives, so a
+`Date` is a `string`. It reads the whole body before the call resolves, so use
+`fetch` to stream a large download.
 
 ## Accepted Content Types
 

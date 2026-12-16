@@ -50,6 +50,8 @@ export type { RawResponses } from "./raw.ts";
 export type { ExtraHeaders, ServerRequest } from "./request.ts";
 export { contentTypesOf, type LowercaseHeadersOptionCheck } from "./headers.ts";
 export type {
+	ClientRouteError,
+	LocalResponse,
 	ResponseDefinition,
 	ResponseHeadersSchema,
 	ServerResponse,

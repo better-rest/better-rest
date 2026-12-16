@@ -37,6 +37,11 @@ describe("call types", () => {
 		).resolves.toEqualTypeOf<InferClientResponse<typeof withRequest>>();
 	});
 
+	it("returns the handler's values, not the JSON a client receives", async () => {
+		const get = route.get("/").handler(() => ({ at: new Date() }));
+		expectTypeOf((await call(get)).body.at).toEqualTypeOf<Date>();
+	});
+
 	it("rejects with the client errors of the route", async () => {
 		const { error } = await safe(
 			call(withContext, { context: { user: "Ada" } }),

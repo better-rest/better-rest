@@ -1,7 +1,9 @@
+import type { BodyValue } from "../body.ts";
 import type { StandardSchemaV1 } from "../standard-schema/index.ts";
 import type { RouteDefinition } from "./routeDefinition.ts";
 import type { InferSchema } from "./request.ts";
 import type { SseEvent } from "./sse.ts";
+import type { Json } from "./json.ts";
 import type { ErrorSchemaValue, RouteError } from "./routeError.ts";
 import type { Merge } from "../utils/typeUtils.ts";
 
@@ -90,11 +92,24 @@ export type ServerResponseHeaders<TResponse> = ResponseHeadersMetadata<
 	"input"
 >;
 
-type ClientBody<TResponse> =
-	| InferOptional<BodySchema<TResponse>, "output">
+type ReceivingSide = "client" | "local";
+
+// A client reads values from JSON. `call()` receives them as they are.
+type Received<T, TSide extends ReceivingSide> = TSide extends "client"
+	? T extends Exclude<BodyValue, string>
+		? T
+		: Json<T>
+	: T;
+
+type ClientBody<TResponse, TSide extends ReceivingSide> =
+	| Received<InferOptional<BodySchema<TResponse>, "output">, TSide>
 	| ([SseSchema<TResponse>] extends [never]
 			? never
-			: AsyncIterable<SseEvent<InferOptional<SseSchema<TResponse>, "output">>>);
+			: AsyncIterable<
+					SseEvent<
+						Received<InferOptional<SseSchema<TResponse>, "output">, TSide>
+					>
+				>);
 
 type ServerResponseEntry<TStatus extends number, TResponse> =
 	HasBody<TResponse> extends false
@@ -116,14 +131,16 @@ type ClientResponseHeaders<TResponse> = [
 
 // The conditional always matches. It keeps editors from displaying this alias
 // instead of the resolved object.
-type ClientResponseEntry<TStatus extends number, TResponse> = [
+type ClientResponseEntry<
+	TStatus extends number,
 	TResponse,
-] extends [unknown]
+	TSide extends ReceivingSide,
+> = [TResponse] extends [unknown]
 	? {
 			status: TStatus;
 			body: HasBody<TResponse> extends false
 				? undefined
-				: ClientBody<TResponse>;
+				: ClientBody<TResponse, TSide>;
 			headers: ClientResponseHeaders<TResponse>;
 			/** `Set-Cookie` values. Always empty in browsers. */
 			cookies: readonly string[];
@@ -139,18 +156,18 @@ type ResponseStatus<TStatus> = TStatus extends number
 		: never;
 
 type ResponseEntryFor<
-	TSide extends "client" | "server",
+	TSide extends ReceivingSide | "server",
 	TStatus extends number,
 	TResponse,
-> = TSide extends "client"
-	? ClientResponseEntry<TStatus, TResponse>
+> = TSide extends ReceivingSide
+	? ClientResponseEntry<TStatus, TResponse, TSide>
 	: ServerResponseEntry<TStatus, TResponse>;
 
 // The conditional always matches. It keeps editors and declaration emit from
 // referring to this alias instead of the resolved union.
 type ResponseUnion<
 	E extends RouteDefinition,
-	TSide extends "client" | "server",
+	TSide extends ReceivingSide | "server",
 > = E extends { responses: infer TResponses }
 	? {
 			[TKeys in keyof TResponses]: TKeys extends ResponseKey
@@ -164,13 +181,21 @@ export type DefinedClientResponse<E extends RouteDefinition> = ResponseUnion<
 	"client"
 >;
 
+export type LocalResponse<E extends RouteDefinition> = ResponseUnion<
+	E,
+	"local"
+>;
+
 export type ServerResponse<E extends RouteDefinition> = ResponseUnion<
 	E,
 	"server"
 >;
 
 // The top-level conditional keeps editors from displaying this alias instead of the resolved union.
-export type ClientRouteError<E extends RouteDefinition> = E extends {
+export type ClientRouteError<
+	E extends RouteDefinition,
+	TSide extends ReceivingSide = "client",
+> = E extends {
 	errors: infer TErrors;
 }
 	? {
@@ -179,7 +204,10 @@ export type ClientRouteError<E extends RouteDefinition> = E extends {
 			}
 				? RouteError<
 						TCode,
-						ErrorSchemaValue<TErrors[TCode], "data", "output", undefined>,
+						Received<
+							ErrorSchemaValue<TErrors[TCode], "data", "output", undefined>,
+							TSide
+						>,
 						TStatus,
 						Record<string, string> &
 							ErrorSchemaValue<TErrors[TCode], "headers", "output", unknown>

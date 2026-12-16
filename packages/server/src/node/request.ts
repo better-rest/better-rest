@@ -38,6 +38,12 @@ const readBuffer = (request: IncomingMessage) =>
 
 const utf8Bom = 0xfeff;
 
+// Like Fetch `text()`, which drops a byte order mark.
+const decodeText = (bytes: Buffer): string => {
+	const text = bytes.toString("utf8");
+	return text.charCodeAt(0) === utf8Bom ? text.slice(1) : text;
+};
+
 // A class keeps the methods on the prototype, so a request allocates one
 // object.
 class NodeBody implements IncomingBody {
@@ -55,14 +61,12 @@ class NodeBody implements IncomingBody {
 			: Promise.resolve(emptyBuffer);
 	}
 
-	// Decoded like Fetch `text()`, which drops a byte order mark.
 	async text(): Promise<string> {
-		const decoded = (await this.#read()).toString("utf8");
-		return decoded.charCodeAt(0) === utf8Bom ? decoded.slice(1) : decoded;
+		return decodeText(await this.#read());
 	}
 
 	async json(): Promise<unknown> {
-		return JSON.parse(await this.text());
+		return JSON.parse(decodeText(await this.#read()));
 	}
 
 	async blob(): Promise<Blob> {

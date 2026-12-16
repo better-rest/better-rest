@@ -92,6 +92,9 @@ describe.each(runtimes)("$name request body conformance", ({ serve }) => {
 				["file", "a.txt", "hi"],
 			]);
 			expect(await decode("\uFEFFAda", "text/plain")).toBe("Ada");
+			expect(await decode('\uFEFF{"a":1}', "application/json")).toEqual({
+				a: 1,
+			});
 			expect(await decode("raw", "application/octet-stream")).toEqual([
 				"application/octet-stream",
 				"raw",

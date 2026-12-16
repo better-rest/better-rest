@@ -17,7 +17,7 @@ const schema = <T>(
 
 describe("validation", () => {
 	it("parses bracket arrays and uses the last scalar query value", () => {
-		expect(parseQuery("tags[]=a&tags[]=b&page=1&page=2")).toEqual({
+		expect(parseQuery("/posts?tags[]=a&tags[]=b&page=1&page=2")).toEqual({
 			tags: ["a", "b"],
 			page: "2",
 		});
@@ -25,10 +25,23 @@ describe("validation", () => {
 
 	it("does not let a __proto__ key give the query inherited values", () => {
 		for (const query of ["__proto__[]=x", "__proto__%5B%5D=x"]) {
-			const parsed = parseQuery(query);
+			const parsed = parseQuery(`/posts?${query}`);
 			expect(parsed.length).toBeUndefined();
 			expect(parsed.push).toBeUndefined();
 		}
+	});
+
+	it("reads names of Object.prototype as ordinary keys", () => {
+		const names = ["__proto__", "constructor", "toString"];
+		const empty = parseQuery("/posts");
+		const parsed = parseQuery(
+			`/posts?${names.map((name) => `${name}=x`).join("&")}`,
+		);
+		for (const name of names) {
+			expect(empty[name]).toBeUndefined();
+			expect(parsed[name]).toBe("x");
+		}
+		expect(Object.keys(parsed)).toEqual(names);
 	});
 
 	it("parses queries like URLSearchParams", () => {
@@ -36,9 +49,11 @@ describe("validation", () => {
 			"",
 			"a",
 			"a=&=b&&c=d=e",
+			"a&b&c=d",
+			"url=http://localhost/?page=2",
 			"name=a+b&encoded=%C3%A4%20x&bad=%E0%A4%A&tags%5B%5D=x",
 		]) {
-			expect(parseQuery(query)).toEqual(
+			expect(parseQuery(`http://localhost/posts?${query}`)).toEqual(
 				Object.fromEntries(
 					[...new URLSearchParams(query)].map(([key, value]) =>
 						key.endsWith("[]") ? [key.slice(0, -2), [value]] : [key, value],

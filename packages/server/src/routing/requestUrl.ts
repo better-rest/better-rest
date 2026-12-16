@@ -9,11 +9,6 @@ export function readRequestPathname(url: string): string {
 		: url.slice(pathStart, pathEnd);
 }
 
-export function readRequestSearch(url: string): string {
-	const queryStart = url.indexOf("?");
-	return queryStart === -1 ? "" : url.slice(queryStart + 1);
-}
-
 export function stripMountPath(
 	pathname: string,
 	mountPath: string,

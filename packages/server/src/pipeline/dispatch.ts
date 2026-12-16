@@ -17,10 +17,7 @@ import {
 	type RuntimeImplementation,
 	type RuntimeImplementationTree,
 } from "../routing/match.ts";
-import {
-	readRequestPathname,
-	readRequestSearch,
-} from "../routing/requestUrl.ts";
+import { readRequestPathname } from "../routing/requestUrl.ts";
 import type {
 	CreateRouteHandlersOptions,
 	HandleOptions,
@@ -166,10 +163,7 @@ const createDispatch = <TRequest extends object, TTarget, TOut>(
 				? withNormalizedContentType(reader.headers(request))
 				: undefined;
 			const query = schemas?.query?.length
-				? parseQuery(
-						readRequestSearch(reader.url(request)),
-						implementation.queryArrayKeys,
-					)
+				? parseQuery(reader.url(request), implementation.queryArrayKeys)
 				: undefined;
 
 			const execute = (

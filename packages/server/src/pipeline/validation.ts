@@ -53,36 +53,46 @@ const setQueryValue = (
 	else data[key] = [value];
 };
 
+// Without inherited properties, a `__proto__` key is an ordinary key, and fields
+// the query doesn't contain read as undefined. V8 is slow to fill the objects
+// `Object.create(null)` returns, but not ones that only inherit from one.
+const QueryData = function () {} as unknown as new () => Record<
+	string,
+	unknown
+>;
+QueryData.prototype = Object.create(null);
+
 export function parseQuery(
-	search: string,
+	url: string,
 	arrayKeys = noArrayKeys,
 ): Record<string, unknown> {
-	// Without a prototype, a `__proto__` key is an ordinary key, and fields the
-	// query doesn't contain read as undefined instead of inherited values.
-	const data: Record<string, unknown> = Object.create(null);
+	const data = new QueryData();
+	const queryStart = url.indexOf("?");
+	if (queryStart === -1) return data;
+
+	let start = queryStart + 1;
 	// Only encoded queries need `URLSearchParams` to decode them.
-	if (search.includes("%") || search.includes("+")) {
-		new URLSearchParams(search).forEach((value, wireKey) =>
+	if (url.includes("%", start) || url.includes("+", start)) {
+		new URLSearchParams(url.slice(start)).forEach((value, wireKey) =>
 			setQueryValue(data, arrayKeys, wireKey, value),
 		);
 		return data;
 	}
 
 	// Scanned in place, without an array of pairs.
-	let start = 0;
-	while (start < search.length) {
-		let end = search.indexOf("&", start);
-		if (end === -1) end = search.length;
+	while (start < url.length) {
+		let end = url.indexOf("&", start);
+		if (end === -1) end = url.length;
 		if (end > start) {
-			const separator = search.indexOf("=", start);
+			const separator = url.indexOf("=", start);
 			if (separator === -1 || separator > end) {
-				setQueryValue(data, arrayKeys, search.slice(start, end), "");
+				setQueryValue(data, arrayKeys, url.slice(start, end), "");
 			} else {
 				setQueryValue(
 					data,
 					arrayKeys,
-					search.slice(start, separator),
-					search.slice(separator + 1, end),
+					url.slice(start, separator),
+					url.slice(separator + 1, end),
 				);
 			}
 		}

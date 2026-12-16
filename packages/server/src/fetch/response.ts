@@ -55,7 +55,9 @@ export const serializeFetchResult = (
 		"value" in result.body &&
 		result.headers === undefined &&
 		!result.cookies?.length &&
-		result.body.contentType === "application/json"
+		result.body.contentType === "application/json" &&
+		// A JSON file is sent as it is.
+		!(result.body.value instanceof Blob)
 	) {
 		// Bun serializes faster without options.
 		return result.status === 200

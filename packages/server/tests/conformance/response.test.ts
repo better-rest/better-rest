@@ -110,9 +110,11 @@ describe.each(runtimes)("$name response conformance", ({ serve }) => {
 
 	it("sends binary bodies and forms as they are, with a default content type", async () => {
 		const file = new Blob(["data"], { type: "image/png" });
+		const json = new Blob(['{"a":1}'], { type: "application/json" });
 		const form = new URLSearchParams({ a: "1" });
 		const routes = {
 			file: route.get("/file").handler(() => file),
+			json: route.get("/json").handler(() => json),
 			bytes: route
 				.get("/bytes")
 				.handler(() => new TextEncoder().encode("data")),
@@ -122,6 +124,7 @@ describe.each(runtimes)("$name response conformance", ({ serve }) => {
 		await serve(routes, {}, async (url) => {
 			for (const [path, contentType, body] of [
 				["file", "image/png", "data"],
+				["json", "application/json", '{"a":1}'],
 				["bytes", "application/octet-stream", "data"],
 				["stream", "application/octet-stream", "data"],
 				["form", "application/x-www-form-urlencoded", "a=1"],

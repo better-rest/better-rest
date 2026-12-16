@@ -230,44 +230,41 @@ const addParamRoute = <TRoute extends { method: string; path: string }>(
 const trimTrailingSlash = (path: string) =>
 	path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
 
-// Backtracks to the param child when the static branch has no route for the
-// method.
+// Matches the segments of `path` from `start`. Backtracks to the param child
+// when the static branch has no route for the method.
 const findLeaf = <TRoute>(
 	node: RouteNode<TRoute>,
-	segments: readonly string[],
-	index: number,
+	path: string,
+	start: number,
 	method: string,
 	values: string[],
 ): RouteLeaf<TRoute> | undefined => {
-	if (index === segments.length) return node.leaves.get(method);
-	const segment = segments[index]!;
-	if (segment === "") return undefined;
-	const staticChild = node.staticChildren.get(segment);
+	if (start > path.length) return node.leaves.get(method);
+	const slash = path.indexOf("/", start);
+	const end = slash === -1 ? path.length : slash;
+	// An empty segment, as in `/posts//comments`, matches no route.
+	if (end === start) return undefined;
+	const segment = path.slice(start, end);
+	// Looking up a param value would hash it for nothing.
+	const staticChild =
+		node.staticChildren.size > 0 ? node.staticChildren.get(segment) : undefined;
 	const staticLeaf =
-		staticChild && findLeaf(staticChild, segments, index + 1, method, values);
+		staticChild && findLeaf(staticChild, path, end + 1, method, values);
 	if (staticLeaf) return staticLeaf;
 	if (!node.paramChild) return undefined;
 	values.push(segment);
-	const paramLeaf = findLeaf(
-		node.paramChild,
-		segments,
-		index + 1,
-		method,
-		values,
-	);
+	const paramLeaf = findLeaf(node.paramChild, path, end + 1, method, values);
 	if (!paramLeaf) values.pop();
 	return paramLeaf;
 };
 
-// Empty segments are kept, so a path such as `/posts//comments` matches no route.
 const matchParamRoute = <TRoute>(
 	root: RouteNode<TRoute>,
 	method: string,
 	path: string,
 ): MatchedRoute<TRoute> | undefined => {
-	const segments = path === "/" ? [] : path.slice(1).split("/");
 	const values: string[] = [];
-	const leaf = findLeaf(root, segments, 0, method, values);
+	const leaf = findLeaf(root, path, 1, method, values);
 	if (!leaf) return undefined;
 	const params: Record<string, string> = {};
 	leaf.paramNames.forEach((name, index) => {

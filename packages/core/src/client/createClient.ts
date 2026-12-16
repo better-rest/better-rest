@@ -3,8 +3,6 @@ import type { AbsolutePath } from "../contract/routeDefinition.ts";
 import type { RouteDefinition } from "../contract/routeDefinition.ts";
 import { mapContractRoutes } from "../contract/traversal.ts";
 import { resolveRoutePath } from "../contract/path.ts";
-import { createBodyCodecRegistry, type BodyCodec } from "../codecs/index.ts";
-import type { SseFormat } from "../contract/sse.ts";
 import {
 	type ClientFetchOptions,
 	type ClientHeaders,
@@ -64,8 +62,6 @@ export type CreateClientOptions<
 	origin?: string;
 	/** The path the routes are served under, the same as the server's. */
 	mountPath?: AbsolutePath;
-	/** Codecs for other body formats, the same as the server's. */
-	bodyCodecs?: readonly BodyCodec[];
 	/** Sends each request. Defaults to the global `fetch`. */
 	fetch?: FetchLike;
 	/** Fetch options for every request. Per-call options override them. */
@@ -78,11 +74,6 @@ export type CreateClientOptions<
 	headers?: TClientHeaders;
 	/** Functions that run around each request. */
 	interceptors?: readonly ClientInterceptor[];
-	/** Options of Server-Sent Event responses. */
-	sse?: {
-		/** Event data format, the same as the server's. JSON by default. */
-		format?: SseFormat;
-	};
 	/** Validates responses with the contract's schemas. `false` by default. */
 	validateResponses?: boolean;
 };
@@ -110,7 +101,6 @@ export function createClient<
 	contract: TContract,
 	options: CreateClientOptions<TClientHeaders> = {},
 ): ClientFor<TContract, TClientHeaders> {
-	const codecs = createBodyCodecRegistry(options.bodyCodecs ?? []);
 	const mountPath = options.mountPath?.endsWith("/")
 		? ((options.mountPath.slice(0, -1) || undefined) as
 				| AbsolutePath
@@ -120,7 +110,6 @@ export function createClient<
 		...options,
 		origin: options.origin === undefined ? undefined : toOrigin(options.origin),
 		mountPath,
-		codecs,
 	};
 	const validate = options.validateResponses ?? false;
 
@@ -134,8 +123,6 @@ export function createClient<
 				await executeRequest(resolvedRoute, args[0], requestOptions),
 				resolvedRoute,
 				validate,
-				codecs,
-				options.sse?.format,
 			);
 	}) as ClientFor<TContract, TClientHeaders>;
 }

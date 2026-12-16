@@ -1,4 +1,8 @@
-import { isAsyncIterable, normalizeMediaType } from "@better-rest/core/codecs";
+import {
+	contentTypeFor,
+	isAsyncIterable,
+	normalizeMediaType,
+} from "@better-rest/core/body";
 import type {
 	ResponseDefinition,
 	RouteDefinition,
@@ -98,14 +102,14 @@ const normalizeResponseResult = (
 	const validatedValue = disableValidation
 		? result.body
 		: validateResponseValue(schema.body, result.body, "body");
-	// The validated headers, which are also the ones sent, select the codec.
+	// The validated headers, which are also the ones sent, select the format.
 	return mapMaybePromise(
 		allMaybePromise([validatedHeaders, validatedValue]),
 		([headers, value]) => ({
 			...withHeaders(headers),
 			body: {
 				value,
-				contentType: contentTypeOf(headers) ?? "application/json",
+				contentType: contentTypeFor(value, contentTypeOf(headers)),
 			},
 		}),
 	);
@@ -128,17 +132,18 @@ const assertImplicitStatus = (status: number) => {
 };
 
 // Async iterables are SSE streams unless a `content-type` header sends them
-// through the body codecs.
+// as plain chunks. A `ReadableStream` is sent as it is.
 const toImplicitBody = (
 	body: unknown,
 	contentType: string | undefined,
 	sse: RespondOptions["sse"],
 ): NonNullable<RouteResult["body"]> =>
 	isAsyncIterable(body) &&
+	!(body instanceof ReadableStream) &&
 	(contentType === undefined ||
 		normalizeMediaType(contentType) === "text/event-stream")
 		? { stream: body, sse }
-		: { value: body, contentType: contentType ?? "application/json" };
+		: { value: body, contentType: contentTypeFor(body, contentType) };
 
 const toEnvelope = (result: unknown): RespondOptions & { body?: unknown } =>
 	isResponseEnvelope(result) ? result : { body: result };

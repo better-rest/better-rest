@@ -3,6 +3,7 @@ import { type RouteError, routeError } from "../contract/routeError.ts";
 import { type } from "../standard-schema/type.ts";
 import { raw } from "../contract/raw.ts";
 import { sse, type SseEvent } from "../contract/sse.ts";
+import type { JsonValue } from "../contract/json.ts";
 import type { StandardSchemaV1 } from "../standard-schema/index.ts";
 import type {
 	InferClientError,
@@ -62,6 +63,43 @@ describe("client response inference", () => {
 		expectTypeOf<InferClientResponse<typeof stream>["body"]>().toEqualTypeOf<
 			AsyncIterable<SseEvent<number>>
 		>();
+	});
+
+	it("types bodies, events and error data as the JSON received", () => {
+		type Comment = {
+			at: Date;
+			range: [Date, number];
+			deleted?: Date;
+			seen: Map<string, number>;
+			meta: JsonValue;
+			extra: unknown;
+			publish(): void;
+			replies: Comment[];
+		};
+		const value = route
+			.get("/")
+			.error("GONE", { status: 410, data: type<{ at: Date }>() })
+			.response(type<Comment>())
+			.response(sse(type<{ at: Date }>()), { status: 201 });
+		type Body = Extract<
+			InferClientResponse<typeof value>,
+			{ status: 200 }
+		>["body"];
+		expectTypeOf<Omit<Body, "replies">>().toEqualTypeOf<{
+			at: string;
+			range: [string, number];
+			deleted?: string;
+			seen: {};
+			meta: JsonValue;
+			extra: unknown;
+		}>();
+		expectTypeOf<Body["replies"][number]["at"]>().toEqualTypeOf<string>();
+		expectTypeOf<InferClientStreamData<typeof value>>().toEqualTypeOf<{
+			at: string;
+		}>();
+		expectTypeOf<InferClientError<typeof value>["data"]>().toEqualTypeOf<{
+			at: string;
+		}>();
 	});
 
 	it("infers results for a route tree", () => {

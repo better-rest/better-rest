@@ -1,13 +1,15 @@
 import {
 	RouteError,
 	type ClientPromise,
-	type InferClientError,
 	type InferClientRequest,
-	type InferClientResponse,
 } from "@better-rest/core";
-import { createBodyCodecRegistry } from "@better-rest/core/codecs";
 import { readResponse } from "@better-rest/core/client";
-import { markDefined, type RouteDefinition } from "@better-rest/core/contract";
+import {
+	markDefined,
+	type ClientRouteError,
+	type LocalResponse,
+	type RouteDefinition,
+} from "@better-rest/core/contract";
 import type { Merge } from "@better-rest/core/utils";
 import type { InitialContextOf } from "../builder/routeBuilder.types.ts";
 import type { ContextOption } from "./handleOptions.ts";
@@ -63,7 +65,10 @@ const toCallResult = ({
 
 // The conditional keeps editors from displaying this alias instead of the resolved promise.
 type CallResult<TRoute extends ImplementedRoute> = TRoute extends unknown
-	? ClientPromise<InferClientResponse<TRoute>, InferClientError<TRoute> | Error>
+	? ClientPromise<
+			LocalResponse<TRoute["~betterrest"]>,
+			ClientRouteError<TRoute["~betterrest"], "local"> | Error
+		>
 	: never;
 
 // Mirrors the fetch client: an error the route defines is received as a new,
@@ -79,8 +84,6 @@ const toClientError = (route: RouteDefinition, error: RouteError) => {
 		new RouteError(code, { message, status, data, headers, cookies }),
 	);
 };
-
-const defaultCodecs = createBodyCodecRegistry([]);
 
 const callRoute = async (
 	route: ImplementedRoute,
@@ -112,7 +115,7 @@ const callRoute = async (
 	}
 	// A returned `Response` is received as the fetch client receives it.
 	return result instanceof Response
-		? readResponse(result, implementation.route, false, defaultCodecs)
+		? readResponse(result, implementation.route, false)
 		: toCallResult(result);
 };
 

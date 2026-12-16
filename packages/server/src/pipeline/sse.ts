@@ -1,4 +1,4 @@
-import type { SseEvent, SseFormat } from "@better-rest/core";
+import type { SseEvent } from "@better-rest/core";
 
 const sseBrand = Symbol("better-rest.sse");
 
@@ -41,8 +41,6 @@ export const toSseEvent = (value: unknown): SseEvent<unknown> => {
  * @see {@link https://better-rest.vercel.app/docs/server-sent-events#stream-options}
  */
 export type SseOptions = {
-	/** How event data is encoded, the same as the client's. JSON by default. */
-	format?: SseFormat;
 	/**
 	 * Sends a comment after this many milliseconds without an event. Set it lower
 	 * than your server's idle timeout. Off by default.
@@ -52,21 +50,13 @@ export type SseOptions = {
 	initialComment?: boolean;
 };
 
-const lineBreak = /\r\n|\r|\n/;
-
-const formatSseEvent = (
-	value: unknown,
-	serialize: (data: unknown) => string,
-) => {
+const formatSseEvent = (value: unknown) => {
 	const event = toSseEvent(value);
 	return [
 		event.id === undefined ? undefined : `id: ${event.id}`,
 		event.event === undefined ? undefined : `event: ${event.event}`,
 		event.retry === undefined ? undefined : `retry: ${event.retry}`,
-		// Data that spans lines is sent as one `data` field per line.
-		...serialize(event.data)
-			.split(lineBreak)
-			.map((line) => `data: ${line}`),
+		`data: ${serializeData(event.data)}`,
 		"",
 		"",
 	]
@@ -108,22 +98,17 @@ async function* withKeepAlive(
 
 async function* frameEvents(
 	body: AsyncIterable<unknown>,
-	serialize: (data: unknown) => string,
 	initialComment: boolean | undefined,
 ): AsyncIterable<string> {
 	if (initialComment) yield ": ok\n\n";
-	for await (const value of body) yield formatSseEvent(value, serialize);
+	for await (const value of body) yield formatSseEvent(value);
 }
 
 export const frameSseStream = (
 	body: AsyncIterable<unknown>,
-	{ format, keepAlive, initialComment }: SseOptions = {},
+	{ keepAlive, initialComment }: SseOptions = {},
 ): AsyncIterable<string> => {
-	const events = frameEvents(
-		body,
-		format ? format.serialize : serializeData,
-		initialComment,
-	);
+	const events = frameEvents(body, initialComment);
 	return keepAlive === undefined ? events : withKeepAlive(events, keepAlive);
 };
 

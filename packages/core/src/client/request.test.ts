@@ -1,9 +1,4 @@
-import { bodyCodec } from "../codecs/bodyCodec.ts";
-import { createBodyCodecRegistry } from "../codecs/registry.ts";
-import { serializedBody } from "../codecs/serializedBody.ts";
 import { constructBaseRequest, executeRequest } from "./request.ts";
-
-const codecs = createBodyCodecRegistry([]);
 
 describe("request", () => {
 	it("sends the call's signal on the request and its fetch options to fetch", async () => {
@@ -12,7 +7,7 @@ describe("request", () => {
 			async (_request: Request, _init?: RequestInit) =>
 				new Response(null, { status: 204 }),
 		);
-		const options = { origin: "http://localhost", codecs, fetch };
+		const options = { origin: "http://localhost", fetch };
 		await executeRequest({ method: "GET", path: "/" }, undefined, options);
 		// `next` stands for a runtime's own option, which `RequestInit` lacks.
 		const fetchOptions = {
@@ -76,7 +71,6 @@ describe("request", () => {
 			},
 			{
 				origin: "https://example.test",
-				codecs,
 				fetch,
 				headers: {
 					"X-Token": async () => "global",
@@ -111,7 +105,6 @@ describe("request", () => {
 				{ body: "Ada", ...call },
 				{
 					origin: "http://localhost",
-					codecs,
 					fetch,
 					headers: { "Content-Type": "text/plain" },
 				},
@@ -146,49 +139,12 @@ describe("request", () => {
 				body: new FormData(),
 				headers: { "content-type": "multipart/form-data" },
 			},
-			{ origin: "http://localhost", codecs, fetch },
+			{ origin: "http://localhost", fetch },
 		);
 		// Fetch sets the multipart content type with its boundary.
 		expect(fetch.mock.calls[0]![0].headers.get("content-type")).toMatch(
 			/^multipart\/form-data; boundary=/,
 		);
-	});
-
-	it("passes the call's headers to the codec and sends the headers it returns over them", async () => {
-		const fetch = vi.fn(
-			async (_request: Request) => new Response(null, { status: 204 }),
-		);
-		const seen = vi.fn();
-		const text = bodyCodec("text/plain", {
-			serialize: (value, headers) => {
-				seen(headers);
-				return serializedBody(String(value), {
-					headers: {
-						"content-type": "text/plain; charset=utf-8",
-						"x-format": "codec",
-					},
-				});
-			},
-		});
-		await executeRequest(
-			{ method: "POST", path: "/", request: { body: [] } },
-			{
-				headers: { "content-type": "text/plain", "x-format": "call" },
-				body: "Ada",
-			},
-			{
-				origin: "http://localhost",
-				codecs: createBodyCodecRegistry([text]),
-				fetch,
-			},
-		);
-		expect(seen).toHaveBeenCalledWith({
-			"content-type": "text/plain",
-			"x-format": "call",
-		});
-		const { headers } = fetch.mock.calls[0]![0];
-		expect(headers.get("content-type")).toBe("text/plain; charset=utf-8");
-		expect(headers.get("x-format")).toBe("codec");
 	});
 
 	it("rejects a missing path param instead of sending it as undefined", async () => {
@@ -199,7 +155,6 @@ describe("request", () => {
 				{ params: {} },
 				{
 					origin: "http://localhost",
-					codecs,
 					fetch,
 				},
 			),

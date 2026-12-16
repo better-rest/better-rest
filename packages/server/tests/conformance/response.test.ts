@@ -1,11 +1,4 @@
-import {
-	bodyCodec,
-	respond,
-	route,
-	routeError,
-	serializedBody,
-	type,
-} from "@better-rest/server";
+import { respond, route, routeError, type } from "@better-rest/server";
 import { runtimes } from "./runtimes.ts";
 
 describe.each(runtimes)("$name response conformance", ({ serve }) => {
@@ -115,6 +108,31 @@ describe.each(runtimes)("$name response conformance", ({ serve }) => {
 		});
 	});
 
+	it("sends binary bodies and forms as they are, with a default content type", async () => {
+		const file = new Blob(["data"], { type: "image/png" });
+		const form = new URLSearchParams({ a: "1" });
+		const routes = {
+			file: route.get("/file").handler(() => file),
+			bytes: route
+				.get("/bytes")
+				.handler(() => new TextEncoder().encode("data")),
+			stream: route.get("/stream").handler(() => file.stream()),
+			form: route.get("/form").handler(() => form),
+		};
+		await serve(routes, {}, async (url) => {
+			for (const [path, contentType, body] of [
+				["file", "image/png", "data"],
+				["bytes", "application/octet-stream", "data"],
+				["stream", "application/octet-stream", "data"],
+				["form", "application/x-www-form-urlencoded", "a=1"],
+			]) {
+				const response = await fetch(`${url}/${path}`);
+				expect(response.headers.get("content-type")).toBe(contentType);
+				expect(await response.text()).toBe(body);
+			}
+		});
+	});
+
 	it("sends text bodies with characters outside ASCII intact", async () => {
 		const text = "Hyvää päivää ✓";
 		const routes = {
@@ -166,37 +184,6 @@ describe.each(runtimes)("$name response conformance", ({ serve }) => {
 			expect(await read("/inferred")).toEqual(cookies);
 			expect(await read("/defined")).toEqual([...cookies, "seen=1"]);
 			expect(await read("/expired")).toEqual(["session=; Max-Age=0"]);
-		});
-	});
-
-	it("sends the headers of a serialized body over the route's headers, content type included", async () => {
-		const bodyCodecs = [
-			bodyCodec("text/x-custom", {
-				serialize: (value) =>
-					serializedBody(String(value), {
-						headers: {
-							"content-type": "text/x-custom; charset=utf-8",
-							"x-codec": "custom",
-							"x-route": "codec",
-						},
-					}),
-			}),
-		];
-		const routes = {
-			custom: route.get("/custom").handler(() =>
-				respond("value", {
-					headers: { "content-type": "text/x-custom", "x-route": "route" },
-				}),
-			),
-		};
-		await serve(routes, { bodyCodecs }, async (url) => {
-			const response = await fetch(`${url}/custom`);
-			expect(response.headers.get("content-type")).toBe(
-				"text/x-custom; charset=utf-8",
-			);
-			expect(response.headers.get("x-codec")).toBe("custom");
-			expect(response.headers.get("x-route")).toBe("codec");
-			expect(await response.text()).toBe("value");
 		});
 	});
 

@@ -34,8 +34,8 @@
 	"types": "./src/index.ts",
 	"exports": {
 		".": "./src/index.ts",
+		"./body": "./src/body.ts",
 		"./client": "./src/client/index.ts",
-		"./codecs": "./src/codecs/index.ts",
 		"./contract": "./src/contract/index.ts",
 		"./standard-schema": "./src/standard-schema/index.ts",
 		"./utils": "./src/utils/index.ts"
@@ -49,15 +49,15 @@
 				"import": "./dist/index.js",
 				"default": "./dist/index.js"
 			},
+			"./body": {
+				"types": "./dist/body.d.ts",
+				"import": "./dist/body.js",
+				"default": "./dist/body.js"
+			},
 			"./client": {
 				"types": "./dist/client/index.d.ts",
 				"import": "./dist/client/index.js",
 				"default": "./dist/client/index.js"
-			},
-			"./codecs": {
-				"types": "./dist/codecs/index.d.ts",
-				"import": "./dist/codecs/index.js",
-				"default": "./dist/codecs/index.js"
 			},
 			"./contract": {
 				"types": "./dist/contract/index.d.ts",

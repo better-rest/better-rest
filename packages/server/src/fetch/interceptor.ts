@@ -1,5 +1,5 @@
 import type { InterceptedRoute } from "@better-rest/core";
-import { normalizeMediaType } from "@better-rest/core/codecs";
+import { normalizeMediaType } from "@better-rest/core/body";
 import { asRouteError } from "../pipeline/asRouteError.ts";
 import { serializeRouteErrorParts } from "../pipeline/serializeHttpRouteResult.ts";
 import { toFetchResponse } from "./response.ts";

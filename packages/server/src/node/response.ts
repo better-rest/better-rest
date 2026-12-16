@@ -1,9 +1,6 @@
-import type { BodyCodecRegistry } from "@better-rest/core/codecs";
-import type { MaybePromise } from "@better-rest/core/utils";
 import type { OutgoingHttpHeaders, ServerResponse } from "node:http";
 import { pipeline } from "node:stream/promises";
 import type { HttpRouteResult } from "../pipeline/handleHttpRoute.ts";
-import { mapMaybePromise } from "../pipeline/maybePromise.ts";
 import { cancelBody, toHeadResponse } from "../pipeline/headResponse.ts";
 import { fromFetchResponse } from "../pipeline/rawResponse.ts";
 import {
@@ -105,11 +102,10 @@ export const writeNodeResponse = async (
 export const writeNodeResult = (
 	response: ServerResponse,
 	result: HttpRouteResult | Response,
-	codecs: BodyCodecRegistry,
-): MaybePromise<void> =>
-	mapMaybePromise(
+): Promise<void> =>
+	writeNodeResponse(
+		response,
 		result instanceof Response
 			? fromFetchResponse(result)
-			: serializeHttpResponseParts(result, codecs),
-		(parts) => writeNodeResponse(response, parts),
+			: serializeHttpResponseParts(result),
 	);

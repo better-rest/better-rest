@@ -1,7 +1,4 @@
-import {
-	isAsyncIterable,
-	type BodyCodecRegistry,
-} from "@better-rest/core/codecs";
+import { isAsyncIterable } from "@better-rest/core/body";
 import type { MaybePromise } from "@better-rest/core/utils";
 import type { HttpRouteResult } from "../pipeline/handleHttpRoute.ts";
 import { cancelBody } from "../pipeline/headResponse.ts";
@@ -21,7 +18,7 @@ const encodeChunks = async function* (
 	}
 };
 
-// Codecs may return views of a `SharedArrayBuffer`, which `BodyInit` omits.
+// Views may be of a `SharedArrayBuffer`, which `BodyInit` omits.
 const toBodyInit = (value: unknown) =>
 	(isAsyncIterable(value) && !(value instanceof ReadableStream)
 		? ReadableStream.from(encodeChunks(value))
@@ -49,29 +46,23 @@ export const toFetchResponse = ({
 
 export const serializeFetchResult = (
 	result: HttpRouteResult | Response,
-	codecs: BodyCodecRegistry,
-): MaybePromise<Response> => {
+): Response => {
 	if (result instanceof Response) return result;
-	// `Response.json` serializes faster than the JSON codec, but only without
+	// `Response.json` serializes faster than `JSON.stringify`, but only without
 	// headers to set.
 	if (
 		result.body &&
 		"value" in result.body &&
 		result.headers === undefined &&
 		!result.cookies?.length &&
-		result.body.contentType === "application/json" &&
-		!(result.body.value instanceof FormData) &&
-		codecs.jsonIsBuiltIn
+		result.body.contentType === "application/json"
 	) {
 		// Bun serializes faster without options.
 		return result.status === 200
 			? Response.json(result.body.value)
 			: Response.json(result.body.value, { status: result.status });
 	}
-	return mapMaybePromise(
-		serializeHttpResponseParts(result, codecs),
-		toFetchResponse,
-	);
+	return toFetchResponse(serializeHttpResponseParts(result));
 };
 
 const withoutBody = (response: Response): Response => {

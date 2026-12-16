@@ -12,12 +12,12 @@ const respondBrand = Symbol("better-rest.respond");
 export type RespondOptions = {
 	/** From 200 to 299. Defaults to the only status the route defines, or `200`. */
 	status?: number;
-	/** Response headers. A `content-type` header selects the body's codec. */
+	/** Response headers. A `content-type` header selects how the body is sent. */
 	headers?: Record<string, unknown>;
 	/** `Set-Cookie` header values, each sent as its own header. */
 	cookies?: readonly string[];
 	/** Overrides the app's `sse` options for this stream. */
-	sse?: Pick<SseOptions, "keepAlive" | "initialComment">;
+	sse?: SseOptions;
 };
 
 /** A response returned with {@link respond}. */

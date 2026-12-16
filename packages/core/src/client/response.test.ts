@@ -1,5 +1,3 @@
-import { bodyCodec } from "../codecs/bodyCodec.ts";
-import { createBodyCodecRegistry } from "../codecs/registry.ts";
 import { route } from "../contract/routeBuilder.ts";
 import { sse } from "../contract/sse.ts";
 import { type } from "../standard-schema/type.ts";
@@ -19,9 +17,8 @@ const json = (value: unknown, headers?: RequestInit["headers"]) =>
 const defined = route
 	.get("/")
 	.response(type<{ name: string }>(), { status: 201 })["~betterrest"];
-const codecs = createBodyCodecRegistry([]);
 const decode = (response: Response, validate = true, definition = defined) =>
-	readResponse(response, definition, validate, codecs);
+	readResponse(response, definition, validate);
 // Responses outside the contract reject with a plain Error, not a RouteError.
 const expectError = async (
 	promise: Promise<unknown>,
@@ -46,7 +43,6 @@ describe("client response decoding", () => {
 				json({ name: "Ada" }, { "x-count": "2" }),
 				definition,
 				validate,
-				codecs,
 			);
 		expect(await read(true)).toMatchObject({
 			status: 201,
@@ -66,7 +62,7 @@ describe("client response decoding", () => {
 			],
 		]) {
 			const read = (validate: boolean) =>
-				readResponse(json({ name: "Ada" }), definition, validate, codecs);
+				readResponse(json({ name: "Ada" }), definition, validate);
 			await expectError(read(true), {
 				cause: [{ message: "invalid" }],
 			});
@@ -77,15 +73,10 @@ describe("client response decoding", () => {
 		}
 	});
 
-	it("decodes bodyless responses without a codec", async () => {
+	it("reads responses without a body", async () => {
 		const definition = route.get("/").response({ status: 204 })["~betterrest"];
 		expect(
-			await readResponse(
-				new Response(null, { status: 204 }),
-				definition,
-				true,
-				codecs,
-			),
+			await readResponse(new Response(null, { status: 204 }), definition, true),
 		).toMatchObject({ status: 204, body: undefined });
 	});
 
@@ -94,7 +85,7 @@ describe("client response decoding", () => {
 		const response = new Response("hello");
 		// Response adds a text/plain default for strings.
 		response.headers.delete("content-type");
-		const result = await readResponse(response, definition, true, codecs);
+		const result = await readResponse(response, definition, true);
 		expect(result.body).toBeUndefined();
 	});
 
@@ -113,30 +104,6 @@ describe("client response decoding", () => {
 		await expectError(decode(Response.json({ name: "Ada" }, { status: 202 })));
 	});
 
-	it("passes the body to codecs without buffering it", async () => {
-		const encoder = new TextEncoder();
-		const body = new ReadableStream<Uint8Array>({
-			start: (controller) => controller.enqueue(encoder.encode("first")),
-		});
-		const definition = route.get("/").response(type<string>())["~betterrest"];
-		const result = await readResponse(
-			new Response(body, {
-				headers: { "content-type": "application/custom" },
-			}),
-			definition,
-			true,
-			createBodyCodecRegistry([
-				bodyCodec("application/custom", {
-					deserialize: async (source) => {
-						const { value } = await source.body!.getReader().read();
-						return new TextDecoder().decode(value);
-					},
-				}),
-			]),
-		);
-		expect(result.body).toBe("first");
-	});
-
 	it.each(["wrong content type", "missing body"])(
 		"rejects streams with %s as errors",
 		async (failure) => {
@@ -149,7 +116,7 @@ describe("client response decoding", () => {
 							headers: { "content-type": "text/event-stream" },
 						})
 					: Response.json(1);
-			await expectError(readResponse(response, definition, false, codecs));
+			await expectError(readResponse(response, definition, false));
 		},
 	);
 
@@ -165,25 +132,22 @@ describe("client response decoding", () => {
 		const ok = new Response(new ReadableStream({ cancel }), {
 			headers: { "content-type": "text/event-stream" },
 		});
-		await expectError(readResponse(ok, json, false, codecs));
+		await expectError(readResponse(ok, json, false));
 		expect(cancel).toHaveBeenCalledTimes(2);
 	});
 
-	it("parses event streams without a definition and before user codecs", async () => {
-		const deserialize = vi.fn();
+	it("parses event streams without a definition", async () => {
 		const response = await readResponse(
 			new Response('data: {"n":1}\n\n', {
 				headers: { "content-type": "text/event-stream; charset=utf-8" },
 			}),
 			route.get("/")["~betterrest"],
 			false,
-			createBodyCodecRegistry([{ mediaTypes: [/.*/], deserialize }]),
 		);
 		const events = [];
 		for await (const event of response.body as AsyncIterable<unknown>)
 			events.push(event);
 		expect(events).toEqual([{ data: { n: 1 } }]);
-		expect(deserialize).not.toHaveBeenCalled();
 	});
 });
 
@@ -197,7 +161,7 @@ describe("client error responses", () => {
 	});
 	const definition = route.get("/").error(UserNotFound)["~betterrest"];
 	const read = (response: Response, validate = true) =>
-		readResponse(response, definition, validate, codecs);
+		readResponse(response, definition, validate);
 	const notFound = (body: unknown, status = 404) =>
 		Response.json(body, { status, headers: { "x-retry": "2" } });
 
@@ -269,7 +233,7 @@ describe("client error responses", () => {
 		const invalidData = route
 			.get("/")
 			.error("USER_NOT_FOUND", { status: 404, data: invalid })["~betterrest"];
-		await expectError(readResponse(notFound(body), invalidData, true, codecs), {
+		await expectError(readResponse(notFound(body), invalidData, true), {
 			cause: [{ message: "invalid" }],
 		});
 	});

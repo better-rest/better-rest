@@ -1,0 +1,93 @@
+---
+title: Wire Format
+description: How params, queries, headers and bodies travel over HTTP, and how each side reads them.
+---
+
+## Params, Query and Headers
+
+The client turns each value into a string, and the server's schemas receive
+strings:
+
+```ts twoslash
+import { createClient } from "@better-rest/core";
+import { route } from "@better-rest/server";
+import * as z from "zod";
+declare function findPosts(userId: number, query: object): string[];
+// ---cut---
+const search = route
+	.get("/users/:id/posts")
+	.params(z.object({ id: z.coerce.number() }))
+	.query(
+		z.object({
+			page: z.coerce.number().optional(),
+			tags: z.array(z.string()).optional(),
+		}),
+	)
+	.handler(({ params, query }) => findPosts(params.id, query));
+// ---cut-start---
+const client = createClient({ search }, { origin: "http://localhost" });
+// ---cut-end---
+
+await client.search({
+	params: { id: 7 },
+	query: { page: 2, tags: ["news", "release"] },
+});
+// GET /users/7/posts?page=2&tags[]=news&tags[]=release
+```
+
+- Arrays are sent as `key[]` keys. When the query schema implements
+  [Standard JSON Schema](https://standardschema.dev/json-schema), an array key is
+  also received without `[]`, as in `?tags=news&tags=release`. Other repeated
+  keys keep their last value.
+- `undefined` values and empty arrays are left out.
+- Header names are lowercase.
+
+:::warning[Values are sent with `String()`]
+
+- A `Date` becomes a local time string, not ISO. Send `toISOString()`.
+- An object becomes `"[object Object]"`. Send its fields as separate keys.
+- Booleans become `"true"` and `"false"`. Read them with `z.stringbool()`:
+  `z.coerce.boolean()` reads `"false"` as `true`.
+  :::
+
+## Bodies
+
+Plain data is sent as JSON, strings included, and what a generator yields as an
+[event stream](/docs/server-sent-events). Files, bytes, streams and forms are
+sent as [`new Response()`](https://developer.mozilla.org/en-US/docs/Web/API/Response/Response#body)
+sends them, so a `Blob` keeps its own type. To send text in another format, set
+its `content-type`:
+
+```ts
+route.get("/posts.csv").handler(({ respond }) =>
+	respond(toCsv(findPosts()), {
+		headers: { "content-type": "text/csv" },
+	}),
+);
+```
+
+Both sides read a body by its `content-type`: JSON is parsed, `text/*` is a
+string, forms are `FormData` or `URLSearchParams`, and anything else is a `Blob`,
+even when bytes or a stream were sent. The client types JSON as it arrives, so a
+`Date` is a `string`. It reads the whole body before the call resolves, so use
+`fetch` to stream a large download.
+
+## Accepted Content Types
+
+A route accepts JSON and `multipart/form-data`, and answers other types with
+`UNSUPPORTED_MEDIA_TYPE` (`415`). To accept another type instead, declare it in
+the headers schema, such as the default type of HTML forms and `curl -d`:
+
+```ts
+route
+	.post("/posts")
+	.headers(
+		z.object({
+			"content-type": z.literal("application/x-www-form-urlencoded"),
+		}),
+	)
+	.body(z.instanceof(URLSearchParams))
+	.handler(({ body }) => createPost(Object.fromEntries(body)));
+```
+
+A request without a `content-type` is read as having no body.

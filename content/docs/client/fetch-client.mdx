@@ -101,10 +101,6 @@ type CreateClientOptions = {
 	fetchOptions?: Omit<FetchOptions, "signal">;
 	/** Sends each request. Defaults to the global `fetch`. */
 	fetch?: (request: Request, init?: RequestInit) => Promise<Response>;
-	/** Codecs for other body formats, the same as the server's. */
-	bodyCodecs?: readonly BodyCodec[];
-	/** Event data format, the same as the server's. */
-	sse?: { format?: SseFormat };
 	/** Validates responses with the contract's schemas. `false` by default. */
 	validateResponses?: boolean;
 };

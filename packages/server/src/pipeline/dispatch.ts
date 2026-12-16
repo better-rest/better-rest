@@ -1,10 +1,9 @@
-import type { InterceptedRoute } from "@better-rest/core";
+import { RouteError, type InterceptedRoute } from "@better-rest/core";
 import {
-	createBodyCodecRegistry,
+	decodeBody,
 	normalizeMediaType,
-	type BodyCodecRegistry,
 	type IncomingBody,
-} from "@better-rest/core/codecs";
+} from "@better-rest/core/body";
 import type { AbsolutePath, HttpMethod } from "@better-rest/core/contract";
 import type { MaybePromise } from "@better-rest/core/utils";
 import {
@@ -26,21 +25,19 @@ import type {
 	CreateRouteHandlersOptions,
 	HandleOptions,
 } from "./handleOptions.ts";
-import { deserializeRequestBody } from "./deserializeRequestBody.ts";
 import { mapMaybePromise } from "./maybePromise.ts";
 import {
 	executeRoute,
 	toHttpRouteResult,
 	type HttpRouteResult,
 } from "./handleHttpRoute.ts";
-import { UnsupportedMediaType } from "./errors.ts";
+import { MalformedRequestBody, UnsupportedMediaType } from "./errors.ts";
 import { acceptsRequestMediaType } from "./requestContentType.ts";
 import type { SerializedHttpResponse } from "./serializeHttpRouteResult.ts";
 import { prepareStaticResponse } from "./staticResponse.ts";
 import { parseQuery, validateRequestHeaders } from "./validation.ts";
 
-// Request headers schemas see the normalized media type, while the codec gets
-// the full header. The headers are copied, since Node's are the request's own.
+// Request headers schemas see the normalized media type. The headers are copied, since Node's are the request's own.
 const withNormalizedContentType = (
 	headers: Record<string, string | undefined>,
 ): Record<string, string | undefined> => {
@@ -63,7 +60,6 @@ export type ResponseWriter<TTarget, TOut> = {
 	result: (
 		result: HttpRouteResult | Response,
 		target: TTarget,
-		codecs: BodyCodecRegistry,
 	) => MaybePromise<TOut>;
 };
 
@@ -85,9 +81,14 @@ export const bodyAlreadyRead = () =>
 		"The request body was already read. Pass the parsed body as the `body` option.",
 	);
 
+// An interceptor can pass on a body that throws a `RouteError`, such as `413`
+// for one over its size limit. Any other error means a malformed body.
+const rejectBody = (error: unknown): never => {
+	throw error instanceof RouteError ? error : new MalformedRequestBody();
+};
+
 const createDispatch = <TRequest extends object, TTarget, TOut>(
 	options: CreateRouteHandlersOptions,
-	codecs: BodyCodecRegistry,
 	reader: RequestReader<TRequest>,
 	writer: ResponseWriter<TTarget, TOut>,
 ): Dispatch<TRequest, TTarget, TOut> => {
@@ -98,10 +99,7 @@ const createDispatch = <TRequest extends object, TTarget, TOut>(
 	const readBody = (
 		implementation: RuntimeImplementation,
 		request: TRequest,
-		received: {
-			headers: Record<string, string | undefined> | undefined;
-			raw: Record<string, string> | undefined;
-		},
+		received: Record<string, string | undefined> | undefined,
 		handleOptions: HandleOptions<object> | undefined,
 		execute: (
 			body: unknown,
@@ -110,10 +108,10 @@ const createDispatch = <TRequest extends object, TTarget, TOut>(
 		) => MaybePromise<TOut>,
 	): MaybePromise<TOut> => {
 		const headersValidated =
-			!disableRequestValidation && received.headers !== undefined;
+			!disableRequestValidation && received !== undefined;
 		const validated = headersValidated
-			? validateRequestHeaders(implementation.route, received.headers!)
-			: received.headers;
+			? validateRequestHeaders(implementation.route, received!)
+			: received;
 		return mapMaybePromise(validated, (value) => {
 			const headers = value as Record<string, string | undefined> | undefined;
 			const contentType = reader.contentType(request);
@@ -127,14 +125,15 @@ const createDispatch = <TRequest extends object, TTarget, TOut>(
 			if (handleOptions?.body !== undefined) {
 				return execute(handleOptions.body, headers, headersValidated);
 			}
-			return deserializeRequestBody(
+			// Reading `request.body` would create a stream and slow down decoding, so
+			// the content type tells whether there is a body.
+			if (!receivedMediaType) {
+				return execute(undefined, headers, headersValidated);
+			}
+			return decodeBody(
 				reader.body(request, contentType),
 				receivedMediaType,
-				received.raw ??
-					(codecs.hasCustomDeserializers ? reader.headers(request) : undefined),
-				codecs,
-				(body) => execute(body, headers, headersValidated),
-			);
+			).then((body) => execute(body, headers, headersValidated), rejectBody);
 		});
 	};
 
@@ -163,10 +162,8 @@ const createDispatch = <TRequest extends object, TTarget, TOut>(
 						));
 			}
 
-			// Read once, for the headers schema and the codec.
-			let receivedHeaders: Record<string, string> | undefined;
 			const headers = schemas?.headers?.length
-				? withNormalizedContentType((receivedHeaders = reader.headers(request)))
+				? withNormalizedContentType(reader.headers(request))
 				: undefined;
 			const query = schemas?.query?.length
 				? parseQuery(
@@ -189,18 +186,11 @@ const createDispatch = <TRequest extends object, TTarget, TOut>(
 						disableRequestValidation,
 						disableResponseValidation,
 					}),
-					(result) =>
-						writer.result(toHttpRouteResult(result, sse), target, codecs),
+					(result) => writer.result(toHttpRouteResult(result, sse), target),
 				);
 
 			if (!schemas?.body) return execute(undefined, headers, false);
-			return readBody(
-				implementation,
-				request,
-				{ headers, raw: receivedHeaders },
-				handleOptions,
-				execute,
-			);
+			return readBody(implementation, request, headers, handleOptions, execute);
 		} catch (error) {
 			return Promise.reject(error);
 		}
@@ -222,7 +212,6 @@ export const compileRouteTree = <TRequest extends object, TTarget, TOut>(
 	reader: RequestReader<TRequest>,
 	writer: ResponseWriter<TTarget, TOut>,
 ) => {
-	const codecs = createBodyCodecRegistry(options.bodyCodecs ?? []);
 	const routes = flattenRouteImplementations(implementations).map(
 		(implementation): CompiledRoute => {
 			const path = resolveImplementationPath(implementation.route.path);
@@ -235,7 +224,6 @@ export const compileRouteTree = <TRequest extends object, TTarget, TOut>(
 				staticResponse: implementation.isStatic
 					? prepareStaticResponse(
 							implementation,
-							codecs,
 							options.disableResponseValidation ?? false,
 						)
 					: undefined,
@@ -244,7 +232,6 @@ export const compileRouteTree = <TRequest extends object, TTarget, TOut>(
 	);
 	return {
 		routes,
-		dispatch: createDispatch(options, codecs, reader, writer),
-		codecs,
+		dispatch: createDispatch(options, reader, writer),
 	};
 };

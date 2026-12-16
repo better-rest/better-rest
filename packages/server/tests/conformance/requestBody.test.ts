@@ -1,4 +1,4 @@
-import { bodyCodec, respond, route, type } from "@better-rest/server";
+import { respond, route, type } from "@better-rest/server";
 import { postJson, runtimes } from "./runtimes.ts";
 
 describe.each(runtimes)("$name request body conformance", ({ serve }) => {
@@ -38,7 +38,7 @@ describe.each(runtimes)("$name request body conformance", ({ serve }) => {
 		});
 	});
 
-	it("decodes request bodies with the default codecs", async () => {
+	it("decodes request bodies by their content type", async () => {
 		const describeBody = async (body: unknown) => {
 			if (body instanceof FormData)
 				return Promise.all(
@@ -136,75 +136,6 @@ describe.each(runtimes)("$name request body conformance", ({ serve }) => {
 				duplex: "half",
 			} as RequestInit & { duplex: "half" });
 			expect(await response.json()).toBe("Ada");
-		});
-	});
-
-	it("rejects a body a codec reads twice as malformed", async () => {
-		const bodyCodecs = [
-			bodyCodec("text/plain", {
-				deserialize: async (body) => {
-					await body.text();
-					return body.text();
-				},
-			}),
-		];
-		const routes = {
-			echo: route
-				.post("/echo")
-				.headers(type<{ "content-type": "text/plain" }>())
-				.body(type<string>())
-				.handler(({ body }) => body),
-		};
-		await serve(routes, { bodyCodecs }, async (url) => {
-			const response = await fetch(`${url}/echo`, {
-				method: "POST",
-				headers: { "content-type": "text/plain" },
-				body: "Ada",
-			});
-			expect(response.status).toBe(400);
-		});
-	});
-
-	it("passes the incoming body and received headers to custom codecs", async () => {
-		const bodyCodecs = [
-			bodyCodec("text/csv", {
-				deserialize: async (body, headers) => ({
-					text: await body.text(),
-					contentType: headers["content-type"],
-				}),
-			}),
-			bodyCodec("application/x-ndjson", {
-				deserialize: async (body) => new Response(body.body).text(),
-			}),
-		];
-		const routes = {
-			csv: route
-				.post("/csv")
-				.headers(type<{ "content-type": "text/csv" }>())
-				.body(type<{ text: string; contentType: string }>())
-				.handler(({ body }) => body),
-			ndjson: route
-				.post("/ndjson")
-				.headers(type<{ "content-type": "application/x-ndjson" }>())
-				.body(type<string>())
-				.handler(({ body }) => body),
-		};
-		await serve(routes, { bodyCodecs }, async (url) => {
-			const csv = await fetch(`${url}/csv`, {
-				method: "POST",
-				headers: { "content-type": "text/csv; header=present" },
-				body: "a,b",
-			});
-			expect(await csv.json()).toEqual({
-				text: "a,b",
-				contentType: "text/csv; header=present",
-			});
-			const ndjson = await fetch(`${url}/ndjson`, {
-				method: "POST",
-				headers: { "content-type": "application/x-ndjson" },
-				body: '{"a":1}\n',
-			});
-			expect(await ndjson.json()).toBe('{"a":1}\n');
 		});
 	});
 

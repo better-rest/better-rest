@@ -3,7 +3,7 @@
 `better-rest` is a TypeScript framework for type-safe REST APIs. Implementation-first is the recommended approach and what the docs show; contract-first is also supported. It's before 1.0, so breaking changes are fine and need no compatibility shims.
 
 - `packages/core` (`@better-rest/core`): contracts, the client and OpenAPI.
-- `packages/server` (`@better-rest/server`): routes, serving, validation and codecs. Fetch handlers from the root, Node handlers from `@better-rest/server/node`.
+- `packages/server` (`@better-rest/server`): routes, serving and validation. Fetch handlers from the root, Node handlers from `@better-rest/server/node`.
 - `packages/tanstack-query` (`@better-rest/tanstack-query`): TanStack Query options and keys.
 - `declarations/`: exports values built with the public API, and fails its typecheck when an exported type can't be named from a package entry point. Add a case when the public API gains a builder stage or result type.
 - `content/`: the docs, in MDX with [Blume](https://useblume.dev/).

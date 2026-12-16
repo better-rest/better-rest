@@ -1,5 +1,5 @@
 import type { StandardSchemaV1 } from "../standard-schema/index.ts";
-import type { SseEvent, SseFormat } from "../contract/sse.ts";
+import type { SseEvent } from "../contract/sse.ts";
 import {
 	contractError,
 	contractMismatch,
@@ -19,11 +19,10 @@ const decodeEvent = async (
 	{ data, ...metadata }: SseEvent<string>,
 	schema: StandardSchemaV1 | undefined,
 	validate: boolean,
-	format: SseFormat | undefined,
 ): Promise<SseEvent<unknown>> => {
 	let value: unknown;
 	try {
-		value = format ? format.deserialize(data) : deserializeJson(data);
+		value = deserializeJson(data);
 	} catch (error) {
 		throw decodeError(error);
 	}
@@ -40,7 +39,6 @@ export async function* parseSseStream(
 	schema: StandardSchemaV1 | undefined,
 	response: Response & { body: ReadableStream<Uint8Array<ArrayBuffer>> },
 	validate: boolean,
-	format?: SseFormat,
 ): AsyncIterable<SseEvent<unknown>> {
 	const decoded = response.body.pipeThrough(new TextDecoderStream());
 	let buffer = "";
@@ -86,11 +84,10 @@ export async function* parseSseStream(
 		buffer = `${lines.pop()}${buffer.slice(end)}`;
 		for (const line of lines) {
 			const dispatched = processLine(line);
-			if (dispatched)
-				yield await decodeEvent(dispatched, schema, validate, format);
+			if (dispatched) yield await decodeEvent(dispatched, schema, validate);
 		}
 	}
 	// At the end, a held back CR ends its line.
 	const dispatched = buffer.endsWith("\r") && processLine(buffer.slice(0, -1));
-	if (dispatched) yield await decodeEvent(dispatched, schema, validate, format);
+	if (dispatched) yield await decodeEvent(dispatched, schema, validate);
 }

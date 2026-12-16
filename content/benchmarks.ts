@@ -1,6 +1,6 @@
 // The tables are rendered by components/BenchmarkResults.astro, and by
 // `agents.markdownComponents` in blume.config.ts as Markdown for agents.
-import { bodyCodec, createClient, jsonCodec, route } from "@better-rest/core";
+import { clientInterceptor, createClient, route } from "@better-rest/core";
 import * as z from "zod";
 
 const cell = z.union([z.string(), z.object({ code: z.string() })]);
@@ -27,15 +27,19 @@ export const contract = {
 
 export type BenchmarkName = keyof typeof contract;
 
-// GitHub serves raw files as `text/plain`, so its bodies are read as JSON.
-const githubJson = bodyCodec("text/plain", {
-	deserialize: jsonCodec.deserialize,
+// GitHub serves raw files as `text/plain`, so they are relabeled as JSON.
+const readAsJson = clientInterceptor(async ({ next }) => {
+	const { body, status } = await next();
+	return new Response(body, {
+		status,
+		headers: { "content-type": "application/json" },
+	});
 });
 
 const client = createClient(contract, {
 	origin: "https://raw.githubusercontent.com",
 	mountPath: "/better-rest/benchmarks/main/results",
-	bodyCodecs: [githubJson],
+	interceptors: [readAsJson],
 	// GitHub's CDN caches compressed copies apart, for 5 minutes, and can serve
 	// an old one after a push while the uncompressed copy is already new.
 	headers: { "accept-encoding": "identity" },

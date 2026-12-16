@@ -406,6 +406,13 @@ describe("implicit response inference", () => {
 		>();
 	});
 
+	it("infers a ReadableStream as a body, and other async iterables as events", () => {
+		const file = route.get("/").handler(() => new ReadableStream<Uint8Array>());
+		expectTypeOf<InferClientResponse<typeof file>["body"]>().toEqualTypeOf<
+			ReadableStream<Uint8Array>
+		>();
+	});
+
 	it("accepts handlers that only throw", () => {
 		const stub = route.get("/").handler(() => {
 			throw new Error("Not implemented");

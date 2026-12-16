@@ -1,14 +1,4 @@
-import {
-	bodyCodec,
-	createClient,
-	isDefinedError,
-	RouteError,
-	routeError,
-	serializedBody,
-	sse,
-	sseFormat,
-	type,
-} from "@better-rest/core";
+import { createClient, routeError, sse, type } from "@better-rest/core";
 import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import { route } from "../builder/routeBuilder.ts";
 import type { RuntimeImplementationTree } from "../routing/match.ts";
@@ -149,57 +139,6 @@ describe("route pipeline", () => {
 		);
 		expect(response.status).toBe(400);
 		expect(handler).not.toHaveBeenCalled();
-	});
-
-	it("decodes request bodies with custom codecs before the defaults", async () => {
-		const implementation = route
-			.post("/")
-			.body(type<string>())
-			.handler(({ body }) => body);
-		const response = await send(
-			implementation,
-			{
-				method: "POST",
-				headers: { "content-type": "application/json; charset=utf-8" },
-				body: '{"value":"decoded"}',
-			},
-			{
-				bodyCodecs: [
-					{
-						mediaTypes: ["application/json"],
-						deserialize: async (body) =>
-							(JSON.parse(await body.text()) as { value: string }).value,
-					},
-				],
-			},
-		);
-		expect(await response.json()).toBe("decoded");
-	});
-
-	it("sends a route error a codec throws while decoding", async () => {
-		const implementation = route
-			.post("/")
-			.body(type<string>())
-			.handler(({ body }) => body);
-		const response = await send(
-			implementation,
-			{
-				method: "POST",
-				headers: { "content-type": "application/json" },
-				body: "{}",
-			},
-			{
-				bodyCodecs: [
-					{
-						mediaTypes: ["application/json"],
-						deserialize: () => {
-							throw new RouteError("PAYLOAD_TOO_LARGE", { status: 413 });
-						},
-					},
-				],
-			},
-		);
-		expect(response.status).toBe(413);
 	});
 
 	it("decodes request bodies with the content type the headers declare, and JSON otherwise", async () => {
@@ -451,193 +390,6 @@ describe("route pipeline", () => {
 		expect(overridden.headers.get("cache-control")).toBe("no-store");
 	});
 
-	it("passes headers sent with a body to the codec that reads it", async () => {
-		const bytes = bodyCodec("application/octet-stream", {
-			serialize: (value) =>
-				value instanceof Uint8Array
-					? serializedBody(value, { headers: { "x-body": "bytes" } })
-					: (value as Blob),
-			deserialize: async (body, headers) =>
-				headers["x-body"] === "bytes"
-					? new Uint8Array(await body.arrayBuffer())
-					: body.blob(),
-		});
-		const routes = {
-			echo: route
-				.post("/")
-				.headers(
-					type(
-						(headers: { "content-type": "application/octet-stream" }) =>
-							headers,
-					),
-				)
-				.body(type((body: Uint8Array) => body))
-				.handler(({ body }) =>
-					respond(body, {
-						headers: { "content-type": "application/octet-stream" },
-					}),
-				),
-		};
-		const app = createApp(routes, { bodyCodecs: [bytes] });
-		const client = createClient(routes, {
-			origin: "http://localhost",
-			fetch: app.fetch,
-			bodyCodecs: [bytes],
-		});
-		const { body } = await client.echo({
-			headers: { "content-type": "application/octet-stream" },
-			body: new Uint8Array([1, 2]),
-		});
-		expect(body).toEqual(new Uint8Array([1, 2]));
-	});
-
-	it("passes request headers to a custom codec on a route without a headers schema", async () => {
-		const versioned = bodyCodec("application/json", {
-			deserialize: async (body, headers) => ({
-				version: headers["x-version"],
-				value: await body.json(),
-			}),
-		});
-		const response = await send(
-			route
-				.post("/")
-				.body(type((body: { version?: string; value: unknown }) => body))
-				.handler(({ body }) => body),
-			{
-				method: "POST",
-				headers: { "content-type": "application/json", "x-version": "2" },
-				body: JSON.stringify({ hello: "world" }),
-			},
-			{ bodyCodecs: [versioned] },
-		);
-		expect(await response.json()).toEqual({
-			version: "2",
-			value: { hello: "world" },
-		});
-	});
-
-	it("sends the content type a codec returns, and reads it with its codec", async () => {
-		const versioned = bodyCodec("application/json", {
-			serialize: (value) =>
-				serializedBody(JSON.stringify(value), {
-					headers: { "content-type": "application/vnd.blog.v2+json" },
-				}),
-		});
-		const v2 = bodyCodec("application/vnd.blog.v2+json", {
-			deserialize: async (body) => ({ v2: await body.json() }),
-		});
-		const routes = {
-			post: route.get("/").handler(() => ({ title: "Hello" })),
-		};
-		const app = createApp(routes, { bodyCodecs: [versioned] });
-		const response = await app.fetch(new Request("http://localhost/"));
-		expect(response.headers.get("content-type")).toBe(
-			"application/vnd.blog.v2+json",
-		);
-		const client = createClient(routes, {
-			origin: "http://localhost",
-			fetch: app.fetch,
-			bodyCodecs: [v2],
-		});
-		const { body } = await client.post();
-		expect(body).toEqual({ v2: { title: "Hello" } });
-	});
-
-	it("lets the codec that sends a result read and replace its headers", async () => {
-		const attachments = bodyCodec("application/pdf", {
-			serialize: (value, headers) =>
-				value instanceof File && headers["content-disposition"] === "attachment"
-					? serializedBody(value, {
-							headers: {
-								"content-disposition": `attachment; filename="${value.name}"`,
-							},
-						})
-					: (value as Blob),
-		});
-		const file = new File(["%PDF"], "post.pdf");
-		const download = (headers: Record<string, string>) =>
-			send(
-				route.get("/").handler(() =>
-					respond(file, {
-						headers: { "content-type": "application/pdf", ...headers },
-					}),
-				),
-				undefined,
-				{ bodyCodecs: [attachments] },
-			);
-		expect(
-			(await download({ "content-disposition": "attachment" })).headers.get(
-				"content-disposition",
-			),
-		).toBe('attachment; filename="post.pdf"');
-		expect(
-			(await download({ "content-disposition": "inline" })).headers.get(
-				"content-disposition",
-			),
-		).toBe("inline");
-	});
-
-	it("sends and reads events and errors without custom codecs", async () => {
-		const unused = () => {
-			throw new Error("Custom codec called");
-		};
-		const catchAll = bodyCodec(/.*/, {
-			serialize: unused,
-			deserialize: unused,
-		});
-		const events = bodyCodec("text/event-stream", {
-			serialize: unused,
-			deserialize: unused,
-		});
-		const Gone = routeError("GONE", { status: 410 });
-		const routes = {
-			events: route.get("/events").handler(async function* () {
-				yield 1;
-			}),
-			gone: route
-				.get("/gone")
-				.error(Gone)
-				.handler(({ errors }): string => {
-					throw errors.GONE();
-				}),
-		};
-		const bodyCodecs = [events, catchAll];
-		const app = createApp(routes, { bodyCodecs });
-		const client = createClient(routes, {
-			origin: "http://localhost",
-			fetch: app.fetch,
-			bodyCodecs,
-		});
-		const { body } = await client.events();
-		const received = [];
-		for await (const event of body) received.push(event);
-		expect(received).toEqual([{ data: 1 }]);
-		const error = await client.gone().catch((error: unknown) => error);
-		expect(isDefinedError(error) && error.code).toBe("GONE");
-	});
-
-	it("sends and reads events with a custom data format", async () => {
-		const lines = sseFormat({
-			serialize: (data: string[]) => data.join("\n"),
-			deserialize: (data) => data.split("\n"),
-		});
-		const routes = {
-			events: route.get("/").handler(async function* () {
-				yield ["first", "second"];
-			}),
-		};
-		const app = createApp(routes, { sse: { format: lines } });
-		const client = createClient(routes, {
-			origin: "http://localhost",
-			fetch: app.fetch,
-			sse: { format: lines },
-		});
-		const { body } = await client.events();
-		const events = [];
-		for await (const event of body) events.push(event);
-		expect(events).toEqual([{ data: ["first", "second"] }]);
-	});
-
 	it("sends a keepalive comment after the stream is idle", async () => {
 		vi.useFakeTimers();
 		try {
@@ -736,6 +488,23 @@ describe("route pipeline", () => {
 			}),
 		);
 		expect((await response.formData()).get("name")).toBe("Ada");
+	});
+
+	it("sends JSON types as JSON and rejects other types a value can't be sent as", async () => {
+		const sendAs = (contentType: string) => {
+			const headers = { "content-type": contentType };
+			return send(
+				route
+					.get("/")
+					.handler(() => respond({ title: "Missing" }, { headers })),
+			);
+		};
+		const problem = await sendAs("application/problem+json");
+		expect(problem.headers.get("content-type")).toBe(
+			"application/problem+json",
+		);
+		expect(await problem.json()).toEqual({ title: "Missing" });
+		expect((await sendAs("text/csv")).status).toBe(500);
 	});
 
 	it("rejects with ordinary handler errors", async () => {

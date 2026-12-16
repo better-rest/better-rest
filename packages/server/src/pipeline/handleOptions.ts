@@ -1,15 +1,13 @@
-import type { AbsolutePath, BodyCodec } from "@better-rest/core";
+import type { AbsolutePath } from "@better-rest/core";
 import type { EmptyObject } from "@better-rest/core/utils";
 import type { SseOptions } from "./sse.ts";
 
 /**
- * The codec, validation and stream options of apps and framework handlers.
+ * The validation and stream options of apps and framework handlers.
  *
  * @see {@link https://better-rest.vercel.app/docs/server/overview#options}
  */
 export type CreateRouteHandlersOptions = {
-	/** Codecs for other body formats, the same as the client's. */
-	bodyCodecs?: readonly BodyCodec[];
 	/**
 	 * Skips request validation. The types stay as if the schemas ran.
 	 *
@@ -29,7 +27,7 @@ export type CreateRouteHandlersOptions = {
 	 * @see {@link http-behavior/validation#disabling-validation}
 	 */
 	disableResponseValidation?: boolean;
-	/** Keepalive and data format of event streams. */
+	/** Options of event streams. */
 	sse?: SseOptions;
 };
 

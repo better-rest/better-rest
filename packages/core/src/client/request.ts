@@ -1,9 +1,4 @@
-import {
-	isSerializedBody,
-	type BodyCodecRegistry,
-	type BodyValue,
-	type SerializedBody,
-} from "../codecs/index.ts";
+import { contentTypeFor, encodeBody } from "../body.ts";
 import type { RouteDefinition } from "../contract/routeDefinition.ts";
 import { joinPrefix, replacePathParams } from "../contract/path.ts";
 import type { ClientTypeSource } from "./response.ts";
@@ -203,25 +198,10 @@ export const constructBaseRequest = (
 	};
 };
 
-// Fetch sets the content type of `FormData`, with the boundary it generates.
-const toRequestBody = (
-	serialized: BodyValue | SerializedBody,
-	contentType: string | undefined,
-) => {
-	const { body, headers } = isSerializedBody(serialized)
-		? serialized
-		: { body: serialized, headers: undefined };
-	const requestHeaders: Record<string, string> = { ...headers };
-	requestHeaders["content-type"] ??= contentType ?? "application/json";
-	if (body instanceof FormData) delete requestHeaders["content-type"];
-	return { body: body as RequestInit["body"], headers: requestHeaders };
-};
-
 export type ExecuteRequestOptions = {
 	origin?: string;
 	// Without a trailing slash.
 	mountPath?: AbsolutePath;
-	codecs: BodyCodecRegistry;
 	fetch?: FetchLike;
 	fetchOptions?: ClientFetchOptions;
 	headers?: ClientHeaders;
@@ -272,40 +252,26 @@ export const executeRequest = async (
 	} = constructBaseRequest(options.origin, options.mountPath, route, input);
 
 	const clientHeaders = await resolveHeaders(options.headers ?? {});
-	const outgoingHeaders: Record<string, string> = {
+	const headers: Record<string, string> = {
 		...normalizeHeaders(clientHeaders),
 		...requestHeaders,
 	};
-	const contentType = outgoingHeaders["content-type"];
-
-	const serialized =
-		body !== undefined
-			? toRequestBody(
-					await options.codecs.serialize(body, {
-						...outgoingHeaders,
-						// `FormData` is multipart, whatever the headers say.
-						"content-type":
-							body instanceof FormData
-								? "multipart/form-data"
-								: (contentType ?? "application/json"),
-					}),
-					contentType,
-				)
-			: undefined;
+	let encoded: RequestInit["body"];
+	if (body !== undefined) {
+		const contentType = contentTypeFor(body, headers["content-type"]);
+		encoded = encodeBody(body, contentType) as RequestInit["body"];
+		// Fetch sets the content type of `FormData`, with the boundary it generates.
+		if (body instanceof FormData) delete headers["content-type"];
+		else headers["content-type"] = contentType;
+	}
 	// Options a `Request` does not keep, such as a runtime's own, reach fetch
 	// only as its second argument. The signal is already on the `Request`.
 	const { signal, ...callFetchOptions } = fetchOptions ?? {};
 	const sendOptions = { ...options.fetchOptions, ...callFetchOptions };
-	const headers = outgoingHeaders;
-	// Fetch sets the content type itself for `FormData`.
-	if (serialized) {
-		delete headers["content-type"];
-		Object.assign(headers, serialized.headers);
-	}
 	const init: RequestInit = {
 		...sendOptions,
 		method: route.method,
-		body: serialized?.body,
+		body: encoded,
 		headers,
 		signal,
 	};

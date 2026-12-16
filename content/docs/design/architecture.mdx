@@ -50,13 +50,13 @@ flowchart TD
     WRITE["Write the response"]
   end
   INT --> READ
-  READ --> DECODE["Decode body<br/>codec chosen by content type"]
+  READ --> DECODE["Decode body<br/>by its content type"]
   DECODE --> VAL["Validate params, query,<br/>headers and body"]
   VAL --> MW[Middleware]
   MW --> H[Handler]
   H --> NORM["Body or respond() result"]
   NORM --> RVAL[Validate defined response]
-  RVAL --> ENC["Encode body<br/>codec chosen by content type"]
+  RVAL --> ENC["Encode body<br/>by its value and content type"]
   ENC --> WRITE
   WRITE --> RES([HTTP response])
   INT -. NOT_FOUND without a route .-> ERR[JSON error response]
@@ -91,7 +91,7 @@ pipeline works out ahead of time what each request needs and skips the rest:
 - Params are read only for `:name` segments. When a router, such as Bun's,
   has already matched them, they're reused.
 - On Fetch runtimes, a JSON response without headers or cookies is sent with
-  `Response.json()`, which skips the codec.
+  `Response.json()`, which runtimes optimize.
 
 ### Reading the Request
 
@@ -102,16 +102,13 @@ The body is read through one interface, whatever the runtime:
 type IncomingBody = {
 	text(): Promise<string>;
 	json(): Promise<unknown>;
-	arrayBuffer(): Promise<ArrayBuffer>;
 	blob(): Promise<Blob>;
 	formData(): Promise<FormData>;
-	readonly body: ReadableStream<Uint8Array> | null;
 };
 ```
 
 - On Fetch runtimes, it's the `Request` itself.
-- On Node, it wraps the `IncomingMessage`, reads the stream when a codec asks
-  for it, and decodes like Fetch does.
+- On Node, it wraps the `IncomingMessage` and decodes like Fetch does.
 
 ### Decoding
 
@@ -120,8 +117,8 @@ When a route has a body schema:
 1. A headers schema is validated first, since it can declare which content
    types the route accepts.
 2. A request with another content type gets `UNSUPPORTED_MEDIA_TYPE`.
-3. The codec for the base media type decodes the body. A body it can't decode
-   gets `MALFORMED_REQUEST_BODY`.
+3. The body is decoded by its content type. A body that can't be decoded gets
+   `MALFORMED_REQUEST_BODY`.
 
 ### Validation
 
@@ -147,9 +144,8 @@ output, so the schema decides which headers go out.
 
 ### Encoding
 
-The response's `content-type` picks the
-[codec](/docs/http-behavior/encoding), the same way the request's does. Event
-streams and errors skip codecs.
+The body is encoded by [its value](/docs/http-behavior/wire-format#bodies) and the
+response's `content-type`. Plain data is JSON by default, and errors always are.
 
 The adapter writes the result as a Fetch `Response`, or to Node's
 `ServerResponse`. A `HEAD` request runs the `GET` route and drops the body.
@@ -164,10 +160,10 @@ to handle.
 
 ## On the Client
 
-The client runs the same steps in reverse, with the same codecs:
+The client runs the same steps in reverse:
 
 - **Request**: params fill the path, the query is serialized, and the body is
-  encoded by the codec for its `content-type`, JSON by default.
+  encoded like a response's.
 - **Success**: if the route defines statuses, the status must be one of them.
   A stream response must arrive as a stream, and other responses must not.
   The body is decoded by its content type.
@@ -179,7 +175,7 @@ Clients don't validate responses by default, since the server already did.
 ## Local Calls
 
 [`call()`](/docs/client/local-calls) runs every step from validation to
-response validation, but skips the adapter and codecs.
+response validation, but skips the adapter, encoding and decoding.
 
 ## Source Code
 
@@ -196,10 +192,8 @@ To read further, start with these files:
   [`pipeline/validation.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/validation.ts),
   [`builder/middleware.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/builder/middleware.ts),
   [`pipeline/handleHttpRoute.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/handleHttpRoute.ts)
-- **Codecs**:
-  [`codecs/types.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/codecs/types.ts),
-  [`codecs/registry.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/codecs/registry.ts),
-  [`codecs/defaults.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/codecs/defaults.ts),
+- **Encoding and decoding**:
+  [`body.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/body.ts),
   [`pipeline/serializeHttpRouteResult.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/serializeHttpRouteResult.ts)
 - **Runtime adapters**:
   [`fetch/response.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/fetch/response.ts),

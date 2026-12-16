@@ -365,8 +365,8 @@ describe("implicit response inference", () => {
 		);
 		expectTypeOf<InferClientResponse<typeof custom>["headers"]>().toEqualTypeOf<
 			Record<string, string> & {
-				readonly count: 2;
-				readonly enabled: true;
+				readonly count: string;
+				readonly enabled: string;
 				readonly omitted: undefined;
 			}
 		>();

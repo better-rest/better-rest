@@ -7,21 +7,9 @@ import type {
 	ResponseDefinition,
 	DefinedClientResponse,
 } from "../contract/response.ts";
-import {
-	markDefined,
-	RouteError,
-	type RouteErrorDefinition,
-} from "../contract/routeError.ts";
-import {
-	validateStandardSchema,
-	type StandardSchemaV1,
-} from "../standard-schema/index.ts";
+import { markDefined, RouteError } from "../contract/routeError.ts";
 import { parseSseStream } from "./stream.ts";
-import {
-	contractError,
-	contractMismatch,
-	validateResponseValue,
-} from "./validateResponse.ts";
+import { contractError, contractMismatch } from "./contractError.ts";
 
 type ClientRouteFunction = (...args: never[]) => Promise<unknown>;
 
@@ -126,27 +114,12 @@ const STREAM_CONTENT_TYPE = "text/event-stream";
 
 // Joined `Set-Cookie` values cannot be split again, so they are read as
 // `cookies` instead of a header.
-const readHeaderRecord = (rawResponse: Response) =>
-	Object.fromEntries(
+const readHeaders = (rawResponse: Response) => ({
+	headers: Object.fromEntries(
 		[...rawResponse.headers].filter(([name]) => name !== "set-cookie"),
-	);
-
-const readHeaders = async (
-	schema: ResponseDefinition | RouteErrorDefinition | undefined,
-	rawResponse: Response,
-	validate: boolean,
-) => {
-	const headers = readHeaderRecord(rawResponse);
-	const cookies = rawResponse.headers.getSetCookie();
-	if (!schema?.headers || !validate) return { headers, cookies };
-
-	const result = await validateStandardSchema(schema.headers, headers);
-	if (result.issues) {
-		throw contractError(contractMismatch, result.issues);
-	}
-	// Keep headers the schema does not define.
-	return { headers: { ...headers, ...result.value }, cookies };
-};
+	),
+	cookies: rawResponse.headers.getSetCookie(),
+});
 
 const readBody = async (rawResponse: Response, mediaType: string) => {
 	if (!mediaType || rawResponse.body === null) return undefined;
@@ -155,18 +128,6 @@ const readBody = async (rawResponse: Response, mediaType: string) => {
 	} catch (cause) {
 		throw contractError("Response body could not be decoded.", cause);
 	}
-};
-
-const readValidated = async (
-	schema: StandardSchemaV1 | undefined,
-	value: unknown,
-	validate: boolean,
-) => {
-	const result = await validateResponseValue(schema, value, validate);
-	if (result.issues) {
-		throw contractError(contractMismatch, result.issues);
-	}
-	return result.value;
 };
 
 const readCode = (body: unknown) =>
@@ -181,7 +142,6 @@ const readErrorResponse = async (
 	rawResponse: Response,
 	mediaType: string,
 	route: RouteDefinition,
-	validate: boolean,
 ): Promise<Error> => {
 	const { status } = rawResponse;
 	const body = await readBody(rawResponse, mediaType);
@@ -191,7 +151,7 @@ const readErrorResponse = async (
 		return new Error(`Request failed with status ${status}.`, {
 			cause: {
 				status,
-				...(await readHeaders(undefined, rawResponse, false)),
+				...readHeaders(rawResponse),
 				body,
 			},
 		});
@@ -209,40 +169,29 @@ const readErrorResponse = async (
 	if (!definition) {
 		return new RouteError(code, {
 			...options,
-			...(await readHeaders(undefined, rawResponse, false)),
+			...readHeaders(rawResponse),
 			data,
 		});
 	}
 	if (definition.status !== status) return contractError(contractMismatch);
 
-	const [validatedData, received] = await Promise.all([
-		readValidated(definition.data, data, validate),
-		readHeaders(definition, rawResponse, validate),
-	]);
 	return markDefined(
-		new RouteError(code, { ...options, ...received, data: validatedData }),
+		new RouteError(code, { ...options, ...readHeaders(rawResponse), data }),
 	);
 };
 
 export const readResponse = async <E extends RouteDefinition>(
 	rawResponse: Response,
 	route: E,
-	validateResponse: boolean,
 ) => {
 	const { status } = rawResponse;
 	const mediaType = normalizeMediaType(rawResponse.headers.get("content-type"));
 
 	if (!rawResponse.ok) {
-		throw await readErrorResponse(
-			rawResponse,
-			mediaType,
-			route,
-			validateResponse,
-		);
+		throw await readErrorResponse(rawResponse, mediaType, route);
 	}
 
-	// An `sse` response must be a stream, and other responses must not be. A
-	// declared `content-type` is checked with the other headers.
+	// An `sse` response must be a stream, and other responses must not be.
 	const schema: ResponseDefinition | undefined = route.responses[status];
 	const isStream = mediaType === STREAM_CONTENT_TYPE;
 	const breaksContract = schema
@@ -260,26 +209,20 @@ export const readResponse = async <E extends RouteDefinition>(
 			throw contractError("Server returned no stream body.");
 		}
 		const body = parseSseStream(
-			schema?.sse,
 			rawResponse as Response & {
 				body: ReadableStream<Uint8Array<ArrayBuffer>>;
 			},
-			validateResponse,
 		);
 		return {
 			status,
-			...(await readHeaders(schema, rawResponse, validateResponse)),
+			...readHeaders(rawResponse),
 			body,
 		};
 	}
 
-	const value = await readBody(rawResponse, mediaType);
+	const body = await readBody(rawResponse, mediaType);
 	if (breaksContract) {
 		throw contractError(contractMismatch);
 	}
-	return {
-		status,
-		...(await readHeaders(schema, rawResponse, validateResponse)),
-		body: await readValidated(schema?.body, value, validateResponse),
-	};
+	return { status, ...readHeaders(rawResponse), body };
 };

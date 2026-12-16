@@ -36,14 +36,27 @@ const readAsJson = clientInterceptor(async ({ next }) => {
 	});
 });
 
+// The files come from another repository, so their shape is checked.
+const validateResponses = clientInterceptor(async ({ next, route }) => {
+	const response = await next();
+	const result = await route.responses[response.status]?.body?.[
+		"~standard"
+	].validate(await response.clone().json());
+	if (result?.issues) {
+		throw new Error("The response failed validation.", {
+			cause: result.issues,
+		});
+	}
+	return response;
+});
+
 const client = createClient(contract, {
 	origin: "https://raw.githubusercontent.com",
 	mountPath: "/better-rest/benchmarks/main/results",
-	interceptors: [readAsJson],
+	interceptors: [validateResponses, readAsJson],
 	// GitHub's CDN caches compressed copies apart, for 5 minutes, and can serve
 	// an old one after a push while the uncompressed copy is already new.
 	headers: { "accept-encoding": "identity" },
-	validateResponses: true,
 });
 
 let loaded: Promise<Record<BenchmarkName, Table[]>> | undefined;

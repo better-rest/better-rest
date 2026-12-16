@@ -105,7 +105,6 @@ describe("extractContract", () => {
 		const client = createClient(extractContract(routes), {
 			origin: "https://example.test",
 			fetch: respond,
-			validateResponses: true,
 		});
 		await expect(
 			client.users.get({ params: { id: "1" } }),

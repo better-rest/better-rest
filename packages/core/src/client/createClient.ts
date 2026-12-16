@@ -74,8 +74,6 @@ export type CreateClientOptions<
 	headers?: TClientHeaders;
 	/** Functions that run around each request. */
 	interceptors?: readonly ClientInterceptor[];
-	/** Validates responses with the contract's schemas. `false` by default. */
-	validateResponses?: boolean;
 };
 
 // A path belongs in `mountPath`, so it throws.
@@ -111,7 +109,6 @@ export function createClient<
 		origin: options.origin === undefined ? undefined : toOrigin(options.origin),
 		mountPath,
 	};
-	const validate = options.validateResponses ?? false;
 
 	return mapContractRoutes(contract, (node, routePath) => {
 		const resolvedRoute = {
@@ -122,7 +119,6 @@ export function createClient<
 			readResponse(
 				await executeRequest(resolvedRoute, args[0], requestOptions),
 				resolvedRoute,
-				validate,
 			);
 	}) as ClientFor<TContract, TClientHeaders>;
 }

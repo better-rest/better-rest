@@ -115,7 +115,7 @@ const callRoute = async (
 	}
 	// A returned `Response` is received as the fetch client receives it.
 	return result instanceof Response
-		? readResponse(result, implementation.route, false)
+		? readResponse(result, implementation.route)
 		: toCallResult(result);
 };
 

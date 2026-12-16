@@ -260,9 +260,8 @@ These responses reject with a plain `Error`:
 
 - An error response without a JSON `code`, such as a proxy's error page. The
   error's `cause` holds the response.
-- A response the route doesn't allow, such as an undefined 2xx status, a body
-  that can't be decoded, or a body that fails
-  [response validation](/docs/client/fetch-client#response-validation).
+- A response the route doesn't allow, such as an undefined 2xx status or a body
+  that can't be decoded.
 
 When there's no response, such as on a network failure, timeout or abort, the
 call rejects with the original error.

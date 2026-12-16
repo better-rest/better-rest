@@ -1,24 +1,13 @@
 import { route } from "../contract/routeBuilder.ts";
 import { sse } from "../contract/sse.ts";
 import { type } from "../standard-schema/type.ts";
-import type { StandardSchemaV1 } from "../standard-schema/index.ts";
 import { routeError, RouteError } from "../contract/routeError.ts";
 import { readResponse } from "./response.ts";
 
-const invalid: StandardSchemaV1<unknown, Record<string, string>> = {
-	"~standard": {
-		version: 1,
-		vendor: "test",
-		validate: () => ({ issues: [{ message: "invalid" }] }),
-	},
-};
-const json = (value: unknown, headers?: RequestInit["headers"]) =>
-	Response.json(value, { status: 201, headers });
 const defined = route
 	.get("/")
 	.response(type<{ name: string }>(), { status: 201 })["~betterrest"];
-const decode = (response: Response, validate = true, definition = defined) =>
-	readResponse(response, definition, validate);
+const decode = (response: Response) => readResponse(response, defined);
 // Responses outside the contract reject with a plain Error, not a RouteError.
 const expectError = async (
 	promise: Promise<unknown>,
@@ -31,52 +20,10 @@ const expectError = async (
 };
 
 describe("client response decoding", () => {
-	it("transforms defined headers and keeps other headers", async () => {
-		const definition = route.get("/").response(type<{ name: string }>(), {
-			status: 201,
-			headers: type((input: Record<string, string>) => ({
-				count: Number(input["x-count"]),
-			})),
-		})["~betterrest"];
-		const read = (validate: boolean) =>
-			readResponse(
-				json({ name: "Ada" }, { "x-count": "2" }),
-				definition,
-				validate,
-			);
-		expect(await read(true)).toMatchObject({
-			status: 201,
-			body: { name: "Ada" },
-			headers: { count: 2, "x-count": "2", "content-type": "application/json" },
-		});
-		expect(await read(false)).toMatchObject({
-			headers: { "x-count": "2" },
-		});
-	});
-
-	it("rejects header and body schema failures as errors with the issues", async () => {
-		for (const definition of [
-			route.get("/").response(invalid, { status: 201 })["~betterrest"],
-			route.get("/").response(type(), { status: 201, headers: invalid })[
-				"~betterrest"
-			],
-		]) {
-			const read = (validate: boolean) =>
-				readResponse(json({ name: "Ada" }), definition, validate);
-			await expectError(read(true), {
-				cause: [{ message: "invalid" }],
-			});
-			expect(await read(false)).toMatchObject({
-				status: 201,
-				body: { name: "Ada" },
-			});
-		}
-	});
-
 	it("reads responses without a body", async () => {
 		const definition = route.get("/").response({ status: 204 })["~betterrest"];
 		expect(
-			await readResponse(new Response(null, { status: 204 }), definition, true),
+			await readResponse(new Response(null, { status: 204 }), definition),
 		).toMatchObject({ status: 204, body: undefined });
 	});
 
@@ -85,7 +32,7 @@ describe("client response decoding", () => {
 		const response = new Response("hello");
 		// Response adds a text/plain default for strings.
 		response.headers.delete("content-type");
-		const result = await readResponse(response, definition, true);
+		const result = await readResponse(response, definition);
 		expect(result.body).toBeUndefined();
 	});
 
@@ -116,7 +63,7 @@ describe("client response decoding", () => {
 							headers: { "content-type": "text/event-stream" },
 						})
 					: Response.json(1);
-			await expectError(readResponse(response, definition, false));
+			await expectError(readResponse(response, definition));
 		},
 	);
 
@@ -132,7 +79,7 @@ describe("client response decoding", () => {
 		const ok = new Response(new ReadableStream({ cancel }), {
 			headers: { "content-type": "text/event-stream" },
 		});
-		await expectError(readResponse(ok, json, false));
+		await expectError(readResponse(ok, json));
 		expect(cancel).toHaveBeenCalledTimes(2);
 	});
 
@@ -142,7 +89,6 @@ describe("client response decoding", () => {
 				headers: { "content-type": "text/event-stream; charset=utf-8" },
 			}),
 			route.get("/")["~betterrest"],
-			false,
 		);
 		const events = [];
 		for await (const event of response.body as AsyncIterable<unknown>)
@@ -154,18 +100,14 @@ describe("client response decoding", () => {
 describe("client error responses", () => {
 	const UserNotFound = routeError("USER_NOT_FOUND", {
 		status: 404,
-		data: type((input: { id: number }) => ({ id: String(input.id) })),
-		headers: type((input: Record<string, string>) => ({
-			retry: Number(input["x-retry"]),
-		})),
+		data: type<{ id: number }>(),
 	});
 	const definition = route.get("/").error(UserNotFound)["~betterrest"];
-	const read = (response: Response, validate = true) =>
-		readResponse(response, definition, validate);
+	const read = (response: Response) => readResponse(response, definition);
 	const notFound = (body: unknown, status = 404) =>
 		Response.json(body, { status, headers: { "x-retry": "2" } });
 
-	it("rejects with the defined error and validates its data and headers", async () => {
+	it("rejects with the defined error with its data and headers", async () => {
 		const body = {
 			code: "USER_NOT_FOUND",
 			message: "Missing",
@@ -177,13 +119,9 @@ describe("client error responses", () => {
 			code: "USER_NOT_FOUND",
 			status: 404,
 			message: "Missing",
-			data: { id: "1" },
-			headers: { retry: 2, "x-retry": "2" },
-			isDefined: true,
-		});
-		await expect(read(notFound(body), false)).rejects.toMatchObject({
 			data: { id: 1 },
 			headers: { "x-retry": "2" },
+			isDefined: true,
 		});
 	});
 
@@ -225,16 +163,6 @@ describe("client error responses", () => {
 				cookies: [],
 				body: "Bad gateway",
 			},
-		});
-	});
-
-	it("rejects defined errors whose data fails validation as errors", async () => {
-		const body = { code: "USER_NOT_FOUND", message: "Missing", data: "1" };
-		const invalidData = route
-			.get("/")
-			.error("USER_NOT_FOUND", { status: 404, data: invalid })["~betterrest"];
-		await expectError(readResponse(notFound(body), invalidData, true), {
-			cause: [{ message: "invalid" }],
 		});
 	});
 

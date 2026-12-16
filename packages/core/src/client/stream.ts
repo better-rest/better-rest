@@ -1,10 +1,5 @@
-import type { StandardSchemaV1 } from "../standard-schema/index.ts";
 import type { SseEvent } from "../contract/sse.ts";
-import {
-	contractError,
-	contractMismatch,
-	validateResponseValue,
-} from "./validateResponse.ts";
+import { contractError } from "./contractError.ts";
 
 // Events that cannot be decoded are part of the response, while errors of
 // reading the body are transport failures and propagate unchanged.
@@ -15,30 +10,21 @@ const decodeError = (cause: unknown) =>
 const deserializeJson = (data: string): unknown =>
 	data === "" ? "" : JSON.parse(data);
 
-const decodeEvent = async (
-	{ data, ...metadata }: SseEvent<string>,
-	schema: StandardSchemaV1 | undefined,
-	validate: boolean,
-): Promise<SseEvent<unknown>> => {
-	let value: unknown;
+const decodeEvent = ({
+	data,
+	...metadata
+}: SseEvent<string>): SseEvent<unknown> => {
 	try {
-		value = deserializeJson(data);
+		return { ...metadata, data: deserializeJson(data) };
 	} catch (error) {
 		throw decodeError(error);
 	}
-	const validated = await validateResponseValue(schema, value, validate);
-	if (validated.issues) {
-		throw contractError(contractMismatch, validated.issues);
-	}
-	return { ...metadata, data: validated.value };
 };
 
 const lineBreak = /\r\n|\r|\n/;
 
 export async function* parseSseStream(
-	schema: StandardSchemaV1 | undefined,
 	response: Response & { body: ReadableStream<Uint8Array<ArrayBuffer>> },
-	validate: boolean,
 ): AsyncIterable<SseEvent<unknown>> {
 	const decoded = response.body.pipeThrough(new TextDecoderStream());
 	let buffer = "";
@@ -84,10 +70,10 @@ export async function* parseSseStream(
 		buffer = `${lines.pop()}${buffer.slice(end)}`;
 		for (const line of lines) {
 			const dispatched = processLine(line);
-			if (dispatched) yield await decodeEvent(dispatched, schema, validate);
+			if (dispatched) yield decodeEvent(dispatched);
 		}
 	}
 	// At the end, a held back CR ends its line.
 	const dispatched = buffer.endsWith("\r") && processLine(buffer.slice(0, -1));
-	if (dispatched) yield await decodeEvent(dispatched, schema, validate);
+	if (dispatched) yield decodeEvent(dispatched);
 }

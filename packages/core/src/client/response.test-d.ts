@@ -46,7 +46,7 @@ describe("client response inference", () => {
 			string | { value: number }
 		>();
 		expectTypeOf<Extract<Client, { status: 200 }>["headers"]>().toEqualTypeOf<
-			Record<string, string> & { count: number }
+			Record<string, string> & { count: string }
 		>();
 		expectTypeOf<Extract<Client, { status: 204 }>>().toEqualTypeOf<{
 			status: 204;
@@ -102,6 +102,25 @@ describe("client response inference", () => {
 		}>();
 	});
 
+	it("types headers as the strings received", () => {
+		const value = route.get("/").response(type<string>(), {
+			headers: type<{
+				"x-count": number;
+				"x-kind": "a" | "b";
+				"x-next"?: number;
+				"x-tag"?: string;
+			}>(),
+		});
+		expectTypeOf<InferClientResponse<typeof value>["headers"]>().toEqualTypeOf<
+			Record<string, string> & {
+				"x-count": string;
+				"x-kind": "a" | "b";
+				"x-next"?: string;
+				"x-tag"?: string;
+			}
+		>();
+	});
+
 	it("infers results for a route tree", () => {
 		const get = route.get("/").response(type<string>());
 		const tree = { users: { get } };
@@ -127,7 +146,7 @@ describe("client response inference", () => {
 					"NOT_FOUND",
 					string,
 					404,
-					Record<string, string> & { retry: number }
+					Record<string, string> & { retry: string }
 			  >
 			| RouteError<"CONFLICT", undefined, 409, Record<string, string>>
 		>();

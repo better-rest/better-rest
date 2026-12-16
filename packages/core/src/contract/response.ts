@@ -101,6 +101,16 @@ type Received<T, TSide extends ReceivingSide> = TSide extends "client"
 		: Json<T>
 	: T;
 
+// Headers are sent as strings, and `undefined` ones are left out. Types such as
+// `"a" | "b"` stay as they are.
+type HeaderValue<T> = T extends string | undefined ? T : string;
+
+type ReceivedHeaders<T, TSide extends ReceivingSide> = TSide extends "client"
+	? unknown extends T
+		? T
+		: { [TKey in keyof T]: HeaderValue<T[TKey]> }
+	: T;
+
 type ClientBody<TResponse, TSide extends ReceivingSide> =
 	| Received<InferOptional<BodySchema<TResponse>, "output">, TSide>
 	| ([SseSchema<TResponse>] extends [never]
@@ -122,12 +132,15 @@ type ServerResponseEntry<TStatus extends number, TResponse> =
 			>;
 
 // Clients receive every response header; defined headers narrow their keys.
-type ClientResponseHeaders<TResponse> = [
+type ClientResponseHeaders<TResponse, TSide extends ReceivingSide> = [
 	ResponseHeadersFor<TResponse>,
 ] extends [never]
 	? Record<string, string>
 	: Record<string, string> &
-			InferSchema<ResponseHeadersFor<TResponse>, "output">;
+			ReceivedHeaders<
+				InferSchema<ResponseHeadersFor<TResponse>, "output">,
+				TSide
+			>;
 
 // The conditional always matches. It keeps editors from displaying this alias
 // instead of the resolved object.
@@ -141,7 +154,7 @@ type ClientResponseEntry<
 			body: HasBody<TResponse> extends false
 				? undefined
 				: ClientBody<TResponse, TSide>;
-			headers: ClientResponseHeaders<TResponse>;
+			headers: ClientResponseHeaders<TResponse, TSide>;
 			/** `Set-Cookie` values. Always empty in browsers. */
 			cookies: readonly string[];
 		}
@@ -210,7 +223,10 @@ export type ClientRouteError<
 						>,
 						TStatus,
 						Record<string, string> &
-							ErrorSchemaValue<TErrors[TCode], "headers", "output", unknown>
+							ReceivedHeaders<
+								ErrorSchemaValue<TErrors[TCode], "headers", "output", unknown>,
+								TSide
+							>
 					>
 				: never;
 		}[Extract<keyof TErrors, string>]

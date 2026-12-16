@@ -80,3 +80,13 @@ describe("call types", () => {
 		call(withContext);
 	});
 });
+
+it("keeps the header types of the schema's output", () => {
+	const counted = route
+		.get("/")
+		.response(type<string>(), { headers: type<{ "x-count": number }>() })
+		.handler(({ respond }) => respond("ok", { headers: { "x-count": 1 } }));
+	expectTypeOf(call(counted))
+		.resolves.toHaveProperty("headers")
+		.toEqualTypeOf<Record<string, string> & { "x-count": number }>();
+});

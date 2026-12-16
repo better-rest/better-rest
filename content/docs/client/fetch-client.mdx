@@ -101,8 +101,6 @@ type CreateClientOptions = {
 	fetchOptions?: Omit<FetchOptions, "signal">;
 	/** Sends each request. Defaults to the global `fetch`. */
 	fetch?: (request: Request, init?: RequestInit) => Promise<Response>;
-	/** Validates responses with the contract's schemas. `false` by default. */
-	validateResponses?: boolean;
 };
 ```
 
@@ -138,11 +136,9 @@ after a `401`, and abort a call that takes too long:
 ```ts
 import { clientInterceptor, createClient } from "@better-rest/core";
 
-const refreshOn401 = clientInterceptor(async ({ request, next, route }) => {
+const refreshOn401 = clientInterceptor(async ({ request, next }) => {
 	const response = await next(request.clone()); // a body can only be sent once
-	if (response.status !== 401 || route.meta?.access === "public") {
-		return response;
-	}
+	if (response.status !== 401) return response;
 	await refreshToken();
 	request.headers.set("authorization", `Bearer ${readToken()}`);
 	return next(request);
@@ -165,27 +161,43 @@ const client = createClient(getContract(), {
 - Interceptors run in order, with the first one outermost.
 - `next()` sends the request, or another one you pass, and can be called more
   than once.
-- `route` is the called route's definition, with its
-  [metadata](/docs/middleware#metadata).
+- `route` is the called route's definition. With an
+  [extracted contract](/docs/client/contract-extraction), it has no schemas or
+  metadata.
 - Interceptors see error responses too, since they run before the response is
   read.
 
-## Response Validation
+### Response Validation
 
-With a [shared contract](/docs/contract-first), the client can validate
-response bodies, headers and stream events with the contract's schemas:
+When a [contract](/docs/contract-first) describes a server you don't control,
+an interceptor can validate its responses on the client:
 
 ```ts
-const client = createClient(contract, { validateResponses: true });
+const validateResponses = clientInterceptor(async ({ next, route }) => {
+	const response = await next();
+	const schema = route.responses[response.status]?.body;
+	const result = await schema?.["~standard"].validate(
+		await response.clone().json(), // the client reads the original
+	);
+	if (result?.issues) {
+		throw new Error("Invalid response.", { cause: result.issues });
+	}
+	return response;
+});
+
+const client = createClient(contract, { interceptors: [validateResponses] });
 ```
 
-- A response that fails validation rejects with an `Error`.
-- The option has no effect on an extracted contract, which has no schemas.
+- It checks JSON bodies. For other content types, read the copy with the
+  matching method, such as `text()` or `blob()`.
+- The call resolves with the body as it was sent, so transforms, coercions and
+  defaults don't apply.
 
 :::warning
-The client validates what the server sent, which is the schema's output. A
-schema whose input doesn't accept its own output, such as
-`z.string().transform((title) => ({ title }))`, fails on the client.
+Use this only with contract-first. An implementation-first server already
+validates its responses and sends the schemas' output. Its
+[extracted contract](/docs/client/contract-extraction) has no schemas at
+runtime, though its type says it does, so the interceptor would check nothing.
 :::
 
 ## Type Helpers

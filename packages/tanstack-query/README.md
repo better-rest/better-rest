@@ -761,7 +761,7 @@ export default createApp(router);
 import { createClient } from "@better-rest/core";
 import { contract } from "./contract";
 
-export const client = createClient(contract, { validateResponses: true });
+export const client = createClient(contract);
 ```
 
 ## Local Calls

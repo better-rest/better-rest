@@ -25,7 +25,10 @@ export type ClientInterceptor = (args: {
 	request: Request;
 	/** Sends the request, or another one you pass. */
 	next: (request?: Request) => Promise<Response>;
-	/** The called route's definition, with its metadata. */
+	/**
+	 * The called route's definition. With an extracted contract, it has no
+	 * schemas or metadata.
+	 */
 	route: InterceptedRoute;
 }) => Response | Promise<Response>;
 

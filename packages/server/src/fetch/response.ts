@@ -44,6 +44,11 @@ export const toFetchResponse = ({
 		headers: toFetchHeaders(headers),
 	});
 
+const isOnlyContentType = (headers: HttpRouteResult["headers"]) => {
+	for (const name in headers) if (name !== "content-type") return false;
+	return true;
+};
+
 export const serializeFetchResult = (
 	result: HttpRouteResult | Response,
 ): Response => {
@@ -63,6 +68,22 @@ export const serializeFetchResult = (
 		return result.status === 200
 			? Response.json(result.body.value)
 			: Response.json(result.body.value, { status: result.status });
+	}
+	// The runtime adds `text/plain` to a string itself, which is faster on Bun.
+	// Bun adds it when it sends the response, so `headers` doesn't have it, and
+	// doesn't add it to an empty string.
+	if (
+		result.body &&
+		"value" in result.body &&
+		typeof result.body.value === "string" &&
+		result.body.value !== "" &&
+		result.body.contentType === "text/plain" &&
+		!result.cookies?.length &&
+		isOnlyContentType(result.headers)
+	) {
+		return result.status === 200
+			? new Response(result.body.value)
+			: new Response(result.body.value, { status: result.status });
 	}
 	return toFetchResponse(serializeHttpResponseParts(result));
 };

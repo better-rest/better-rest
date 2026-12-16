@@ -122,8 +122,10 @@ const readHeaders = (rawResponse: Response) => ({
 });
 
 const readBody = async (rawResponse: Response, mediaType: string) => {
-	if (!mediaType || rawResponse.body === null) return undefined;
+	if (rawResponse.body === null) return undefined;
 	try {
+		// Bun leaves the content type out of a text response until it is sent.
+		if (!mediaType) return (await rawResponse.text()) || undefined;
 		return await decodeBody(rawResponse, mediaType);
 	} catch (cause) {
 		throw contractError("Response body could not be decoded.", cause);

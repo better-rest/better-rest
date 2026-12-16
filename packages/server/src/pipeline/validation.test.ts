@@ -105,16 +105,16 @@ describe("validation", () => {
 
 	it("groups failures by request segment", async () => {
 		const issues = [{ message: "invalid" }];
+		const invalidRecord = schema(async () => ({ issues })) as StandardSchemaV1<
+			Record<string, unknown>,
+			Record<string, unknown>
+		>;
 		const definition = {
 			...route.post("/")["~betterrest"],
 			request: {
 				body: [schema(() => ({ issues })), schema(() => ({ value: {} }))],
-				query: [
-					schema(() => ({ issues })) as StandardSchemaV1<
-						Record<string, unknown>,
-						unknown
-					>,
-				],
+				query: [invalidRecord],
+				params: [invalidRecord],
 			},
 		};
 		await expect(async () =>
@@ -122,7 +122,7 @@ describe("validation", () => {
 		).rejects.toMatchObject({
 			code: "REQUEST_VALIDATION_FAILED",
 			status: 400,
-			data: { body: issues, query: issues, params: [], headers: [] },
+			data: { body: issues, query: issues, params: issues, headers: [] },
 		});
 	});
 

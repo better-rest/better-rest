@@ -10,11 +10,6 @@ type NextOptions = { context?: object };
 // branded so later steps read it as a response rather than a body.
 const toMiddlewareResponse = (result: unknown): unknown => {
 	if (isResponseEnvelope(result)) return result;
-	if (typeof result !== "object" || result === null) {
-		throw new TypeError(
-			"Middleware must return a response, such as the result of next() or respond().",
-		);
-	}
 	const { body, ...options } = result as { body?: unknown };
 	return respond(body, options);
 };
@@ -40,12 +35,7 @@ export const invokeWithMiddleware = (
 				toResponse(result, defaultStatus),
 			);
 		}
-		let called = false;
 		const next = (options?: NextOptions): MaybePromise<unknown> => {
-			if (called) {
-				throw new TypeError("Middleware next() may only be called once.");
-			}
-			called = true;
 			const injected = options?.context;
 			return dispatch(
 				index + 1,

@@ -33,8 +33,8 @@ const profile = route
 ```
 
 - Middleware runs after the request is validated, in the order it's added.
-- `next()` runs the rest of the chain and returns its response. Call it at
-  most once.
+- `next()` runs the rest of the chain and returns its response. Calling it
+  again runs the rest again, such as to retry.
 - Return the response from `next()`, or `respond()` to answer without running
   the handler. Returning anything else is a type error.
 - Middleware sees the types of the request schemas and errors defined before

@@ -46,6 +46,15 @@ describe("routeBuilder types", () => {
 		});
 	});
 
+	it("requires middleware to return a response", () => {
+		// @ts-expect-error Nothing is returned.
+		route.use(async ({ next }) => {
+			await next();
+		});
+		// @ts-expect-error A string isn't a response.
+		route.use(() => "stopped");
+	});
+
 	it("passes handler fields and context through middleware to the handler", () => {
 		const middleware = fieldRoute.middleware(({ signal, context, next }) => {
 			expectTypeOf(signal).toEqualTypeOf<AbortSignal>();

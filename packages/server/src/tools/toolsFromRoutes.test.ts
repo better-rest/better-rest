@@ -165,23 +165,15 @@ describe("createToolsFromRoutes", () => {
 		});
 	});
 
-	it("passes the host's context and signal", async () => {
+	it("passes the host's context", async () => {
 		const [me] = createToolsFromRoutes({
 			me: route
 				.$context<{ user: string }>()
 				.get("/me")
-				.handler(({ context, signal }) => ({
-					user: context.user,
-					aborted: signal.aborted,
-				})),
+				.handler(({ context }) => ({ user: context.user })),
 		});
-		const controller = new AbortController();
-		controller.abort();
-		const result = await me!.call(
-			{},
-			{ context: { user: "ada" }, signal: controller.signal },
-		);
-		expect(result.structuredContent).toEqual({ user: "ada", aborted: true });
+		const result = await me!.call({}, { context: { user: "ada" } });
+		expect(result.structuredContent).toEqual({ user: "ada" });
 	});
 
 	it("throws when two routes have the same tool name", () => {

@@ -99,10 +99,9 @@ const mcp = createMcpHandler(({ requestInfo }) => {
 				inputSchema: fromJsonSchema<Record<string, unknown>>(inputSchema),
 				...(outputSchema && { outputSchema: fromJsonSchema(outputSchema) }),
 			},
-			(args, { mcpReq }) =>
+			(args) =>
 				call(args, {
 					context: { headers: new Headers(requestInfo?.headers) },
-					signal: mcpReq.signal,
 				}),
 		);
 	}
@@ -129,8 +128,6 @@ route's middleware.
 type ToolCallOptions = {
 	/** The initial context the routes require, as with `createApp`. */
 	context?: object;
-	/** Aborts the call, such as when the MCP client cancels it. */
-	signal?: AbortSignal;
 };
 ```
 

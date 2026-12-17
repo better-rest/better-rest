@@ -105,13 +105,17 @@ reports it on the server.
 
 ## Stop and Resume
 
-The handler's `signal` aborts when the client disconnects:
+A stream's generator ends at its next `yield` once the client disconnects. To
+also stop waiting between events, put the request's
+[`AbortSignal`](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal)
+in the [context](/docs/middleware#context):
 
 ```ts
 const notifications = route
+	.$context<{ signal: AbortSignal }>()
 	.get("/notifications")
 	.headers(z.object({ "last-event-id": z.string().optional() }))
-	.handler(async function* ({ headers, signal }) {
+	.handler(async function* ({ headers, context: { signal } }) {
 		let after = headers["last-event-id"];
 		while (!signal.aborted) {
 			const notification = await nextNotification({ after, signal });
@@ -120,6 +124,15 @@ const notifications = route
 		}
 	});
 ```
+
+```ts
+createApp(router, {
+	context: (request) => ({ signal: request.signal }),
+});
+```
+
+The Node `createApp` passes Node's request, which has a `signal` from Node
+26.1.
 
 The client doesn't reconnect by itself. To resume, call the route again with
 the last event ID:

@@ -53,8 +53,7 @@ describe("implement types", () => {
 
 	it("passes handler fields and transformed requests through middleware", () => {
 		implementation
-			.use(({ signal, context, next }) => {
-				expectTypeOf(signal).toEqualTypeOf<AbortSignal>();
+			.use(({ context, next }) => {
 				expectTypeOf(context.requestId).toEqualTypeOf<string>();
 				return next({ context: { tenant: "t" } });
 			})

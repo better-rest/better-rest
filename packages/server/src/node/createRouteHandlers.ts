@@ -13,11 +13,7 @@ import {
 	type RuntimeImplementationTree,
 	type TreeInitialContext,
 } from "../routing/match.ts";
-import {
-	createRequestSignal,
-	nodeRequestReader,
-	readRequestTarget,
-} from "./request.ts";
+import { nodeRequestReader, readRequestTarget } from "./request.ts";
 import { fromFetchResponse } from "../pipeline/rawResponse.ts";
 import { writeNodeResponse, writeNodeResult } from "./response.ts";
 import { RouteError, type InterceptedRoute } from "@better-rest/core";
@@ -82,7 +78,6 @@ export const compileNodeRoutes = (
 						pathParams,
 						request,
 						response,
-						createRequestSignal(response),
 						handleOptions,
 					),
 			};

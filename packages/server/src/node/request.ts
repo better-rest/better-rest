@@ -1,5 +1,5 @@
 import type { IncomingBody } from "@better-rest/core/body";
-import type { IncomingMessage, ServerResponse } from "node:http";
+import type { IncomingMessage } from "node:http";
 import { bodyAlreadyRead, type RequestReader } from "../pipeline/dispatch.ts";
 
 // A body is present only when framed by content-length or transfer-encoding.
@@ -8,14 +8,6 @@ const hasBody = (request: IncomingMessage) =>
 	request.method !== "HEAD" &&
 	(request.headers["transfer-encoding"] !== undefined ||
 		Number(request.headers["content-length"]) > 0);
-
-export const createRequestSignal = (response: ServerResponse): AbortSignal => {
-	const controller = new AbortController();
-	const close = () => !response.writableFinished && controller.abort();
-	if (response.closed) close();
-	else response.once("close", close);
-	return controller.signal;
-};
 
 // Express removes the mount path from `req.url` and keeps the full request
 // target in `originalUrl`.

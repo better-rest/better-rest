@@ -237,11 +237,6 @@ export type RouteRespond<TStatus extends number = number> = <
 type RespondStatusFor<TRoute extends RouteDefinition> =
 	HasDefinedResponses<TRoute> extends true ? DefinedStatus<TRoute> : number;
 
-type HandlerFields = {
-	/** Aborts when the client disconnects. */
-	signal: AbortSignal;
-};
-
 // Handlers and middleware throw `errors.CODE(...)` without `new`.
 type ErrorFactories<TErrors> = Merge<{
 	[K in keyof TErrors]: TErrors[K] extends abstract new (
@@ -261,14 +256,13 @@ export type RouteRequest<
 	TRoute extends RouteDefinition,
 	TContext extends object = EmptyObject,
 > = Merge<
-	ServerRequest<TRoute> &
-		HandlerFields & {
-			route: TRoute;
-			context: Merge<Readonly<TContext>>;
-			errors: ErrorsOf<TRoute>;
-			/** Builds a response with a status, headers or cookies. */
-			respond: RouteRespond<RespondStatusFor<TRoute>>;
-		}
+	ServerRequest<TRoute> & {
+		route: TRoute;
+		context: Merge<Readonly<TContext>>;
+		errors: ErrorsOf<TRoute>;
+		/** Builds a response with a status, headers or cookies. */
+		respond: RouteRespond<RespondStatusFor<TRoute>>;
+	}
 >;
 
 export type RouteHandler<
@@ -493,8 +487,7 @@ export type ReusableMiddlewareRequest<
 	TRequest extends RequestFields,
 	TContext extends object,
 	TMetaShape extends object = DefaultMeta,
-> = HandlerFields &
-	Omit<TRequest, "errors"> &
+> = Omit<TRequest, "errors"> &
 	(TRequest extends { errors: infer TErrors }
 		? { errors: ErrorFactories<TErrors> }
 		: EmptyObject) &

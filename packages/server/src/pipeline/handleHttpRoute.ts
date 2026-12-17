@@ -24,10 +24,7 @@ import type { MaybePromise } from "@better-rest/core/utils";
 import { mapMaybePromise } from "./maybePromise.ts";
 import type { CreateRouteHandlersOptions } from "./handleOptions.ts";
 
-export type RouteRequest = RequestSegments & {
-	signal: AbortSignal;
-	context?: object;
-};
+export type RouteRequest = RequestSegments & { context?: object };
 
 type ValidationOptions = Pick<
 	CreateRouteHandlersOptions,
@@ -250,7 +247,6 @@ const invokeRoute = (
 				params: request.params,
 				headers: request.headers,
 				context: request.context ?? emptyContext,
-				signal: request.signal,
 				route,
 				errors: implementation.errorFactories,
 				respond,

@@ -73,7 +73,6 @@ export type Dispatch<TRequest, TTarget, TOut> = (
 	pathParams: PathParams,
 	request: TRequest,
 	target: TTarget,
-	signal: AbortSignal,
 	options: HandleOptions<object> | undefined,
 ) => MaybePromise<TOut>;
 
@@ -160,14 +159,7 @@ const createDispatch = <TRequest extends object, TTarget, TOut>(
 		});
 	};
 
-	return (
-		implementation,
-		pathParams,
-		request,
-		target,
-		signal,
-		handleOptions,
-	) => {
+	return (implementation, pathParams, request, target, handleOptions) => {
 		// Errors reject instead of being thrown, so callers handle a value or a
 		// promise, and V8 doesn't unwind them through the callers.
 		try {
@@ -197,7 +189,6 @@ const createDispatch = <TRequest extends object, TTarget, TOut>(
 				query,
 				headers,
 				body: undefined,
-				signal,
 				context: handleOptions?.context,
 			};
 			if (!schemas?.body) {

@@ -160,7 +160,6 @@ export const compileFetchRoutes = (
 						pathParams,
 						request,
 						undefined,
-						request.signal,
 						handleOptions,
 					),
 			};

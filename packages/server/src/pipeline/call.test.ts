@@ -38,21 +38,7 @@ describe("call", () => {
 		});
 		const request = seen.mock.calls[0]![0];
 		expect(request).toMatchObject({ params: { id: 1 } });
-		expect(request.signal.aborted).toBe(false);
 		expect(request.context).toEqual({ user: "Ada" });
-	});
-
-	it("passes the input's signal to the handler", async () => {
-		const controller = new AbortController();
-		const implementation = route
-			.get("/:id")
-			.handler(({ params, signal }) => ({ id: params.id, signal }));
-		const { body } = await call(implementation, {
-			params: { id: "1" },
-			signal: controller.signal,
-		});
-		expect(body.id).toBe("1");
-		expect(body.signal).toBe(controller.signal);
 	});
 
 	it("receives a returned Response as the fetch client does", async () => {

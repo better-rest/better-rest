@@ -2,14 +2,13 @@ import { respond, route, type } from "@better-rest/server";
 import { postJson, runtimes } from "./runtimes.ts";
 
 describe.each(runtimes)("$name routing conformance", ({ serve }) => {
-	it("serves params, body, headers and the request signal under a mount path", async () => {
+	it("serves params, body and headers under a mount path", async () => {
 		const routes = {
 			create: route
 				.post("/users/:id")
 				.params(type<{ id: string }>())
 				.body(type<{ name: string }>())
-				.handler(({ params, body, signal }) => {
-					expect(signal).toBeInstanceOf(AbortSignal);
+				.handler(({ params, body }) => {
 					return respond(
 						{ id: params.id, name: body.name },
 						{ status: 201, headers: { "x-route": "create", "x-count": 1 } },

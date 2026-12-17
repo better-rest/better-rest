@@ -190,9 +190,32 @@ const fits = [
 			</div>
 		</section>
 
+		<section class="mx-auto grid max-w-6xl gap-12 px-6 py-16 lg:grid-cols-2">
+			<div>
+				<p class="landing-eyebrow">05 — Performance</p>
+				<h2 class="landing-heading">Fast by doing less.</h2>
+				<p class="landing-copy">
+					A request does only the work its route needs: the URL, headers and
+					body are read when a schema asks for them, and responses are built on
+					the runtime's own <code>Response</code>. On Bun and Node, it keeps up
+					with the fastest frameworks in the <a href="/docs/design/comparison#performance">benchmarks</a>.
+				</p>
+			</div>
+			<div>
+				<p class="landing-eyebrow">06 — Small by design</p>
+				<h2 class="landing-heading">Zero dependencies, about 8&nbsp;KB gzipped.</h2>
+				<p class="landing-copy">
+					The packages have zero dependencies beyond each other. Validation uses the
+					schema library you already have, so a server bundles to about 8 KB
+					gzipped, and the client, OpenAPI and agent tools stay out of it unless
+					you import them.
+				</p>
+			</div>
+		</section>
+
 		<section class="mx-auto grid max-w-6xl items-start gap-12 px-6 pt-16 pb-28 lg:grid-cols-2">
 			<div>
-				<p class="landing-eyebrow">05 — Start</p>
+				<p class="landing-eyebrow">07 — Start</p>
 				<h2 class="landing-heading">Build with a coding agent, or by hand.</h2>
 				<p class="landing-copy">
 					The cheatsheet ships inside each package and matches the installed

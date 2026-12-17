@@ -27,13 +27,13 @@ describe("client response decoding", () => {
 		).toMatchObject({ status: 204, body: undefined });
 	});
 
-	it("decodes a response without a content type as having no body", async () => {
+	it("reads a response without a content type as text", async () => {
 		const definition = route.get("/").response(type())["~betterrest"];
+		// Bun doesn't add the text/plain default until it sends the response.
 		const response = new Response("hello");
-		// Response adds a text/plain default for strings.
 		response.headers.delete("content-type");
 		const result = await readResponse(response, definition);
-		expect(result.body).toBeUndefined();
+		expect(result.body).toBe("hello");
 	});
 
 	it("rejects undecodable bodies and unknown statuses as errors", async () => {

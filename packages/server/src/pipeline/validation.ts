@@ -7,7 +7,7 @@ import {
 	validateStandardSchema,
 } from "@better-rest/core/standard-schema";
 import type { MaybePromise } from "@better-rest/core/utils";
-import { allMaybePromise, mapMaybePromise } from "./maybePromise.ts";
+import { mapMaybePromise } from "./maybePromise.ts";
 import { isSseServerEvent } from "./sse.ts";
 import {
 	RequestValidationFailed,
@@ -22,17 +22,11 @@ export type RequestSegments = {
 	headers?: Record<string, string | undefined>;
 };
 
-type SegmentValidationResult = {
-	data: unknown;
-	errors: readonly StandardSchemaV1.Issue[];
-};
+type SegmentValidationResult = StandardSchemaV1.Result<unknown>;
 
 const noIssues: readonly StandardSchemaV1.Issue[] = [];
 
-const skippedSegment: SegmentValidationResult = {
-	data: undefined,
-	errors: noIssues,
-};
+const skippedSegment: SegmentValidationResult = { value: undefined };
 
 const noArrayKeys: ReadonlySet<string> = new Set();
 
@@ -53,36 +47,46 @@ const setQueryValue = (
 	else data[key] = [value];
 };
 
+// Without inherited properties, a `__proto__` key is an ordinary key, and fields
+// the query doesn't contain read as undefined. V8 is slow to fill the objects
+// `Object.create(null)` returns, but not ones that only inherit from one.
+const QueryData = function () {} as unknown as new () => Record<
+	string,
+	unknown
+>;
+QueryData.prototype = Object.create(null);
+
 export function parseQuery(
-	search: string,
+	url: string,
 	arrayKeys = noArrayKeys,
 ): Record<string, unknown> {
-	// Without a prototype, a `__proto__` key is an ordinary key, and fields the
-	// query doesn't contain read as undefined instead of inherited values.
-	const data: Record<string, unknown> = Object.create(null);
+	const data = new QueryData();
+	const queryStart = url.indexOf("?");
+	if (queryStart === -1) return data;
+
+	let start = queryStart + 1;
 	// Only encoded queries need `URLSearchParams` to decode them.
-	if (search.includes("%") || search.includes("+")) {
-		new URLSearchParams(search).forEach((value, wireKey) =>
+	if (url.includes("%", start) || url.includes("+", start)) {
+		new URLSearchParams(url.slice(start)).forEach((value, wireKey) =>
 			setQueryValue(data, arrayKeys, wireKey, value),
 		);
 		return data;
 	}
 
 	// Scanned in place, without an array of pairs.
-	let start = 0;
-	while (start < search.length) {
-		let end = search.indexOf("&", start);
-		if (end === -1) end = search.length;
+	while (start < url.length) {
+		let end = url.indexOf("&", start);
+		if (end === -1) end = url.length;
 		if (end > start) {
-			const separator = search.indexOf("=", start);
+			const separator = url.indexOf("=", start);
 			if (separator === -1 || separator > end) {
-				setQueryValue(data, arrayKeys, search.slice(start, end), "");
+				setQueryValue(data, arrayKeys, url.slice(start, end), "");
 			} else {
 				setQueryValue(
 					data,
 					arrayKeys,
-					search.slice(start, separator),
-					search.slice(separator + 1, end),
+					url.slice(start, separator),
+					url.slice(separator + 1, end),
 				);
 			}
 		}
@@ -96,25 +100,18 @@ const hasSchemas = (
 ): schemas is readonly StandardSchemaV1[] =>
 	schemas !== undefined && schemas.length > 0;
 
-const toSegmentValidationResult = (
-	result: StandardSchemaV1.Result<unknown>,
-): SegmentValidationResult =>
-	result.issues
-		? { data: undefined, errors: result.issues }
-		: { data: result.value, errors: noIssues };
-
 const validateStackedRequestSegment = (
 	schemas: readonly StandardSchemaV1[],
 	input: unknown,
 	index = 0,
 	merged: Record<string, unknown> = {},
 ): MaybePromise<SegmentValidationResult> => {
-	if (index === schemas.length) return { data: merged, errors: noIssues };
+	if (index === schemas.length) return { value: merged };
 
 	return mapMaybePromise(
 		validateStandardSchema(schemas[index]!, input),
 		(result) => {
-			if (result.issues) return { data: undefined, errors: result.issues };
+			if (result.issues) return result;
 			if (typeof result.value !== "object" || result.value === null) {
 				throw new Error("Stacked request schema outputs must be objects.");
 			}
@@ -131,12 +128,9 @@ const validateRequestSegment = (
 	input: unknown,
 ): MaybePromise<SegmentValidationResult> => {
 	if (!hasSchemas(schemas)) return skippedSegment;
-	if (schemas.length > 1) return validateStackedRequestSegment(schemas, input);
-
-	return mapMaybePromise(
-		validateStandardSchema(schemas[0], input),
-		toSegmentValidationResult,
-	);
+	return schemas.length > 1
+		? validateStackedRequestSegment(schemas, input)
+		: validateStandardSchema(schemas[0]!, input);
 };
 
 type RequestSegmentValues = Record<
@@ -144,32 +138,27 @@ type RequestSegmentValues = Record<
 	unknown
 >;
 
-const toValidatedRequest = ([
-	body,
-	query,
-	params,
-	headers,
-]: readonly SegmentValidationResult[]): RequestSegmentValues => {
-	if (
-		body.errors.length > 0 ||
-		query.errors.length > 0 ||
-		params.errors.length > 0 ||
-		headers.errors.length > 0
-	) {
+const toValidatedRequest = (
+	body: SegmentValidationResult,
+	query: SegmentValidationResult,
+	params: SegmentValidationResult,
+	headers: SegmentValidationResult,
+): RequestSegmentValues => {
+	if (body.issues || query.issues || params.issues || headers.issues) {
 		throw new RequestValidationFailed({
 			data: {
-				body: body.errors,
-				query: query.errors,
-				params: params.errors,
-				headers: headers.errors,
+				body: body.issues ?? noIssues,
+				query: query.issues ?? noIssues,
+				params: params.issues ?? noIssues,
+				headers: headers.issues ?? noIssues,
 			},
 		});
 	}
 	return {
-		body: body.data,
-		query: query.data,
-		params: params.data,
-		headers: headers.data,
+		body: body.value,
+		query: query.value,
+		params: params.value,
+		headers: headers.value,
 	};
 };
 
@@ -188,13 +177,13 @@ export function validateRequestHeaders(
 	return mapMaybePromise(
 		validateRequestSegment(route.request?.headers, headers),
 		(result) => {
-			if (result.errors.length === 0) return result.data;
+			if (!result.issues) return result.value;
 			throw new RequestValidationFailed({
 				data: {
 					body: noIssues,
 					query: noIssues,
 					params: noIssues,
-					headers: result.errors,
+					headers: result.issues,
 				},
 			});
 		},
@@ -212,20 +201,26 @@ export function validateRequestSegments(
 			? noRequestSegments
 			: { ...noRequestSegments, params: segments.params };
 	}
-	return mapMaybePromise(
-		allMaybePromise([
-			validateRequestSegment(requestSchemas.body, segments.body),
-			validateRequestSegment(requestSchemas.query, segments.query),
-			// Params of dynamic path segments without a schema are passed as strings.
-			hasSchemas(requestSchemas.params)
-				? validateRequestSegment(requestSchemas.params, segments.params)
-				: { data: segments.params, errors: noIssues },
-			headersValidated
-				? { data: segments.headers, errors: noIssues }
-				: validateRequestSegment(requestSchemas.headers, segments.headers),
-		]),
-		toValidatedRequest,
-	);
+	const body = validateRequestSegment(requestSchemas.body, segments.body);
+	const query = validateRequestSegment(requestSchemas.query, segments.query);
+	// Params of dynamic path segments without a schema are passed as strings.
+	const params = hasSchemas(requestSchemas.params)
+		? validateRequestSegment(requestSchemas.params, segments.params)
+		: { value: segments.params };
+	const headers = headersValidated
+		? { value: segments.headers }
+		: validateRequestSegment(requestSchemas.headers, segments.headers);
+	if (
+		body instanceof Promise ||
+		query instanceof Promise ||
+		params instanceof Promise ||
+		headers instanceof Promise
+	) {
+		return Promise.all([body, query, params, headers]).then((results) =>
+			toValidatedRequest(...results),
+		);
+	}
+	return toValidatedRequest(body, query, params, headers);
 }
 
 export const validateResponseValue = (

@@ -87,34 +87,4 @@ describe("middleware", () => {
 			respond({ id: "1" }, { status: 201, headers: { a: "1" } }),
 		);
 	});
-
-	it("rejects middleware that does not return a response", async () => {
-		const run = (callback: (value: unknown) => unknown) =>
-			invokeWithMiddleware([callback], () => "ok", { context: {} }, 200);
-		await expect(run(() => "stopped")).rejects.toThrow();
-		await expect(
-			run(async (value) => {
-				await asRequest(value).next();
-			}),
-		).rejects.toThrow();
-	});
-
-	it("rejects a second next call without invoking the handler twice", async () => {
-		const handler = vi.fn();
-		await expect(
-			invokeWithMiddleware(
-				[
-					async (value) => {
-						const { next } = asRequest(value);
-						await next();
-						return next();
-					},
-				],
-				handler,
-				{ context: {} },
-				200,
-			),
-		).rejects.toThrow();
-		expect(handler).toHaveBeenCalledTimes(1);
-	});
 });

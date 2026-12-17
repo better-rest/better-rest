@@ -57,7 +57,7 @@ export function serializeHttpResponseParts({
 	return { status, headers, body: encodeBody(value, contentType) };
 }
 
-const errorBody = ({ code, message, data }: ErrorResponse) =>
+export const errorBody = ({ code, message, data }: ErrorResponse) =>
 	data === undefined ? { code, message } : { code, message, data };
 
 export function serializeRouteErrorParts(

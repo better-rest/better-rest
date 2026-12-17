@@ -1,8 +1,4 @@
-import {
-	readRequestPathname,
-	readRequestSearch,
-	stripMountPath,
-} from "./requestUrl.ts";
+import { readRequestPathname, stripMountPath } from "./requestUrl.ts";
 
 describe("readRequestPathname", () => {
 	it("reads the path without normalizing it", () => {
@@ -17,14 +13,6 @@ describe("readRequestPathname", () => {
 		);
 		expect(readRequestPathname("http://localhost?page=2")).toBe("/");
 		expect(readRequestPathname("http://localhost")).toBe("/");
-	});
-});
-
-describe("readRequestSearch", () => {
-	it("reads the raw query without decoding it", () => {
-		expect(readRequestSearch("/users/1?a=1&b=x+y")).toBe("a=1&b=x+y");
-		expect(readRequestSearch("http://localhost?page=2")).toBe("page=2");
-		expect(readRequestSearch("/users/1")).toBe("");
 	});
 });
 

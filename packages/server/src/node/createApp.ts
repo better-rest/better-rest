@@ -125,7 +125,7 @@ export function createApp(
 				request,
 				response,
 				match?.route.definition,
-				() => Promise.resolve(serve(request, response, match)),
+				() => serve(request, response, match),
 			);
 			// An interceptor that caught an error, or skipped `next()`, may have
 			// written nothing, which would leave the request open.

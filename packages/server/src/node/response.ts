@@ -1,3 +1,4 @@
+import type { MaybePromise } from "@better-rest/core/utils";
 import type { OutgoingHttpHeaders, ServerResponse } from "node:http";
 import { pipeline } from "node:stream/promises";
 import type { HttpRouteResult } from "../pipeline/handleHttpRoute.ts";
@@ -52,12 +53,19 @@ const writeStream = async (
 	}
 };
 
-export const writeNodeResponse = async (
+// Only streams are written asynchronously.
+export const writeNodeResponse = (
 	response: ServerResponse,
 	parts: SerializedHttpResponse,
-): Promise<void> => {
-	const { status, headers, body } =
-		response.req.method === "HEAD" ? await toHeadResponse(parts) : parts;
+): MaybePromise<void> =>
+	response.req.method === "HEAD"
+		? toHeadResponse(parts).then((head) => writeParts(response, head))
+		: writeParts(response, parts);
+
+const writeParts = (
+	response: ServerResponse,
+	{ status, headers, body }: SerializedHttpResponse,
+): MaybePromise<void> => {
 	if (response.destroyed) return cancelBody(body);
 	if (body === null) {
 		response.writeHead(status, headers);
@@ -102,7 +110,7 @@ export const writeNodeResponse = async (
 export const writeNodeResult = (
 	response: ServerResponse,
 	result: HttpRouteResult | Response,
-): Promise<void> =>
+): MaybePromise<void> =>
 	writeNodeResponse(
 		response,
 		result instanceof Response

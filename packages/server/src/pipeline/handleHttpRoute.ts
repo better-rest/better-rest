@@ -58,12 +58,6 @@ const getResponseSchema = (
 	return response;
 };
 
-type DefinedResponseEnvelope = ResponseHeaderFields & {
-	status: number;
-	body?: unknown;
-	sse?: RespondOptions["sse"];
-};
-
 const contentTypeOf = (headers: Record<string, unknown> | undefined) => {
 	const contentType = headers?.["content-type"];
 	return typeof contentType === "string" ? contentType : undefined;
@@ -71,12 +65,13 @@ const contentTypeOf = (headers: Record<string, unknown> | undefined) => {
 
 const normalizeResponseResult = (
 	implementation: RuntimeImplementation,
-	result: DefinedResponseEnvelope,
+	status: number,
+	result: ResultEnvelope,
 	disableValidation: boolean,
 ): MaybePromise<RouteResult> => {
-	const schema = getResponseSchema(implementation.route, result.status);
+	const schema = getResponseSchema(implementation.route, status);
 	const withHeaders = (headers: RouteResult["headers"]) => ({
-		status: result.status,
+		status,
 		headers,
 		cookies: result.cookies,
 	});
@@ -145,7 +140,9 @@ const toImplicitBody = (
 		? { stream: body, sse }
 		: { value: body, contentType: contentTypeFor(body, contentType) };
 
-const toEnvelope = (result: unknown): RespondOptions & { body?: unknown } =>
+type ResultEnvelope = RespondOptions & { body?: unknown };
+
+const toEnvelope = (result: unknown): ResultEnvelope =>
 	isResponseEnvelope(result) ? result : { body: result };
 
 const normalizeImplicitResponse = (result: unknown): RouteResult => {
@@ -173,10 +170,12 @@ export const normalizeHandlerResult = (
 
 	// Types only allow plain bodies on routes with a single defined status, and
 	// a missing `respond()` status on its only or 200 status.
-	const { status = defaultStatus, ...result } = toEnvelope(handlerResult);
+	const envelope = toEnvelope(handlerResult);
+	const { status = defaultStatus } = envelope;
 	return normalizeResponseResult(
 		implementation,
-		{ status, ...result },
+		status,
+		envelope,
 		disableResponseValidation,
 	);
 };

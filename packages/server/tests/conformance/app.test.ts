@@ -34,6 +34,14 @@ type AppOptions = {
 const reported: unknown[] = [];
 const RateLimited = routeError("RATE_LIMITED", { status: 429 });
 
+const nextResponse = async (next: () => Response | Promise<Response>) => {
+	try {
+		return await next();
+	} catch (error) {
+		return errorResponse(error);
+	}
+};
+
 const fetchInterceptors = {
 	cors: interceptor(async ({ request, next }) => {
 		if (request.method === "OPTIONS") {
@@ -42,7 +50,7 @@ const fetchInterceptors = {
 				headers: { "access-control-allow-origin": "*" },
 			});
 		}
-		const response = await next().catch(errorResponse);
+		const response = await nextResponse(next);
 		const headers = new Headers(response.headers);
 		headers.set("access-control-allow-origin", "*");
 		return new Response(response.body, { status: response.status, headers });
@@ -54,7 +62,7 @@ const fetchInterceptors = {
 		throw new RateLimited();
 	}),
 	route: interceptor(async ({ next, route }) => {
-		const response = await next().catch(errorResponse);
+		const response = await nextResponse(next);
 		const headers = new Headers(response.headers);
 		headers.set("x-route", route?.path ?? "none");
 		return new Response(response.body, { status: response.status, headers });

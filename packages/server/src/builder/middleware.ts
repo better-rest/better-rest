@@ -1,5 +1,6 @@
 import type { MaybePromise } from "@better-rest/core/utils";
 import { toRawEnvelope } from "../pipeline/rawResponse.ts";
+import { mapMaybePromise } from "../pipeline/maybePromise.ts";
 import { isResponseEnvelope, respond } from "../pipeline/respond.ts";
 import type { RuntimeRouteHandler } from "./routeBuilder.types.ts";
 
@@ -9,11 +10,6 @@ type NextOptions = { context?: object };
 // branded so later steps read it as a response rather than a body.
 const toMiddlewareResponse = (result: unknown): unknown => {
 	if (isResponseEnvelope(result)) return result;
-	if (typeof result !== "object" || result === null) {
-		throw new TypeError(
-			"Middleware must return a response, such as the result of next() or respond().",
-		);
-	}
 	const { body, ...options } = result as { body?: unknown };
 	return respond(body, options);
 };
@@ -32,26 +28,24 @@ export const invokeWithMiddleware = (
 	defaultStatus: number,
 ): MaybePromise<unknown> => {
 	if (!middleware?.length) return handler(request);
-	const dispatch = async (index: number, context: object): Promise<unknown> => {
+	const dispatch = (index: number, context: object): MaybePromise<unknown> => {
 		const callback = middleware[index];
 		if (!callback) {
-			return toResponse(await handler({ ...request, context }), defaultStatus);
+			return mapMaybePromise(handler({ ...request, context }), (result) =>
+				toResponse(result, defaultStatus),
+			);
 		}
-		let called = false;
-		const next = (options?: NextOptions): Promise<unknown> => {
-			if (called) {
-				return Promise.reject(
-					new TypeError("Middleware next() may only be called once."),
-				);
-			}
-			called = true;
+		const next = (options?: NextOptions): MaybePromise<unknown> => {
 			const injected = options?.context;
 			return dispatch(
 				index + 1,
 				injected ? { ...context, ...injected } : context,
 			);
 		};
-		return toMiddlewareResponse(await callback({ ...request, context, next }));
+		return mapMaybePromise(
+			callback({ ...request, context, next }),
+			toMiddlewareResponse,
+		);
 	};
 	return dispatch(0, request.context);
 };

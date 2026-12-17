@@ -1,8 +1,9 @@
 import type { InterceptedRoute } from "@better-rest/core";
 import { normalizeMediaType } from "@better-rest/core/body";
+import type { MaybePromise } from "@better-rest/core/utils";
 import { asRouteError } from "../pipeline/asRouteError.ts";
-import { serializeRouteErrorParts } from "../pipeline/serializeHttpRouteResult.ts";
-import { toFetchResponse } from "./response.ts";
+import { errorBody } from "../pipeline/serializeHttpRouteResult.ts";
+import { serializeFetchResult } from "./response.ts";
 
 /**
  * A function that runs around every request a Fetch app serves, such as for
@@ -30,8 +31,8 @@ export type Interceptor = (args: {
 	 * Runs the later interceptors and the route. Pass a request to continue with
 	 * it instead, keeping its URL and method.
 	 */
-	next: (request?: Request) => Promise<Response>;
-}) => Response | Promise<Response>;
+	next: (request?: Request) => MaybePromise<Response>;
+}) => MaybePromise<Response>;
 
 /**
  * Types an interceptor, and returns it unchanged.
@@ -57,17 +58,21 @@ export const intercept = (
 	request: Request,
 	route: InterceptedRoute | undefined,
 	args: readonly unknown[],
-	handle: (request: Request) => Promise<Response>,
-): Promise<Response> => {
-	const run = async (index: number, current: Request): Promise<Response> => {
+	handle: (request: Request) => MaybePromise<Response>,
+): MaybePromise<Response> => {
+	const run = (index: number, current: Request): MaybePromise<Response> => {
 		const interceptor = interceptors[index];
 		if (!interceptor) return handle(current);
-		return interceptor({
-			request: current,
-			route,
-			args,
-			next: (next = current) => run(index + 1, next),
-		});
+		try {
+			return interceptor({
+				request: current,
+				route,
+				args,
+				next: (next = current) => run(index + 1, next),
+			});
+		} catch (error) {
+			return Promise.reject(error);
+		}
 	};
 	return run(0, request);
 };
@@ -84,7 +89,13 @@ export const intercept = (
  * createApp(routes, {
  * 	interceptors: [
  * 		cors, // receives error responses too
- * 		interceptor(({ next }) => next().catch(errorResponse)),
+ * 		interceptor(async ({ next }) => {
+ * 			try {
+ * 				return await next();
+ * 			} catch (error) {
+ * 				return errorResponse(error);
+ * 			}
+ * 		}),
  * 		onError((error) => logger.error(error)),
  * 	],
  * });
@@ -93,7 +104,14 @@ export const intercept = (
  * @see {@link https://better-rest.vercel.app/docs/server/interceptors#errors-and-order}
  */
 export function errorResponse(error: unknown): Response {
-	return toFetchResponse(serializeRouteErrorParts(asRouteError(error)));
+	const routeError = asRouteError(error);
+	const { status, headers, cookies } = routeError;
+	return serializeFetchResult({
+		status,
+		headers: headers as Record<string, unknown>,
+		cookies,
+		body: { value: errorBody(routeError), contentType: "application/json" },
+	});
 }
 
 // Wrapping a body turns it into a stream the runtime reads chunk by chunk,
@@ -128,14 +146,10 @@ export function onError(
 		args: Parameters<Interceptor>[0],
 	) => void | Promise<void>,
 ): Interceptor {
-	return async (args) => {
-		let response: Response;
-		try {
-			response = await args.next();
-		} catch (error) {
-			await callback(error, args);
-			throw error;
-		}
+	const watchEventStream = (
+		response: Response,
+		args: Parameters<Interceptor>[0],
+	): Response => {
 		// Reading `body` first would create a stream for a buffered body on Bun.
 		if (!isEventStream(response) || !response.body) return response;
 		const reader = response.body.getReader();
@@ -155,5 +169,15 @@ export function onError(
 			cancel: (reason) => reader.cancel(reason),
 		});
 		return new Response(body, response);
+	};
+	return (args) => {
+		const watch = (response: Response) => watchEventStream(response, args);
+		const response = args.next();
+		return response instanceof Promise
+			? response.then(watch, async (error) => {
+					await callback(error, args);
+					throw error;
+				})
+			: watch(response);
 	};
 }

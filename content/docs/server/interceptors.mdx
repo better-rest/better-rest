@@ -37,7 +37,7 @@ type Interceptor = (args: {
 	 * Runs the later interceptors and the route. Pass a request to continue
 	 * with it instead, keeping its URL and method.
 	 */
-	next: (request?: Request) => Promise<Response>;
+	next: (request?: Request) => Response | Promise<Response>;
 }) => Response | Promise<Response>;
 ```
 
@@ -47,7 +47,10 @@ type Interceptor = (args: {
   [static routes](/docs/route-builder#static-responses).
 - Return a `Response` without calling `next()` to answer the request
   yourself, or throw to send an error.
-- `next()` resolves when the response starts, before a streamed body is sent.
+- `next()` returns a promise only when something after the interceptor is
+  asynchronous, so use `await`. An interceptor that returns `next()` without
+  `await` keeps a synchronous route synchronous.
+- `next()` returns when the response starts, before a streamed body is sent.
 
 ## Errors and Order
 
@@ -64,10 +67,18 @@ recipes below:
 ```ts
 import { createApp, errorResponse, interceptor } from "@better-rest/server";
 
+const sendErrors = interceptor(async ({ next }) => {
+	try {
+		return await next();
+	} catch (error) {
+		return errorResponse(error);
+	}
+});
+
 createApp(router, {
 	interceptors: [
 		cors, // sees error responses, so they get CORS headers too
-		interceptor(({ next }) => next().catch(errorResponse)),
+		sendErrors,
 		report, // sees rejections
 		rateLimit, // throws
 	],
@@ -119,12 +130,21 @@ const cors = interceptor(async ({ request, next }) => {
 			},
 		});
 	}
-	const sent = await next();
-	const response = new Response(sent.body, sent);
-	response.headers.set("access-control-allow-origin", origin);
+	let response = await next();
+	try {
+		response.headers.set("access-control-allow-origin", origin);
+	} catch {
+		// The headers of a response from `fetch()` are read-only, so it's copied.
+		response = new Response(response.body, response);
+		response.headers.set("access-control-allow-origin", origin);
+	}
 	return response;
 });
 ```
+
+List it before an interceptor that turns errors into responses, such as
+`sendErrors`. Otherwise error responses have no CORS headers, and browsers hide
+them from the client.
 
 ### Rate Limit
 
@@ -185,12 +205,14 @@ const requestId = interceptor(({ response, next }) => {
 	return next();
 });
 
-const sendErrors = interceptor(({ response, next }) =>
-	next().catch((error) => {
+const sendErrors = interceptor(async ({ response, next }) => {
+	try {
+		await next();
+	} catch (error) {
 		if (response.headersSent) throw error;
-		return writeErrorResponse(response, error);
-	}),
-);
+		await writeErrorResponse(response, error);
+	}
+});
 ```
 
 - Headers set before `next()` are sent with every response, errors included.

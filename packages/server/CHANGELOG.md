@@ -1,5 +1,23 @@
 # @better-rest/server
 
+## 0.5.0
+
+### Minor Changes
+
+- 355b499: On Bun, event streams and other streamed bodies are sent faster, and so are requests to routes with a headers schema. A string sent with the `text/plain` content type now gets the runtime's own header, which includes the charset, also when the response has other headers or cookies. Bun sends an empty string without a content type.
+- f565c81: Handlers and middleware no longer receive a `signal`, and `call()` and tool calls no longer take one. A stream's generator still ends when the client disconnects. To abort other work, put the request's signal in the context, as the server-sent events docs show:
+
+```ts
+createApp(router, {
+	context: (request) => ({ signal: request.signal }),
+});
+```
+
+### Patch Changes
+
+- f565c81: Responses with headers, cookies or a custom content type, JSON responses on Node, encoded queries and event streams are handled faster. On Bun, the content type of a JSON response with headers now includes the charset, as other JSON responses do.
+- f565c81: Requests create fewer objects, which makes most routes faster on Bun.
+
 ## 0.4.0
 
 ### Minor Changes

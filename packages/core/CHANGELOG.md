@@ -1,5 +1,11 @@
 # @better-rest/core
 
+## 0.5.0
+
+### Patch Changes
+
+- f565c81: Responses with headers, cookies or a custom content type, JSON responses on Node, encoded queries and event streams are handled faster. On Bun, the content type of a JSON response with headers now includes the charset, as other JSON responses do.
+
 ## 0.4.0
 
 ### Minor Changes

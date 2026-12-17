@@ -76,7 +76,7 @@ export const compileNodeRoutes = (
 				path,
 				definition,
 				isStatic: false,
-				handle: (request, response, ...[handleOptions]) =>
+				handle: (request, response, handleOptions?: HandleOptions<object>) =>
 					dispatch(
 						implementation,
 						pathParams,

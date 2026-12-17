@@ -104,7 +104,9 @@ const callRoute = async (
 	let result: RouteResult | Response;
 	try {
 		result = await executeRoute(implementation, {
-			request: { ...segments, query, headers },
+			...segments,
+			query,
+			headers,
 			signal: signal ?? new AbortController().signal,
 			context,
 		});

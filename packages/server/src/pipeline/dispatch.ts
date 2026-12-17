@@ -27,6 +27,8 @@ import {
 	executeRoute,
 	toHttpRouteResult,
 	type HttpRouteResult,
+	type RouteRequest,
+	type RouteResult,
 } from "./handleHttpRoute.ts";
 import { MalformedRequestBody, UnsupportedMediaType } from "./errors.ts";
 import { acceptsRequestMediaType } from "./requestContentType.ts";
@@ -93,7 +95,27 @@ const createDispatch = <TRequest extends object, TTarget, TOut>(
 	reader: RequestReader<TRequest>,
 	writer: ResponseWriter<TTarget, TOut>,
 ): Dispatch<TRequest, TTarget, TOut> => {
-	const { disableRequestValidation, disableResponseValidation, sse } = options;
+	const { disableRequestValidation, sse } = options;
+
+	const write = (result: RouteResult | Response, target: TTarget) =>
+		writer.result(toHttpRouteResult(result, sse), target);
+
+	const respondTo = (
+		implementation: RuntimeImplementation,
+		request: RouteRequest,
+		headersValidated: boolean,
+		target: TTarget,
+	): MaybePromise<TOut> => {
+		const result = executeRoute(
+			implementation,
+			request,
+			options,
+			headersValidated,
+		);
+		return result instanceof Promise
+			? result.then((value) => write(value, target))
+			: write(result, target);
+	};
 
 	// The validated headers state the content types the route accepts, so they
 	// are validated before the body is decoded.
@@ -170,25 +192,33 @@ const createDispatch = <TRequest extends object, TTarget, TOut>(
 				? parseQuery(reader.url(request), implementation.queryArrayKeys)
 				: undefined;
 
-			const execute = (
-				body: unknown,
-				validHeaders: Record<string, string | undefined> | undefined,
-				headersValidated: boolean,
-			) =>
-				mapMaybePromise(
-					executeRoute(implementation, {
-						request: { params, query, headers: validHeaders, body },
-						signal,
+			const routeRequest: RouteRequest = {
+				params,
+				query,
+				headers,
+				body: undefined,
+				signal,
+				context: handleOptions?.context,
+			};
+			if (!schemas?.body) {
+				return respondTo(implementation, routeRequest, false, target);
+			}
+			return readBody(
+				implementation,
+				request,
+				headers,
+				handleOptions,
+				(body, validHeaders, headersValidated) => {
+					routeRequest.body = body;
+					routeRequest.headers = validHeaders;
+					return respondTo(
+						implementation,
+						routeRequest,
 						headersValidated,
-						context: handleOptions?.context,
-						disableRequestValidation,
-						disableResponseValidation,
-					}),
-					(result) => writer.result(toHttpRouteResult(result, sse), target),
-				);
-
-			if (!schemas?.body) return execute(undefined, headers, false);
-			return readBody(implementation, request, headers, handleOptions, execute);
+						target,
+					);
+				},
+			);
 		} catch (error) {
 			return Promise.reject(error);
 		}

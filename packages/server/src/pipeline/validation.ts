@@ -144,40 +144,29 @@ const validateRequestSegment = (
 		: validateStandardSchema(schemas[0]!, input);
 };
 
-type RequestSegmentValues = Record<
-	"body" | "query" | "params" | "headers",
-	unknown
->;
-
-const toValidatedRequest = (
+// A segment without a result keeps its value.
+const applyValidated = (
+	segments: RequestSegments,
 	body: SegmentValidationResult,
 	query: SegmentValidationResult,
-	params: SegmentValidationResult,
-	headers: SegmentValidationResult,
-): RequestSegmentValues => {
-	if (body.issues || query.issues || params.issues || headers.issues) {
+	params: SegmentValidationResult | undefined,
+	headers: SegmentValidationResult | undefined,
+): RequestSegments => {
+	if (body.issues || query.issues || params?.issues || headers?.issues) {
 		throw new RequestValidationFailed({
 			data: {
 				body: body.issues ?? noIssues,
 				query: query.issues ?? noIssues,
-				params: params.issues ?? noIssues,
-				headers: headers.issues ?? noIssues,
+				params: params?.issues ?? noIssues,
+				headers: headers?.issues ?? noIssues,
 			},
 		});
 	}
-	return {
-		body: body.value,
-		query: query.value,
-		params: params.value,
-		headers: headers.value,
-	};
-};
-
-const noRequestSegments: RequestSegmentValues = {
-	body: undefined,
-	query: undefined,
-	params: undefined,
-	headers: undefined,
+	segments.body = body.value;
+	segments.query = query.value as RequestSegments["query"];
+	if (params) segments.params = params.value;
+	if (headers) segments.headers = headers.value as RequestSegments["headers"];
+	return segments;
 };
 
 // Runs before the body is decoded, since the headers declare its content type.
@@ -201,26 +190,22 @@ export function validateRequestHeaders(
 	);
 }
 
+// Replaces the segments with their validated values, in the object it's given.
 export function validateRequestSegments(
 	route: RouteDefinition,
 	segments: RequestSegments,
 	headersValidated = false,
-): MaybePromise<RequestSegmentValues> {
-	const requestSchemas = route.request;
-	if (!requestSchemas) {
-		return segments.params === undefined
-			? noRequestSegments
-			: { ...noRequestSegments, params: segments.params };
-	}
-	const body = validateRequestSegment(requestSchemas.body, segments.body);
-	const query = validateRequestSegment(requestSchemas.query, segments.query);
+): MaybePromise<RequestSegments> {
+	const schemas = route.request;
+	const body = validateRequestSegment(schemas?.body, segments.body);
+	const query = validateRequestSegment(schemas?.query, segments.query);
 	// Params of dynamic path segments without a schema are passed as strings.
-	const params = hasSchemas(requestSchemas.params)
-		? validateRequestSegment(requestSchemas.params, segments.params)
-		: { value: segments.params };
+	const params = hasSchemas(schemas?.params)
+		? validateRequestSegment(schemas.params, segments.params)
+		: undefined;
 	const headers = headersValidated
-		? { value: segments.headers }
-		: validateRequestSegment(requestSchemas.headers, segments.headers);
+		? undefined
+		: validateRequestSegment(schemas?.headers, segments.headers);
 	if (
 		body instanceof Promise ||
 		query instanceof Promise ||
@@ -228,11 +213,19 @@ export function validateRequestSegments(
 		headers instanceof Promise
 	) {
 		return Promise.all([body, query, params, headers]).then((results) =>
-			toValidatedRequest(...results),
+			applyValidated(segments, ...results),
 		);
 	}
-	return toValidatedRequest(body, query, params, headers);
+	return applyValidated(segments, body, query, params, headers);
 }
+
+const checkResponseValue = (
+	result: SegmentValidationResult,
+	location: ResponseValidationLocation,
+) => {
+	if (result.issues) throw responseValidationFailed(location, result.issues);
+	return result.value;
+};
 
 export const validateResponseValue = (
 	schema: StandardSchemaV1 | undefined,
@@ -240,13 +233,10 @@ export const validateResponseValue = (
 	location: Exclude<ResponseValidationLocation, "headers">,
 ): MaybePromise<unknown> => {
 	if (!schema) return value;
-
-	return mapMaybePromise(validateStandardSchema(schema, value), (result) => {
-		if (result.issues) {
-			throw responseValidationFailed(location, result.issues);
-		}
-		return result.value;
-	});
+	const result = validateStandardSchema(schema, value);
+	return result instanceof Promise
+		? result.then((validated) => checkResponseValue(validated, location))
+		: checkResponseValue(result, location);
 };
 
 // A response without a headers schema declares no contract for its headers, so
@@ -256,16 +246,12 @@ export const validateResponseHeaders = (
 	headers: Record<string, unknown> | undefined,
 ): MaybePromise<Record<string, unknown> | undefined> => {
 	if (!schema) return headers;
-
-	return mapMaybePromise(
-		validateStandardSchema(schema, headers ?? {}),
-		(result) => {
-			if (result.issues) {
-				throw responseValidationFailed("headers", result.issues);
-			}
-			return result.value;
-		},
-	);
+	const result = validateStandardSchema(schema, headers ?? {});
+	return (
+		result instanceof Promise
+			? result.then((validated) => checkResponseValue(validated, "headers"))
+			: checkResponseValue(result, "headers")
+	) as MaybePromise<Record<string, unknown> | undefined>;
 };
 
 export async function* validateResponseStreamChunks(

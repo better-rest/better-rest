@@ -130,12 +130,21 @@ const cors = interceptor(async ({ request, next }) => {
 			},
 		});
 	}
-	const sent = await next();
-	const response = new Response(sent.body, sent);
-	response.headers.set("access-control-allow-origin", origin);
+	let response = await next();
+	try {
+		response.headers.set("access-control-allow-origin", origin);
+	} catch {
+		// The headers of a response from `fetch()` are read-only, so it's copied.
+		response = new Response(response.body, response);
+		response.headers.set("access-control-allow-origin", origin);
+	}
 	return response;
 });
 ```
+
+List it before an interceptor that turns errors into responses, such as
+`sendErrors`. Otherwise error responses have no CORS headers, and browsers hide
+them from the client.
 
 ### Rate Limit
 

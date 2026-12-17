@@ -38,6 +38,10 @@ The `ready` and `stream` cases serve a small JSON body and a three-event
 stream behind each interceptor stack in `runtime/interceptors.ts`, such as
 `ready / onError`. `none` is their baseline.
 
+The `variant` cases each miss an optimization that a plain response or request
+gets, such as a JSON response with a header. Compare them with the plain case,
+such as `ready / none`, to find slow fallbacks.
+
 Pass case names, or parts of them, to run only those cases:
 
 ```sh
@@ -70,4 +74,4 @@ BENCH_PROFILE=1 pnpm bench:http "ready / onError"
 ```
 
 It prints req/s and the server memory before and after each case. A full run
-takes about five minutes. Compare runs on the same machine only.
+takes about eight minutes. Compare runs on the same machine only.

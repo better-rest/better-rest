@@ -128,11 +128,14 @@ export function createApp(
 		const { route, params } = match;
 		if (route.staticResponse) return route.handle(request);
 		// The matched params are passed on, so they are not parsed again.
-		const handleRoute = (values: object | undefined) =>
-			route.handle(request, { context: values, params });
-		return typeof context === "function"
-			? (async () => handleRoute(await context(request, ...args)))()
-			: handleRoute(context);
+		if (typeof context !== "function") {
+			return route.handle(request, { context, params });
+		}
+		return (async () =>
+			route.handle(request, {
+				context: await context(request, ...args),
+				params,
+			}))();
 	};
 
 	// Interceptors and a route that all respond synchronously are sent without a
@@ -170,9 +173,9 @@ export function createApp(
 		const methods = (routes[path] ??= {
 			OPTIONS: (request, ...args) => run(request, args, undefined),
 		});
+		const match: Match = { route };
 		methods[route.method] =
-			route.staticResponse ??
-			((request, ...args) => run(request, args, { route }));
+			route.staticResponse ?? ((request, ...args) => run(request, args, match));
 	}
 
 	return {

@@ -27,6 +27,8 @@ import {
 	executeRoute,
 	toHttpRouteResult,
 	type HttpRouteResult,
+	type RouteRequest,
+	type RouteResult,
 } from "./handleHttpRoute.ts";
 import { MalformedRequestBody, UnsupportedMediaType } from "./errors.ts";
 import { acceptsRequestMediaType } from "./requestContentType.ts";
@@ -34,19 +36,23 @@ import type { SerializedHttpResponse } from "./serializeHttpRouteResult.ts";
 import { prepareStaticResponse } from "./staticResponse.ts";
 import { parseQuery, validateRequestHeaders } from "./validation.ts";
 
-// Request headers schemas see the normalized media type. The headers are copied, since Node's are the request's own.
-const withNormalizedContentType = (
-	headers: Record<string, string | undefined>,
+// Request headers schemas see the normalized media type.
+const readHeaders = <TRequest>(
+	reader: RequestReader<TRequest>,
+	request: TRequest,
 ): Record<string, string | undefined> => {
+	const headers = reader.headers(request);
 	const contentType = headers["content-type"];
-	return contentType === undefined
-		? headers
-		: { ...headers, "content-type": normalizeMediaType(contentType) };
+	if (contentType !== undefined) {
+		headers["content-type"] = normalizeMediaType(contentType);
+	}
+	return headers;
 };
 
 export type RequestReader<TRequest> = {
 	url: (request: TRequest) => string;
 	contentType: (request: TRequest) => string;
+	// Returns a new object, which the dispatch changes.
 	headers: (request: TRequest) => Record<string, string>;
 	// Throws when the body was already read, such as by a body parser.
 	body: (request: TRequest, contentType: string) => IncomingBody;
@@ -67,7 +73,6 @@ export type Dispatch<TRequest, TTarget, TOut> = (
 	pathParams: PathParams,
 	request: TRequest,
 	target: TTarget,
-	signal: AbortSignal,
 	options: HandleOptions<object> | undefined,
 ) => MaybePromise<TOut>;
 
@@ -89,7 +94,27 @@ const createDispatch = <TRequest extends object, TTarget, TOut>(
 	reader: RequestReader<TRequest>,
 	writer: ResponseWriter<TTarget, TOut>,
 ): Dispatch<TRequest, TTarget, TOut> => {
-	const { disableRequestValidation, disableResponseValidation, sse } = options;
+	const { disableRequestValidation, sse } = options;
+
+	const write = (result: RouteResult | Response, target: TTarget) =>
+		writer.result(toHttpRouteResult(result, sse), target);
+
+	const respondTo = (
+		implementation: RuntimeImplementation,
+		request: RouteRequest,
+		headersValidated: boolean,
+		target: TTarget,
+	): MaybePromise<TOut> => {
+		const result = executeRoute(
+			implementation,
+			request,
+			options,
+			headersValidated,
+		);
+		return result instanceof Promise
+			? result.then((value) => write(value, target))
+			: write(result, target);
+	};
 
 	// The validated headers state the content types the route accepts, so they
 	// are validated before the body is decoded.
@@ -134,14 +159,7 @@ const createDispatch = <TRequest extends object, TTarget, TOut>(
 		});
 	};
 
-	return (
-		implementation,
-		pathParams,
-		request,
-		target,
-		signal,
-		handleOptions,
-	) => {
+	return (implementation, pathParams, request, target, handleOptions) => {
 		// Errors reject instead of being thrown, so callers handle a value or a
 		// promise, and V8 doesn't unwind them through the callers.
 		try {
@@ -160,31 +178,38 @@ const createDispatch = <TRequest extends object, TTarget, TOut>(
 			}
 
 			const headers = schemas?.headers?.length
-				? withNormalizedContentType(reader.headers(request))
+				? readHeaders(reader, request)
 				: undefined;
 			const query = schemas?.query?.length
 				? parseQuery(reader.url(request), implementation.queryArrayKeys)
 				: undefined;
 
-			const execute = (
-				body: unknown,
-				validHeaders: Record<string, string | undefined> | undefined,
-				headersValidated: boolean,
-			) =>
-				mapMaybePromise(
-					executeRoute(implementation, {
-						request: { params, query, headers: validHeaders, body },
-						signal,
+			const routeRequest: RouteRequest = {
+				params,
+				query,
+				headers,
+				body: undefined,
+				context: handleOptions?.context,
+			};
+			if (!schemas?.body) {
+				return respondTo(implementation, routeRequest, false, target);
+			}
+			return readBody(
+				implementation,
+				request,
+				headers,
+				handleOptions,
+				(body, validHeaders, headersValidated) => {
+					routeRequest.body = body;
+					routeRequest.headers = validHeaders;
+					return respondTo(
+						implementation,
+						routeRequest,
 						headersValidated,
-						context: handleOptions?.context,
-						disableRequestValidation,
-						disableResponseValidation,
-					}),
-					(result) => writer.result(toHttpRouteResult(result, sse), target),
-				);
-
-			if (!schemas?.body) return execute(undefined, headers, false);
-			return readBody(implementation, request, headers, handleOptions, execute);
+						target,
+					);
+				},
+			);
 		} catch (error) {
 			return Promise.reject(error);
 		}

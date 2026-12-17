@@ -56,8 +56,7 @@ describe("routeBuilder types", () => {
 	});
 
 	it("passes handler fields and context through middleware to the handler", () => {
-		const middleware = fieldRoute.middleware(({ signal, context, next }) => {
-			expectTypeOf(signal).toEqualTypeOf<AbortSignal>();
+		const middleware = fieldRoute.middleware(({ context, next }) => {
 			expectTypeOf(context.requestId).toEqualTypeOf<string>();
 			return next();
 		});
@@ -69,8 +68,7 @@ describe("routeBuilder types", () => {
 				expectTypeOf(params).toEqualTypeOf<{ id: string }>();
 				return next({ context: { itemId: params.id } });
 			})
-			.handler(({ signal, context }) => {
-				expectTypeOf(signal).toEqualTypeOf<AbortSignal>();
+			.handler(({ context }) => {
 				expectTypeOf(context.itemId).toEqualTypeOf<string>();
 				return context.requestId;
 			});

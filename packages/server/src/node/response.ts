@@ -23,11 +23,9 @@ const writeBytes = (
 	headers: OutgoingHttpHeaders,
 	bytes: string | Uint8Array,
 ) => {
-	response.writeHead(status, {
-		...headers,
-		"content-length":
-			typeof bytes === "string" ? Buffer.byteLength(bytes) : bytes.byteLength,
-	});
+	headers["content-length"] =
+		typeof bytes === "string" ? Buffer.byteLength(bytes) : bytes.byteLength;
+	response.writeHead(status, headers);
 	response.end(bytes);
 };
 

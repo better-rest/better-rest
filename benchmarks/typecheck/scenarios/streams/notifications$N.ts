@@ -8,8 +8,8 @@ const notification = z.object({
 });
 
 export const notifications$N = {
-	inferred: route.get("/notifications$N").handler(async function* ({ signal }) {
-		for (let id = 0; id < 3 && !signal.aborted; id++)
+	inferred: route.get("/notifications$N").handler(async function* () {
+		for (let id = 0; id < 3; id++)
 			yield {
 				id: String(id),
 				message: "Ada liked your post",

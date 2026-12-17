@@ -304,7 +304,6 @@ type ServerRequest = {
     params: {
         id: string;
     };
-    signal: AbortSignal;
     route: {
         readonly method: "GET";
         readonly path: "/posts/:id";

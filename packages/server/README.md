@@ -96,9 +96,9 @@ as Zod, Valibot or ArkType. An invalid request gets a `400`. Params, query and
 headers arrive as strings, so their schemas coerce.
 
 A handler receives the validated `params`, `query`, `headers` and `body`, the
-`context`, the `route` with its metadata, the defined `errors`, `respond()` for
-statuses, headers and cookies, and a `signal` that aborts when the client
-disconnects. To read the native `Request`, put it in the context.
+`context`, the `route` with its metadata, the defined `errors`, and `respond()`
+for statuses, headers and cookies. To read the native `Request`, put it in the
+context.
 
 [Validation](https://better-rest.vercel.app/docs/http-behavior/validation) and
 [Handler Arguments](https://better-rest.vercel.app/docs/route-builder#handler-arguments)
@@ -450,9 +450,8 @@ const router = {
 	notifications: route
 		.get("/notifications")
 		.response(sse(z.object({ message: z.string() }))) // optional, validates each event
-		.handler(async function* ({ signal }) {
+		.handler(async function* () {
 			for (const [i, message] of messages.entries()) {
-				if (signal.aborted) break;
 				yield sseEvent({ message }, { id: String(i) });
 			}
 		}),
@@ -860,7 +859,7 @@ const mcp = createMcpHandler(() => {
 				inputSchema: fromJsonSchema<Record<string, unknown>>(inputSchema),
 				...(outputSchema && { outputSchema: fromJsonSchema(outputSchema) }),
 			},
-			(args, { mcpReq }) => call(args, { signal: mcpReq.signal }),
+			(args) => call(args),
 		);
 	}
 	return server;

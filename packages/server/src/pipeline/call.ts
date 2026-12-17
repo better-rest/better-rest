@@ -23,16 +23,13 @@ import { toSseEvent } from "./sse.ts";
 
 /**
  * What `call()` takes: the request of a client call, plus the route's initial
- * `context` and a `signal`.
+ * `context`.
  *
  * @see {@link https://better-rest.vercel.app/docs/client/local-calls}
  */
 export type CallInput<TRoute extends ImplementedRoute> = Merge<
 	InferClientRequest<TRoute> &
-		ContextOption<InitialContextOf<TRoute["~betterrest"]>> & {
-			/** Passed to the handler. Never aborts by default. */
-			signal?: AbortSignal;
-		}
+		ContextOption<InitialContextOf<TRoute["~betterrest"]>>
 >;
 
 type CallArgs<TRoute extends ImplementedRoute> =
@@ -87,25 +84,22 @@ const toClientError = (route: RouteDefinition, error: RouteError) => {
 
 const callRoute = async (
 	route: ImplementedRoute,
-	input: { context?: object; signal?: AbortSignal } | undefined,
+	input: { context?: object } | undefined,
 ) => {
 	const implementation = toRuntimeImplementation(route["~betterrest"]);
 	// Over HTTP, a defined query and headers are at least `{}`.
 	const {
 		context,
-		signal,
 		query = {},
 		headers = {},
 		...segments
-	} = (input ?? {}) as RequestSegments & {
-		context?: object;
-		signal?: AbortSignal;
-	};
+	} = (input ?? {}) as RequestSegments & { context?: object };
 	let result: RouteResult | Response;
 	try {
 		result = await executeRoute(implementation, {
-			request: { ...segments, query, headers },
-			signal: signal ?? new AbortController().signal,
+			...segments,
+			query,
+			headers,
 			context,
 		});
 	} catch (error) {
@@ -134,6 +128,6 @@ export function call<TRoute extends ImplementedRoute>(
 ): CallResult<TRoute> {
 	return callRoute(
 		route,
-		input as { context?: object; signal?: AbortSignal } | undefined,
+		input as { context?: object } | undefined,
 	) as CallResult<TRoute>;
 }

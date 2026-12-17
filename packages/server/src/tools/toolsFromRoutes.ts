@@ -99,10 +99,7 @@ export type ToolResult = {
  * @see {@link https://better-rest.vercel.app/docs/tooling/mcp-tools#serve-over-mcp}
  */
 export type ToolCallOptions<TContext extends object = EmptyObject> =
-	ContextOption<TContext> & {
-		/** Aborts the call, such as when the MCP client cancels it. */
-		signal?: AbortSignal;
-	};
+	ContextOption<TContext>;
 
 /**
  * A tool: its definition and a function that calls it.
@@ -307,7 +304,6 @@ const createCall =
 			const result = await call(route, {
 				...request,
 				context: options.context,
-				signal: options.signal,
 			} as never);
 			return toToolResult(result.body);
 		} catch (error) {

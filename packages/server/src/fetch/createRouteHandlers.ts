@@ -154,13 +154,12 @@ export const compileFetchRoutes = (
 				method,
 				path,
 				definition,
-				handle: (request, ...[handleOptions]) =>
+				handle: (request, handleOptions?: HandleOptions<object>) =>
 					dispatch(
 						implementation,
 						pathParams,
 						request,
 						undefined,
-						request.signal,
 						handleOptions,
 					),
 			};

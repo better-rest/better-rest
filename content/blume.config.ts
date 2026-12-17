@@ -14,13 +14,30 @@ const benchmarks = await loadBenchmarks();
 
 export default defineConfig({
 	title: "better-rest",
-	description: "Type-safe REST APIs, for developers and agents",
+	description:
+		"Type-safe REST APIs for TypeScript. Write a route once, and it's a validated endpoint, a typed client call, an OpenAPI operation and a tool for agents.",
 	logo: {
 		image: "/icon.svg",
 		text: "better-rest",
 	},
 	deployment: vercel({ site: "https://better-rest.vercel.app" }),
 	agents: {
+		// The "details" block of llms.txt: what better-rest provides and when to
+		// use it. The llms.txt spec allows no headings here.
+		llmsTxt: {
+			details: [
+				"better-rest is an open-source (MIT) TypeScript framework for REST APIs. A route declares its method, path and schemas for params, query, headers, body and responses, with Zod, Valibot, ArkType or any Standard Schema library. From the same routes you get a validated HTTP server, a typed fetch client with no code generation, TanStack Query options, an OpenAPI document, and tools for MCP servers and agent SDKs.",
+				"Reach for better-rest when:",
+				[
+					"- A TypeScript frontend or service calls a TypeScript backend, and both should share types over plain REST rather than an RPC protocol.",
+					"- The API needs a public REST interface and an OpenAPI document from the same code as its typed client.",
+					"- You want to write routes first and infer the client from them, or share a contract between the server and its clients.",
+					"- The API runs on Bun, Node.js, Deno or Cloudflare Workers, on its own or inside a framework such as Hono, Express or Fastify.",
+					"- Speed and size matter: it keeps up with the fastest frameworks on Bun and Node, with zero dependencies and a server bundle of about 8 KB gzipped.",
+				].join("\n"),
+				"Install it with `npm i @better-rest/core @better-rest/server zod`, then follow the [Quickstart](https://better-rest.vercel.app/docs/quickstart). The [Cheatsheet](https://better-rest.vercel.app/docs/cheatsheet) shows each common task as a complete example.",
+			].join("\n\n"),
+		},
 		mcp: {
 			enabled: true,
 			route: "/mcp",

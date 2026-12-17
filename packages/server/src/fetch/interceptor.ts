@@ -2,8 +2,8 @@ import type { InterceptedRoute } from "@better-rest/core";
 import { normalizeMediaType } from "@better-rest/core/body";
 import type { MaybePromise } from "@better-rest/core/utils";
 import { asRouteError } from "../pipeline/asRouteError.ts";
-import { serializeRouteErrorParts } from "../pipeline/serializeHttpRouteResult.ts";
-import { toFetchResponse } from "./response.ts";
+import { errorBody } from "../pipeline/serializeHttpRouteResult.ts";
+import { serializeFetchResult } from "./response.ts";
 
 /**
  * A function that runs around every request a Fetch app serves, such as for
@@ -104,7 +104,14 @@ export const intercept = (
  * @see {@link https://better-rest.vercel.app/docs/server/interceptors#errors-and-order}
  */
 export function errorResponse(error: unknown): Response {
-	return toFetchResponse(serializeRouteErrorParts(asRouteError(error)));
+	const routeError = asRouteError(error);
+	const { status, headers, cookies } = routeError;
+	return serializeFetchResult({
+		status,
+		headers: headers as Record<string, unknown>,
+		cookies,
+		body: { value: errorBody(routeError), contentType: "application/json" },
+	});
 }
 
 // Wrapping a body turns it into a stream the runtime reads chunk by chunk,

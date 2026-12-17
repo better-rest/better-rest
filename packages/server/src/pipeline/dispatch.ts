@@ -34,19 +34,23 @@ import type { SerializedHttpResponse } from "./serializeHttpRouteResult.ts";
 import { prepareStaticResponse } from "./staticResponse.ts";
 import { parseQuery, validateRequestHeaders } from "./validation.ts";
 
-// Request headers schemas see the normalized media type. The headers are copied, since Node's are the request's own.
-const withNormalizedContentType = (
-	headers: Record<string, string | undefined>,
+// Request headers schemas see the normalized media type.
+const readHeaders = <TRequest>(
+	reader: RequestReader<TRequest>,
+	request: TRequest,
 ): Record<string, string | undefined> => {
+	const headers = reader.headers(request);
 	const contentType = headers["content-type"];
-	return contentType === undefined
-		? headers
-		: { ...headers, "content-type": normalizeMediaType(contentType) };
+	if (contentType !== undefined) {
+		headers["content-type"] = normalizeMediaType(contentType);
+	}
+	return headers;
 };
 
 export type RequestReader<TRequest> = {
 	url: (request: TRequest) => string;
 	contentType: (request: TRequest) => string;
+	// Returns a new object, which the dispatch changes.
 	headers: (request: TRequest) => Record<string, string>;
 	// Throws when the body was already read, such as by a body parser.
 	body: (request: TRequest, contentType: string) => IncomingBody;
@@ -160,7 +164,7 @@ const createDispatch = <TRequest extends object, TTarget, TOut>(
 			}
 
 			const headers = schemas?.headers?.length
-				? withNormalizedContentType(reader.headers(request))
+				? readHeaders(reader, request)
 				: undefined;
 			const query = schemas?.query?.length
 				? parseQuery(reader.url(request), implementation.queryArrayKeys)

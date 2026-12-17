@@ -51,17 +51,13 @@ export type SseOptions = {
 };
 
 const formatSseEvent = (value: unknown) => {
-	const event = toSseEvent(value);
-	return [
-		event.id === undefined ? undefined : `id: ${event.id}`,
-		event.event === undefined ? undefined : `event: ${event.event}`,
-		event.retry === undefined ? undefined : `retry: ${event.retry}`,
-		`data: ${serializeData(event.data)}`,
-		"",
-		"",
-	]
-		.filter((line) => line !== undefined)
-		.join("\n");
+	if (!isSseServerEvent(value)) return `data: ${serializeData(value)}\n\n`;
+	const { id, event, retry, data } = value;
+	let frame = "";
+	if (id !== undefined) frame += `id: ${id}\n`;
+	if (event !== undefined) frame += `event: ${event}\n`;
+	if (retry !== undefined) frame += `retry: ${retry}\n`;
+	return `${frame}data: ${serializeData(data)}\n\n`;
 };
 
 async function* withKeepAlive(

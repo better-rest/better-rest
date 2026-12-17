@@ -1,4 +1,4 @@
-import { createApp, respond, route, type } from "@better-rest/server";
+import { createApp, respond, route, sseEvent, type } from "@better-rest/server";
 import * as z from "zod";
 import { fetchStacks, stackName } from "./interceptors.ts";
 
@@ -8,6 +8,8 @@ const post = z.object({
 	published: z.boolean(),
 	tags: z.array(z.string()),
 });
+
+const cookies = ["session=abc; HttpOnly", "theme=dark"];
 
 const posts = new Map<string, z.infer<typeof post>>();
 
@@ -65,6 +67,61 @@ export const routes = {
 			if (!stored) throw errors.POST_NOT_FOUND({ data: { id: params.id } });
 			return stored;
 		}),
+	// Each of these misses an optimization that the plain response gets.
+	textHeader: route.get("/text/header").handler(() =>
+		respond("Hello, World!", {
+			headers: { "content-type": "text/plain", "x-powered-by": "benchmark" },
+		}),
+	),
+	textCookies: route.get("/text/cookies").handler(() =>
+		respond("Hello, World!", {
+			headers: { "content-type": "text/plain" },
+			cookies,
+		}),
+	),
+	textEmpty: route
+		.get("/text/empty")
+		.handler(() => respond("", { headers: { "content-type": "text/plain" } })),
+	html: route
+		.get("/html")
+		.handler(() =>
+			respond("<p>Hello</p>", { headers: { "content-type": "text/html" } }),
+		),
+	jsonHeader: route
+		.get("/json/header")
+		.handler(() => respond({ ok: true }, { headers: { etag: '"1"' } })),
+	jsonCookies: route
+		.get("/json/cookies")
+		.handler(() => respond({ ok: true }, { cookies })),
+	problemJson: route
+		.get("/json/problem")
+		.handler(() =>
+			respond(
+				{ ok: true },
+				{ headers: { "content-type": "application/problem+json" } },
+			),
+		),
+	noContent: route
+		.get("/no-content")
+		.handler(() =>
+			respond(undefined, { status: 204, headers: { etag: '"1"' } }),
+		),
+	errorHeader: route
+		.get("/error/header")
+		.error("RATE_LIMITED", {
+			status: 429,
+			headers: type<{ "retry-after": string }>(),
+		})
+		.handler(({ errors }): string => {
+			throw errors.RATE_LIMITED({ headers: { "retry-after": "1" } });
+		}),
+	namedEvents: route.get("/stream/named").handler(async function* () {
+		for (let id = 1; id <= 3; id++)
+			yield sseEvent(
+				{ id, title: `Post ${id}`, body: "Hello" },
+				{ id: String(id), event: "post" },
+			);
+	}),
 };
 
 const interceptors = fetchStacks[stackName];

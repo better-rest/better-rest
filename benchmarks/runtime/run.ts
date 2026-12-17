@@ -33,6 +33,20 @@ const allCases: Record<string, Case> = {
 		],
 	},
 	error: { args: [`${base}/posts/1`], status: "4xx" },
+	"variant / text + header": { args: [`${base}/text/header`] },
+	"variant / text + cookies": { args: [`${base}/text/cookies`] },
+	"variant / text empty": { args: [`${base}/text/empty`] },
+	"variant / html": { args: [`${base}/html`] },
+	"variant / json + header": { args: [`${base}/json/header`] },
+	"variant / json + cookies": { args: [`${base}/json/cookies`] },
+	"variant / problem json": { args: [`${base}/json/problem`] },
+	"variant / no content": { args: [`${base}/no-content`] },
+	"variant / error + header": {
+		args: [`${base}/error/header`],
+		status: "4xx",
+	},
+	"variant / encoded query": { args: [`${base}/id/1?name=bun%20js`] },
+	"variant / named events": { args: [`${base}/stream/named`] },
 	...Object.fromEntries(
 		Object.keys(fetchStacks).flatMap((stack) => [
 			[`ready / ${stack}`, { args: [`${base}/ready`], stack }],

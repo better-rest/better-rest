@@ -1,11 +1,14 @@
-import { isAsyncIterable } from "@better-rest/core/body";
+import {
+	encodeBody,
+	isAsyncIterable,
+	isJsonBody,
+} from "@better-rest/core/body";
 import type { MaybePromise } from "@better-rest/core/utils";
 import type { HttpRouteResult } from "../pipeline/handleHttpRoute.ts";
 import { cancelBody } from "../pipeline/headResponse.ts";
 import { mapMaybePromise } from "../pipeline/maybePromise.ts";
 import {
 	serializeHttpResponseParts,
-	type ResponseHeaders,
 	type SerializedHttpResponse,
 } from "../pipeline/serializeHttpRouteResult.ts";
 
@@ -24,25 +27,26 @@ const toBodyInit = (value: unknown) =>
 		? ReadableStream.from(encodeChunks(value))
 		: value) as ConstructorParameters<typeof Response>[0];
 
-const toFetchHeaders = (values: ResponseHeaders) => {
-	const headers = new Headers();
-	for (const name in values) {
-		const value = values[name]!;
-		if (typeof value === "string") headers.set(name, value);
-		else for (const item of value) headers.append(name, item);
-	}
-	return headers;
-};
+// Setting headers on a `Response` costs less than creating it with them, on Bun
+// and Node. Bun is also faster without options.
+const createResponse = (
+	body: ConstructorParameters<typeof Response>[0],
+	status: number,
+) => (status === 200 ? new Response(body) : new Response(body, { status }));
 
 export const toFetchResponse = ({
 	status,
-	headers,
+	headers: values,
 	body,
-}: SerializedHttpResponse): Response =>
-	new Response(body === null ? null : toBodyInit(body), {
-		status,
-		headers: toFetchHeaders(headers),
-	});
+}: SerializedHttpResponse): Response => {
+	const response = createResponse(toBodyInit(body), status);
+	for (const name in values) {
+		const value = values[name]!;
+		if (typeof value === "string") response.headers.set(name, value);
+		else for (const item of value) response.headers.append(name, item);
+	}
+	return response;
+};
 
 const isEmpty = (headers: HttpRouteResult["headers"]) => {
 	for (const _ in headers) return false;
@@ -54,43 +58,74 @@ const isOnlyContentType = (headers: HttpRouteResult["headers"]) => {
 	return true;
 };
 
-export const serializeFetchResult = (
-	result: HttpRouteResult | Response,
+// Faster than `JSON.stringify` on Bun, but slower on Node.
+const hasFastResponseJson = "Bun" in globalThis;
+
+const createBodyResponse = (
+	{ value, contentType }: { value: unknown; contentType: string },
+	{ status, headers, cookies }: HttpRouteResult,
 ): Response => {
-	if (result instanceof Response) return result;
-	// `Response.json` serializes faster than `JSON.stringify`, but only without
-	// headers to set.
-	if (
-		result.body &&
-		"value" in result.body &&
-		isEmpty(result.headers) &&
-		!result.cookies?.length &&
-		result.body.contentType === "application/json" &&
-		// A JSON file is sent as it is.
-		!(result.body.value instanceof Blob)
-	) {
-		// Bun serializes faster without options.
-		return result.status === 200
-			? Response.json(result.body.value)
-			: Response.json(result.body.value, { status: result.status });
-	}
 	// The runtime adds `text/plain` to a string itself, which is faster on Bun.
 	// Bun adds it when it sends the response, so `headers` doesn't have it, and
 	// doesn't add it to an empty string.
 	if (
-		result.body &&
-		"value" in result.body &&
-		typeof result.body.value === "string" &&
-		result.body.value !== "" &&
-		result.body.contentType === "text/plain" &&
-		!result.cookies?.length &&
-		isOnlyContentType(result.headers)
+		typeof value === "string" &&
+		value !== "" &&
+		contentType === "text/plain" &&
+		!cookies?.length &&
+		isOnlyContentType(headers)
 	) {
-		return result.status === 200
-			? new Response(result.body.value)
-			: new Response(result.body.value, { status: result.status });
+		return createResponse(value, status);
 	}
-	return toFetchResponse(serializeHttpResponseParts(result));
+	if (
+		hasFastResponseJson &&
+		// Without headers, the type is `application/json` only for values sent
+		// as JSON, except a JSON file.
+		(isEmpty(headers) && contentType === "application/json"
+			? !(value instanceof Blob)
+			: isJsonBody(value, contentType))
+	) {
+		const response =
+			status === 200 ? Response.json(value) : Response.json(value, { status });
+		if (contentType !== "application/json") {
+			response.headers.set("content-type", contentType);
+		}
+		return response;
+	}
+	const response = createResponse(
+		toBodyInit(encodeBody(value, contentType)),
+		status,
+	);
+	// The runtime sets the type of `FormData`, with the boundary it generates.
+	if (!(value instanceof FormData)) {
+		response.headers.set("content-type", contentType);
+	}
+	return response;
+};
+
+export const serializeFetchResult = (
+	result: HttpRouteResult | Response,
+): Response => {
+	if (result instanceof Response) return result;
+	const { status, headers, cookies, body } = result;
+	if (body && "events" in body) {
+		return toFetchResponse(serializeHttpResponseParts(result));
+	}
+	const response = body
+		? createBodyResponse(body, result)
+		: createResponse(null, status);
+	for (const name in headers) {
+		const value = headers[name];
+		// The body's content type is already set.
+		if (value === undefined || (body && name === "content-type")) continue;
+		response.headers.set(name, String(value));
+	}
+	cookies?.forEach((cookie, index) => {
+		// The first replaces a `set-cookie` in `headers`.
+		if (index === 0) response.headers.set("set-cookie", cookie);
+		else response.headers.append("set-cookie", cookie);
+	});
+	return response;
 };
 
 const withoutBody = (response: Response): Response => {

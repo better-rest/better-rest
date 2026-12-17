@@ -56,6 +56,19 @@ const QueryData = function () {} as unknown as new () => Record<
 >;
 QueryData.prototype = Object.create(null);
 
+// Decodes like `URLSearchParams`, which is slower to create than most names and
+// values are to decode.
+const decodeQueryText = (text: string): string => {
+	const spaced = text.includes("+") ? text.replaceAll("+", " ") : text;
+	if (!spaced.includes("%")) return spaced;
+	try {
+		return decodeURIComponent(spaced);
+	} catch {
+		// Only `URLSearchParams` decodes malformed escapes.
+		return new URLSearchParams(`=${text}`).get("")!;
+	}
+};
+
 export function parseQuery(
 	url: string,
 	arrayKeys = noArrayKeys,
@@ -65,13 +78,11 @@ export function parseQuery(
 	if (queryStart === -1) return data;
 
 	let start = queryStart + 1;
-	// Only encoded queries need `URLSearchParams` to decode them.
-	if (url.includes("%", start) || url.includes("+", start)) {
-		new URLSearchParams(url.slice(start)).forEach((value, wireKey) =>
-			setQueryValue(data, arrayKeys, wireKey, value),
-		);
-		return data;
-	}
+	const isEncoded = url.includes("%", start) || url.includes("+", start);
+	const read = (from: number, to: number) => {
+		const text = url.slice(from, to);
+		return isEncoded ? decodeQueryText(text) : text;
+	};
 
 	// Scanned in place, without an array of pairs.
 	while (start < url.length) {
@@ -80,13 +91,13 @@ export function parseQuery(
 		if (end > start) {
 			const separator = url.indexOf("=", start);
 			if (separator === -1 || separator > end) {
-				setQueryValue(data, arrayKeys, url.slice(start, end), "");
+				setQueryValue(data, arrayKeys, read(start, end), "");
 			} else {
 				setQueryValue(
 					data,
 					arrayKeys,
-					url.slice(start, separator),
-					url.slice(separator + 1, end),
+					read(start, separator),
+					read(separator + 1, end),
 				);
 			}
 		}

@@ -70,17 +70,20 @@ export const contentTypeFor = (
 	return isBinary(value) ? BINARY_TYPE : JSON_TYPE;
 };
 
+const isSentAsIs = (value: unknown) =>
+	value instanceof FormData ||
+	value instanceof Blob ||
+	value instanceof URLSearchParams ||
+	isBinary(value) ||
+	isAsyncIterable(value);
+
+export const isJsonBody = (value: unknown, contentType: string): boolean =>
+	isJsonType(normalizeMediaType(contentType)) && !isSentAsIs(value);
+
 // Takes the content type from `contentTypeFor()`. Senders leave out the header
 // of `FormData`, since the runtime sets one with the boundary it generates.
 export const encodeBody = (value: unknown, contentType: string): BodyValue => {
-	if (
-		value instanceof FormData ||
-		value instanceof Blob ||
-		value instanceof URLSearchParams ||
-		isBinary(value) ||
-		isAsyncIterable(value)
-	)
-		return value as BodyValue;
+	if (isSentAsIs(value)) return value as BodyValue;
 	if (isJsonType(normalizeMediaType(contentType))) return toJson(value);
 	if (typeof value === "string") return value;
 	throw new TypeError(

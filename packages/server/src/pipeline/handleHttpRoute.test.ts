@@ -462,7 +462,7 @@ describe("route pipeline", () => {
 			),
 		);
 		expect(response.status).toBe(299);
-		expect(response.headers.get("content-type")).toBe("text/plain");
+		expect(response.headers.get("content-type")).toMatch(/^text\/plain/);
 		expect(response.headers.get("count")).toBe("2");
 		expect(await response.text()).toBe("hello");
 	});

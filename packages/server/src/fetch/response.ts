@@ -21,11 +21,38 @@ const encodeChunks = async function* (
 	}
 };
 
+const isBun = "Bun" in globalThis;
+
+type DirectController = { write(chunk: unknown): unknown; close(): void };
+
+// Bun writes the chunks of a `direct` stream without queueing them, which is
+// faster than `ReadableStream.from`. It takes strings, so they aren't encoded.
+const toDirectStream = (body: AsyncIterable<unknown>) => {
+	const iterator = body[Symbol.asyncIterator]();
+	return new ReadableStream({
+		type: "direct",
+		async pull(controller: DirectController) {
+			for (let next = await iterator.next(); !next.done;) {
+				// A promise means the client hasn't taken the last chunk yet.
+				const written = controller.write(next.value);
+				if (written instanceof Promise) await written;
+				next = await iterator.next();
+			}
+			controller.close();
+		},
+		cancel: () => void iterator.return?.(),
+	} as unknown as ConstructorParameters<typeof ReadableStream>[0]);
+};
+
 // Views may be of a `SharedArrayBuffer`, which `BodyInit` omits.
 const toBodyInit = (value: unknown) =>
-	(isAsyncIterable(value) && !(value instanceof ReadableStream)
-		? ReadableStream.from(encodeChunks(value))
-		: value) as ConstructorParameters<typeof Response>[0];
+	(!isAsyncIterable(value) || value instanceof ReadableStream
+		? value
+		: isBun
+			? toDirectStream(value)
+			: ReadableStream.from(encodeChunks(value))) as ConstructorParameters<
+		typeof Response
+	>[0];
 
 // Setting headers on a `Response` costs less than creating it with them, on Bun
 // and Node. Bun is also faster without options.
@@ -53,32 +80,19 @@ const isEmpty = (headers: HttpRouteResult["headers"]) => {
 	return true;
 };
 
-const isOnlyContentType = (headers: HttpRouteResult["headers"]) => {
-	for (const name in headers) if (name !== "content-type") return false;
-	return true;
-};
-
-// Faster than `JSON.stringify` on Bun, but slower on Node.
-const hasFastResponseJson = "Bun" in globalThis;
-
 const createBodyResponse = (
 	{ value, contentType }: { value: unknown; contentType: string },
-	{ status, headers, cookies }: HttpRouteResult,
+	{ status, headers }: HttpRouteResult,
 ): Response => {
 	// The runtime adds `text/plain` to a string itself, which is faster on Bun.
 	// Bun adds it when it sends the response, so `headers` doesn't have it, and
-	// doesn't add it to an empty string.
-	if (
-		typeof value === "string" &&
-		value !== "" &&
-		contentType === "text/plain" &&
-		!cookies?.length &&
-		isOnlyContentType(headers)
-	) {
+	// leaves it out for an empty string, which has nothing to type.
+	if (typeof value === "string" && contentType === "text/plain") {
 		return createResponse(value, status);
 	}
+	// `Response.json` is faster than `JSON.stringify` on Bun, but slower on Node.
 	if (
-		hasFastResponseJson &&
+		isBun &&
 		// Without headers, the type is `application/json` only for values sent
 		// as JSON, except a JSON file.
 		(isEmpty(headers) && contentType === "application/json"

@@ -7,9 +7,25 @@ const readFetchBody = (request: Request) => {
 	return request;
 };
 
+type BunHeaders = Headers & {
+	toJSON?: () => Record<string, string | string[]>;
+};
+
+// Bun's `toJSON()` builds the object natively, which is faster than iterating
+// the headers. It lists `set-cookie` as an array, which is joined as Node joins
+// it.
+const readFetchHeaders = (request: Request): Record<string, string> => {
+	const headers = request.headers as BunHeaders;
+	if (!headers.toJSON) return Object.fromEntries(headers);
+	const values = headers.toJSON();
+	const cookies = values["set-cookie"];
+	if (Array.isArray(cookies)) values["set-cookie"] = cookies.join(", ");
+	return values as Record<string, string>;
+};
+
 export const fetchRequestReader: RequestReader<Request> = {
 	url: (request) => request.url,
 	contentType: (request) => request.headers.get("content-type") ?? "",
-	headers: (request) => Object.fromEntries(request.headers),
+	headers: readFetchHeaders,
 	body: readFetchBody,
 };

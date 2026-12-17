@@ -1,5 +1,16 @@
 # @better-rest/core
 
+## 0.4.0
+
+### Minor Changes
+
+- f35e05f: Text responses are faster on Bun. A string sent with only the `text/plain` content type now gets the runtime's own header, which includes the charset, such as `text/plain;charset=utf-8`. The client reads a response without a content type as text.
+- 4fbdec4: Remove the `validateResponses` client option. Validate response bodies with an interceptor instead, as the fetch client docs show. Response and error headers are now typed as the strings the client receives.
+
+### Patch Changes
+
+- f35e05f: Requests are handled faster, mostly on Node: query parsing, matching paths with params, validation, JSON bodies and routes with defined responses.
+
 ## 0.3.0
 
 ### Minor Changes

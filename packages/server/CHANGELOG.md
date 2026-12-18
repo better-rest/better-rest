@@ -1,5 +1,11 @@
 # @better-rest/server
 
+## 0.5.1
+
+### Patch Changes
+
+- 1ac549c: `createApp` serves a request synchronously when its `context` function returns synchronously, which makes such routes faster.
+
 ## 0.5.0
 
 ### Minor Changes

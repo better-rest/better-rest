@@ -10,9 +10,10 @@ import { fetchStacks } from "./interceptors.ts";
 
 const base = "http://127.0.0.1:3737";
 const json = ["-H", "content-type: application/json"];
-type Case = { args: string[]; status?: "4xx"; stack?: string };
-// Cases expect 2xx responses unless they set `status`, and run without
-// interceptors unless they set a `stack` from interceptors.ts.
+type Case = { args: string[]; status?: "4xx"; stack?: string; context?: true };
+// Cases expect 2xx responses unless they set `status`, run without
+// interceptors unless they set a `stack` from interceptors.ts, and serve a
+// context function only when they set `context`.
 const allCases: Record<string, Case> = {
 	text: { args: [`${base}/`] },
 	"params + query": { args: [`${base}/id/1?name=bun`] },
@@ -20,6 +21,7 @@ const allCases: Record<string, Case> = {
 		args: ["-m", "POST", ...json, "-b", '{"hello":"world"}', `${base}/json`],
 	},
 	middleware: { args: [`${base}/middleware`] },
+	"context function": { args: [`${base}/context`], context: true },
 	validated: {
 		args: [
 			"-m",
@@ -98,7 +100,7 @@ const profileArgs = (name: string) => {
 	];
 };
 
-const startServer = async (name: string, stack = "none") => {
+const startServer = async (name: string, { stack = "none", context }: Case) => {
 	// A server left running would answer in place of the new one.
 	if (await fetch(base).catch(() => undefined))
 		throw new Error(`${base} is already in use.`);
@@ -111,6 +113,7 @@ const startServer = async (name: string, stack = "none") => {
 			PORT: "3737",
 			NODE_ENV: "production",
 			BENCH_STACK: stack,
+			BENCH_CONTEXT: context ? "1" : "",
 		},
 		stdio: ["ignore", "inherit", "inherit"],
 	});
@@ -138,8 +141,9 @@ const memoryUsage = (pid: number) =>
 	);
 
 const results = [];
-for (const [name, { args, status = "2xx", stack }] of Object.entries(cases)) {
-	const server = await startServer(name, stack);
+for (const [name, testCase] of Object.entries(cases)) {
+	const { args, status = "2xx" } = testCase;
+	const server = await startServer(name, testCase);
 	try {
 		console.log(
 			`Case ${results.length + 1}/${Object.keys(cases).length}: ${name}`,

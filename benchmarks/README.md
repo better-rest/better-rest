@@ -38,6 +38,9 @@ The `ready` and `stream` cases serve a small JSON body and a three-event
 stream behind each interceptor stack in `runtime/interceptors.ts`, such as
 `ready / onError`. `none` is their baseline.
 
+The `context function` case serves a route whose initial context comes from a
+synchronous `context` function. Compare it with `ready / none`.
+
 The `variant` cases each miss an optimization that a plain response or request
 gets, such as a JSON response with a header. Compare them with the plain case,
 such as `ready / none`, to find slow fallbacks.

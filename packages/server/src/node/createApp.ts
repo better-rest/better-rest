@@ -2,6 +2,7 @@ import type { AbsolutePath } from "@better-rest/core";
 import type { EmptyObject, MaybePromise } from "@better-rest/core/utils";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { NotFound } from "../pipeline/errors.ts";
+import { mapMaybePromise } from "../pipeline/maybePromise.ts";
 import type { CreateRouteHandlersOptions } from "../pipeline/handleOptions.ts";
 import {
 	createRouteMatcher,
@@ -101,11 +102,14 @@ export function createApp(
 		if (route.isStatic || typeof context !== "function") {
 			return route.handle(request, response, { context, params });
 		}
-		return (async () =>
-			route.handle(request, response, {
-				context: await context(request),
-				params,
-			}))();
+		// A synchronous context function keeps the request synchronous.
+		try {
+			return mapMaybePromise(context(request), (value) =>
+				route.handle(request, response, { context: value, params }),
+			);
+		} catch (error) {
+			return Promise.reject(error);
+		}
 	};
 
 	return async (request, response) => {

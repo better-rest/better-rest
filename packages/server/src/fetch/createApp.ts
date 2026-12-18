@@ -7,6 +7,7 @@ import type {
 } from "../routing/match.ts";
 import { createRouteMatcher } from "../routing/match.ts";
 import { NotFound } from "../pipeline/errors.ts";
+import { mapMaybePromise } from "../pipeline/maybePromise.ts";
 import type { CreateRouteHandlersOptions } from "../pipeline/handleOptions.ts";
 import {
 	compileFetchRoutes,
@@ -131,11 +132,14 @@ export function createApp(
 		if (typeof context !== "function") {
 			return route.handle(request, { context, params });
 		}
-		return (async () =>
-			route.handle(request, {
-				context: await context(request, ...args),
-				params,
-			}))();
+		// A synchronous context function keeps the request synchronous.
+		try {
+			return mapMaybePromise(context(request, ...args), (value) =>
+				route.handle(request, { context: value, params }),
+			);
+		} catch (error) {
+			return Promise.reject(error);
+		}
 	};
 
 	// Interceptors and a route that all respond synchronously are sent without a

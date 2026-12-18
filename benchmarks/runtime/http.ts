@@ -11,6 +11,8 @@ const post = z.object({
 
 const cookies = ["session=abc; HttpOnly", "theme=dark"];
 
+const user = { id: 1, name: "bun", roles: ["admin", "user"] };
+
 const posts = new Map<string, z.infer<typeof post>>();
 
 export const routes = {
@@ -38,11 +40,7 @@ export const routes = {
 		.handler(({ body }) => body),
 	middleware: route
 		.use(({ next }) => next())
-		.use(({ next }) =>
-			next({
-				context: { user: { id: 1, name: "bun", roles: ["admin", "user"] } },
-			}),
-		)
+		.use(({ next }) => next({ context: { user } }))
 		.get("/middleware")
 		.handler(({ context }) => context.user),
 	validated: route
@@ -124,7 +122,20 @@ export const routes = {
 	}),
 };
 
+// Served only when `BENCH_CONTEXT` is set, so the other cases run without a
+// context function.
+export const contextRoutes = {
+	context: route
+		.$context<{ user: typeof user }>()
+		.get("/context")
+		.handler(({ context }) => context.user),
+};
+export const context = () => ({ user });
+export const servesContext = process.env.BENCH_CONTEXT === "1";
+
 const interceptors = fetchStacks[stackName];
 if (!interceptors) throw new Error(`Unknown BENCH_STACK ${stackName}.`);
 
-export default createApp(routes, { interceptors });
+export default servesContext
+	? createApp({ ...routes, ...contextRoutes }, { interceptors, context })
+	: createApp(routes, { interceptors });

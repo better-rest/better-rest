@@ -147,7 +147,6 @@ describe("createToolsFromRoutes", () => {
 			status: 404,
 			message: expect.any(String),
 			data: { id: "2" },
-			defined: true,
 		});
 		expect(onError).toHaveBeenLastCalledWith(
 			expect.objectContaining({ code: "POST_NOT_FOUND" }),

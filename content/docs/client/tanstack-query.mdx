@@ -49,7 +49,7 @@ create.mutate({ body: { title: "Hello", body: "First post" } });
   the `signal` itself.
 - Pass `skipToken` as `request` to disable a query and keep its types.
 - `error` is typed like [`safe()`](/docs/errors#with-safe)'s, so narrow it
-  with `isDefinedError()`.
+  with `isRouteError()`.
 
 ## Infinite Queries
 

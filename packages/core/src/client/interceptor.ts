@@ -10,6 +10,10 @@ export type InterceptedRoute = RouteDefinition & {
 	meta?: Partial<DefaultMeta>;
 };
 
+// Only a full contract sets more than the method and path.
+export type CalledRoute = Pick<InterceptedRoute, "method" | "path"> &
+	Partial<InterceptedRoute>;
+
 /**
  * A function that runs around each request a client sends, such as for logging,
  * retries or refreshing credentials.
@@ -26,10 +30,10 @@ export type ClientInterceptor = (args: {
 	/** Sends the request, or another one you pass. */
 	next: (request?: Request) => Promise<Response>;
 	/**
-	 * The called route's definition. With an extracted contract, it has no
-	 * schemas or metadata.
+	 * The called route's definition. With an extracted contract, it has only the
+	 * method and path.
 	 */
-	route: InterceptedRoute;
+	route: CalledRoute;
 }) => Response | Promise<Response>;
 
 /**
@@ -54,7 +58,7 @@ export function clientInterceptor(
 
 export const intercept = (
 	interceptors: readonly ClientInterceptor[],
-	route: InterceptedRoute,
+	route: CalledRoute,
 	request: Request,
 	send: (request: Request) => Promise<Response>,
 ): Promise<Response> => {

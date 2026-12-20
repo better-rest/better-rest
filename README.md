@@ -263,7 +263,7 @@ code and `data`.
 import {
 	createApp,
 	createClient,
-	isDefinedError,
+	isRouteError,
 	route,
 	safe,
 } from "@better-rest/server";
@@ -292,7 +292,7 @@ const client = createClient(router, {
 });
 
 const { error, data } = await safe(client.get({ params: { id: "2" } }));
-if (isDefinedError(error)) console.log(error.code, error.data.id); // "POST_NOT_FOUND" "2"
+if (isRouteError(error, "POST_NOT_FOUND")) console.log(error.data.id); // "2"
 else if (error) throw error;
 else console.log(data.body.title);
 ```

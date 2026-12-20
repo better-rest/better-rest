@@ -118,7 +118,6 @@ export function createClient<
 		return async (...args: FetchArgs) =>
 			readResponse(
 				await executeRequest(resolvedRoute, args[0], requestOptions),
-				resolvedRoute,
 			);
 	}) as ClientFor<TContract, TClientHeaders>;
 }

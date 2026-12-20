@@ -3,7 +3,6 @@ import type { StandardSchemaV1 } from "../standard-schema/index.ts";
 import type { Merge } from "../utils/typeUtils.ts";
 import type { InferSchema } from "./request.ts";
 import type { ResponseHeadersSchema } from "./response.ts";
-import type { ClientTypeSource, DefinedErrorIn } from "../client/response.ts";
 
 /** Options of the `RouteError` constructor. */
 export type RouteErrorOptions<
@@ -48,8 +47,6 @@ export class RouteError<
 	readonly headers: THeaders;
 	/** `Set-Cookie` values. Always empty in browsers. */
 	readonly cookies: readonly string[];
-	/** On the client, whether the route defines this code with this status. */
-	readonly isDefined: boolean = false;
 
 	constructor(
 		code: TCode,
@@ -64,39 +61,45 @@ export class RouteError<
 	}
 }
 
+type ErrorCode<T> = unknown extends T
+	? string
+	: T extends RouteError<infer TCode>
+		? TCode
+		: never;
+
+type ErrorWithCode<T, TCode extends string> = unknown extends T
+	? T & RouteError<TCode>
+	: Extract<T, { code: TCode }>;
+
 /**
- * Checks whether an error is one the route defines, and types it.
+ * Checks whether an error is a `RouteError` with one of the codes, and types it
+ * as the error the route defines with that code.
  *
- * @remarks Errors from `safe()` and TanStack Query carry the route's errors. A
- * caught error is `unknown`, so pass the client route or tree it can come from
- * as `source`. Only its type is read. To match errors the route doesn't define,
- * use `instanceof RouteError`.
+ * @remarks Errors from `safe()` and TanStack Query carry the route's errors, so
+ * only the codes it defines are accepted. A caught error is `unknown`, so any
+ * code is, and its `data` stays `unknown`. To match every error response, use
+ * `instanceof RouteError`.
  *
  * @example
  * ```ts
  * const { error } = await safe(client.posts.get({ params: { id: "1" } }));
- * if (isDefinedError(error) && error.code === "POST_NOT_FOUND") {
+ * if (isRouteError(error, "POST_NOT_FOUND")) {
  * 	console.log(error.data.id);
  * }
  * ```
  *
  * @see {@link https://better-rest.vercel.app/docs/errors#handle-errors-on-the-client}
  */
-export function isDefinedError<T>(
+export function isRouteError<T, TCode extends ErrorCode<T>>(
 	error: T,
-): error is unknown extends T ? T & RouteError : Extract<T, RouteError>;
-export function isDefinedError<TSource extends ClientTypeSource>(
-	error: unknown,
-	source: TSource,
-): error is DefinedErrorIn<TSource>;
-export function isDefinedError(error: unknown): boolean {
-	return error instanceof RouteError && error.isDefined;
+	code: TCode,
+	...codes: TCode[]
+): error is ErrorWithCode<T, TCode> {
+	return (
+		error instanceof RouteError &&
+		(error.code === code || codes.includes(error.code as TCode))
+	);
 }
-
-export const markDefined = <T extends RouteError>(error: T): T => {
-	(error as { isDefined: boolean }).isDefined = true;
-	return error;
-};
 
 export type RouteErrorDefinition = {
 	readonly code: string;

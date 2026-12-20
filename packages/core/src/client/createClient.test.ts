@@ -30,7 +30,7 @@ describe("createClient", () => {
 	it("validates responses in an interceptor without consuming them", async () => {
 		const validateResponses = clientInterceptor(async ({ next, route }) => {
 			const response = await next();
-			const schema = route.responses[response.status]?.body;
+			const schema = route.responses?.[response.status]?.body;
 			const result = await schema?.["~standard"].validate(
 				await response.clone().json(),
 			);

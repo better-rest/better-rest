@@ -34,7 +34,6 @@ export {
 } from "./routeBuilder.ts";
 export {
 	InternalServerError,
-	markDefined,
 	RouteError,
 	routeError,
 	type RouteErrorClassFor,

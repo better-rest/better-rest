@@ -1,5 +1,5 @@
 import {
-	isDefinedError,
+	isRouteError,
 	safe,
 	type InferClientError,
 	type InferClientRequest,
@@ -18,7 +18,7 @@ export async function run(id: string) {
 	const titles: string[] = list.body.items.map((post) => post.title);
 
 	const { data, error } = await safe(posts.get({ params: { id } }));
-	if (isDefinedError(error)) return error.data.id;
+	if (isRouteError(error, "POST_NOT_FOUND")) return error.data.id;
 	if (error) throw error;
 
 	const created = await posts.create({

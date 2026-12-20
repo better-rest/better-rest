@@ -6,8 +6,8 @@ import { mapContractRoutes } from "./traversal.ts";
 /**
  * Reduces a route tree to the plain data a client needs, without server code.
  *
- * @remarks Schemas, metadata and handlers are left out, and the type is the
- * route tree's. Extraction runs the module that defines the routes, so call it
+ * @remarks Only each route's method and path are kept, and the type is the route
+ * tree's. Extraction runs the module that defines the routes, so call it
  * at build time, such as in a macro.
  *
  * @example
@@ -29,26 +29,6 @@ export function extractContract<const TRouter extends Contract>(
 		"~betterrest": {
 			method: route.method,
 			path: resolveRoutePath(route, routePath),
-			...(route.request?.body && { request: { body: [] } }),
-			// A `null` schema keeps whether a status has a body or a stream, so the
-			// client checks them without validating bodies.
-			responses: Object.fromEntries(
-				Object.entries(route.responses).map(([status, response]) => [
-					status,
-					{
-						...(response.body && { body: null }),
-						...(response.sse && { sse: null }),
-					},
-				]),
-			),
-			...(route.errors && {
-				errors: Object.fromEntries(
-					Object.entries(route.errors).map(([code, { status }]) => [
-						code,
-						{ status },
-					]),
-				),
-			}),
 		},
 	})) as TRouter;
 }
@@ -59,8 +39,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const isExtractedRoute = (value: unknown): value is RouteDefinition =>
 	isObject(value) &&
 	typeof value.method === "string" &&
-	typeof value.path === "string" &&
-	isObject(value.responses);
+	typeof value.path === "string";
 
 const assertExtractedContract = (value: unknown, keys: string[]): void => {
 	const at = keys.length ? ` at "${keys.join(".")}"` : "";
@@ -70,7 +49,7 @@ const assertExtractedContract = (value: unknown, keys: string[]): void => {
 	if ("~betterrest" in value) {
 		if (!isExtractedRoute(value["~betterrest"])) {
 			throw new TypeError(
-				`Expected an extracted route with a method, path and responses${at}.`,
+				`Expected an extracted route with a method and path${at}.`,
 			);
 		}
 		return;

@@ -116,7 +116,7 @@ on many routes, define it on the builder they're built from.
 
 :::note
 For the client to type an error, throw its definition: `errors.CODE()` or
-`new PostNotFound()`. A `new RouteError()` with the same code stays untyped.
+`new PostNotFound()`.
 :::
 
 ## Built-in Errors
@@ -188,13 +188,13 @@ import type { router } from "./router";
 declare function getContract(): typeof router;
 const client = createClient(getContract(), { origin: "http://localhost:3000" });
 // ---cut-end---
-import { isDefinedError, safe } from "@better-rest/core";
+import { isRouteError, safe } from "@better-rest/core";
 
 const { error, data } = await safe(
 	client.posts.get({ params: { id: "post_1" } }),
 );
 
-if (isDefinedError(error) && error.code === "POST_NOT_FOUND") {
+if (isRouteError(error, "POST_NOT_FOUND")) {
 	console.log(error.data.id);
 } else if (error) {
 	throw error;
@@ -212,17 +212,13 @@ directly and annotate the wrapper with `ClientPromise`.
 ### With try/catch
 
 Use `try`/`catch` for general handling, such as logging or redirecting on
-`UNAUTHORIZED`. A caught error is `unknown`, so pass the client route or tree
-it can come from to `isDefinedError()` to type it:
+`UNAUTHORIZED`:
 
 ```ts
 try {
 	await client.posts.create({ body });
 } catch (error) {
-	if (
-		isDefinedError(error, client.posts.create) &&
-		error.code === "SLUG_TAKEN"
-	) {
+	if (isRouteError(error, "SLUG_TAKEN")) {
 		console.log(error.message);
 	}
 	throw error;
@@ -230,7 +226,7 @@ try {
 
 // One handler for every route
 const handleError = (error: unknown) => {
-	if (isDefinedError(error, client) && error.code === "UNAUTHORIZED") {
+	if (isRouteError(error, "UNAUTHORIZED")) {
 		redirectToSignIn();
 	}
 };
@@ -251,8 +247,6 @@ class RouteError extends Error {
 	headers: Record<string, string>;
 	/** `Set-Cookie` values. Always empty in browsers. */
 	cookies: readonly string[];
-	/** Whether the route defines this code with this status. */
-	isDefined: boolean;
 }
 ```
 
@@ -260,8 +254,7 @@ These responses reject with a plain `Error`:
 
 - An error response without a JSON `code`, such as a proxy's error page. The
   error's `cause` holds the response.
-- A response the route doesn't allow, such as an undefined 2xx status or a body
-  that can't be decoded.
+- A response whose body can't be decoded.
 
 When there's no response, such as on a network failure, timeout or abort, the
 call rejects with the original error.

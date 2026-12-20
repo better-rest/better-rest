@@ -22,23 +22,19 @@ const routes = {
 };
 
 describe("extractContract", () => {
-	it("keeps only methods, resolved paths, request bodies, response statuses and bodies, and error statuses", () => {
+	it("keeps only methods and resolved paths", () => {
 		expect(extractContract(routes)).toEqual({
 			users: {
 				get: {
 					"~betterrest": {
 						method: "GET",
 						path: "/users/:id",
-						responses: { 200: { body: null } },
-						errors: { USER_NOT_FOUND: { status: 404 } },
 					},
 				},
 				create: {
 					"~betterrest": {
 						method: "POST",
 						path: "/users/create",
-						request: { body: [] },
-						responses: { 201: { body: null } },
 					},
 				},
 			},
@@ -47,7 +43,7 @@ describe("extractContract", () => {
 			extractContract({ remove: route.delete("/").response({ status: 204 }) }),
 		).toEqual({
 			remove: {
-				"~betterrest": { method: "DELETE", path: "/", responses: { 204: {} } },
+				"~betterrest": { method: "DELETE", path: "/" },
 			},
 		});
 	});
@@ -62,7 +58,7 @@ describe("extractContract", () => {
 		const contract = extractContract({ health: withHandler });
 		expect(contractFromJson(JSON.parse(JSON.stringify(contract)))).toEqual({
 			health: {
-				"~betterrest": { method: "GET", path: "/health", responses: {} },
+				"~betterrest": { method: "GET", path: "/health" },
 			},
 		});
 		for (const json of [
@@ -75,7 +71,7 @@ describe("extractContract", () => {
 		}
 	});
 
-	it("creates a client that recognizes defined error codes", async () => {
+	it("creates a client", async () => {
 		const fetch = vi.fn(async (_request: Request) =>
 			Response.json(
 				{ code: "USER_NOT_FOUND", message: "Missing", data: { id: "1" } },
@@ -100,26 +96,10 @@ describe("extractContract", () => {
 		});
 	});
 
-	it("creates a client that checks response statuses without schemas", async () => {
-		const respond = vi.fn(async () => Response.json({ name: 1 }));
-		const client = createClient(extractContract(routes), {
-			origin: "https://example.test",
-			fetch: respond,
-		});
-		await expect(
-			client.users.get({ params: { id: "1" } }),
-		).resolves.toMatchObject({ status: 200, body: { name: 1 } });
-
-		respond.mockImplementation(async () =>
-			Response.json({ name: "Ada" }, { status: 202 }),
-		);
-		await expect(client.users.get({ params: { id: "1" } })).rejects.toThrow();
-	});
-
 	it("resolves prefixed tree-derived paths", () => {
 		const api = route.prefix("/api");
 		expect(
 			extractContract({ posts: { list: api.get() } }).posts.list["~betterrest"],
-		).toEqual({ method: "GET", path: "/api/posts/list", responses: {} });
+		).toEqual({ method: "GET", path: "/api/posts/list" });
 	});
 });

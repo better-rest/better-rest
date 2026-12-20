@@ -6,7 +6,7 @@ import type { AbsolutePath, HttpMethod } from "../contract/routeDefinition.ts";
 import {
 	intercept,
 	type ClientInterceptor,
-	type InterceptedRoute,
+	type CalledRoute,
 } from "./interceptor.ts";
 import type { ClientRequestForDefinition } from "../contract/request.ts";
 
@@ -112,11 +112,10 @@ type GroupedRequestInput = {
 	fetchOptions?: FetchOptions;
 };
 
-// Only the fields read while building a request, so tests can pass minimal routes.
-type ClientRequestRoute = {
+// All a client reads of a route, and all an extracted contract has.
+export type ClientRequestRoute = {
 	method: HttpMethod;
 	path: string;
-	request?: { body?: readonly unknown[] };
 };
 
 const normalizeHeaders = (
@@ -193,7 +192,7 @@ export const constructBaseRequest = (
 	const requestHeaders = normalizeHeaders(stringifyHeaders(headers));
 	return {
 		url,
-		body: route.request?.body ? body : undefined,
+		body,
 		headers: requestHeaders,
 	};
 };
@@ -282,6 +281,6 @@ export const executeRequest = async (
 		: (request: Request) => fetch(request);
 	const request = toRequest(url, init, options.origin);
 	return options.interceptors?.length
-		? intercept(options.interceptors, route as InterceptedRoute, request, send)
+		? intercept(options.interceptors, route as CalledRoute, request, send)
 		: send(request);
 };

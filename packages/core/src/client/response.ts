@@ -4,12 +4,11 @@ import type { RouteDefinition } from "../contract/routeDefinition.ts";
 import type { SseEvent } from "../contract/sse.ts";
 import type {
 	ClientRouteError,
-	ResponseDefinition,
 	DefinedClientResponse,
 } from "../contract/response.ts";
-import { markDefined, RouteError } from "../contract/routeError.ts";
+import { RouteError } from "../contract/routeError.ts";
 import { parseSseStream } from "./stream.ts";
-import { contractError, contractMismatch } from "./contractError.ts";
+import { contractError } from "./contractError.ts";
 
 type ClientRouteFunction = (...args: never[]) => Promise<unknown>;
 
@@ -75,16 +74,6 @@ export type InferClientError<T extends ClientTypeSource> =
 						: never;
 				};
 
-export type DefinedErrorIn<T extends ClientTypeSource> = T extends
-	| ClientRouteFunction
-	| { readonly "~betterrest": RouteDefinition }
-	? InferClientError<T>
-	: {
-			[K in keyof T]: T[K] extends ClientTypeSource
-				? DefinedErrorIn<T[K]>
-				: never;
-		}[keyof T];
-
 /**
  * The `data` of each event of a stream, or `never` for other routes.
  *
@@ -143,7 +132,6 @@ const readCode = (body: unknown) =>
 const readErrorResponse = async (
 	rawResponse: Response,
 	mediaType: string,
-	route: RouteDefinition,
 ): Promise<Error> => {
 	const { status } = rawResponse;
 	const body = await readBody(rawResponse, mediaType);
@@ -160,71 +148,27 @@ const readErrorResponse = async (
 	}
 
 	const { message, data } = body as { message?: unknown; data?: unknown };
-	const options = {
+	return new RouteError(code, {
 		status,
 		message: typeof message === "string" ? message : code,
-	};
-	const definition =
-		route.errors && Object.hasOwn(route.errors, code)
-			? route.errors[code]
-			: undefined;
-	if (!definition) {
-		return new RouteError(code, {
-			...options,
-			...readHeaders(rawResponse),
-			data,
-		});
-	}
-	if (definition.status !== status) return contractError(contractMismatch);
-
-	return markDefined(
-		new RouteError(code, { ...options, ...readHeaders(rawResponse), data }),
-	);
+		...readHeaders(rawResponse),
+		data,
+	});
 };
 
-export const readResponse = async <E extends RouteDefinition>(
-	rawResponse: Response,
-	route: E,
-) => {
+export const readResponse = async (rawResponse: Response) => {
 	const { status } = rawResponse;
 	const mediaType = normalizeMediaType(rawResponse.headers.get("content-type"));
-
-	if (!rawResponse.ok) {
-		throw await readErrorResponse(rawResponse, mediaType, route);
+	if (!rawResponse.ok) throw await readErrorResponse(rawResponse, mediaType);
+	if (mediaType !== STREAM_CONTENT_TYPE) {
+		const body = await readBody(rawResponse, mediaType);
+		return { status, ...readHeaders(rawResponse), body };
 	}
-
-	// An `sse` response must be a stream, and other responses must not be.
-	const schema: ResponseDefinition | undefined = route.responses[status];
-	const isStream = mediaType === STREAM_CONTENT_TYPE;
-	const breaksContract = schema
-		? isStream
-			? "body" in schema && !("sse" in schema)
-			: "sse" in schema && !("body" in schema)
-		: Object.keys(route.responses).length > 0;
-	if (isStream) {
-		// A stream may never end, so it is cancelled instead of read.
-		if (breaksContract) {
-			rawResponse.body?.cancel().catch(() => {});
-			throw contractError(contractMismatch);
-		}
-		if (rawResponse.body === null) {
-			throw contractError("Server returned no stream body.");
-		}
-		const body = parseSseStream(
-			rawResponse as Response & {
-				body: ReadableStream<Uint8Array<ArrayBuffer>>;
-			},
-		);
-		return {
-			status,
-			...readHeaders(rawResponse),
-			body,
-		};
+	if (rawResponse.body === null) {
+		throw contractError("Server returned no stream body.");
 	}
-
-	const body = await readBody(rawResponse, mediaType);
-	if (breaksContract) {
-		throw contractError(contractMismatch);
-	}
+	const body = parseSseStream(
+		rawResponse as Response & { body: ReadableStream<Uint8Array<ArrayBuffer>> },
+	);
 	return { status, ...readHeaders(rawResponse), body };
 };

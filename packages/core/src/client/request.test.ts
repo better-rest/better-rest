@@ -62,7 +62,6 @@ describe("request", () => {
 			{
 				method: "POST",
 				path: "/users",
-				request: { body: [] },
 			},
 			{
 				body: { name: "Ada" },
@@ -101,7 +100,7 @@ describe("request", () => {
 		);
 		const post = (call: object) =>
 			executeRequest(
-				{ method: "POST", path: "/", request: { body: [] } },
+				{ method: "POST", path: "/" },
 				{ body: "Ada", ...call },
 				{
 					origin: "http://localhost",
@@ -133,7 +132,6 @@ describe("request", () => {
 			{
 				method: "POST",
 				path: "/upload",
-				request: { body: [] },
 			},
 			{
 				body: new FormData(),

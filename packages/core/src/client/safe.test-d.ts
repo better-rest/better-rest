@@ -1,6 +1,6 @@
 import type { ClientRouteError } from "../contract/response.ts";
 import { route } from "../contract/routeBuilder.ts";
-import { isDefinedError, RouteError } from "../contract/routeError.ts";
+import { isRouteError, RouteError } from "../contract/routeError.ts";
 import { type } from "../standard-schema/type.ts";
 import { createClient } from "./createClient.ts";
 import { safe } from "./safe.ts";
@@ -27,40 +27,39 @@ describe("safe types", () => {
 		}
 	});
 
-	it("narrows client errors to the route's errors with isDefinedError", async () => {
-		const definition = route
+	it("narrows client errors by code with isRouteError", async () => {
+		const gone = route
 			.get("/")
-			.error("GONE", { status: 410, data: type<{ id: string }>() });
-		const client = createClient(definition);
-		const { error } = await safe(client());
-		if (isDefinedError(error)) {
-			expectTypeOf(error).toEqualTypeOf<
-				ClientRouteError<(typeof definition)["~betterrest"]>
-			>();
-			if (error.code === "GONE") {
-				expectTypeOf(error.data).toEqualTypeOf<{ id: string }>();
-			}
+			.error("GONE", { status: 410, data: type<{ id: string }>() })
+			.error("BUSY", { status: 503 });
+		const other = route.get("/other").error("LOCKED", { status: 423 });
+		type Errors = ClientRouteError<(typeof gone)["~betterrest"]>;
+		type Gone = Extract<Errors, { code: "GONE" }>;
+		const client = createClient({ gone, other });
+		const { error } = await safe(client.gone());
+		if (isRouteError(error, "GONE")) {
+			expectTypeOf(error).toEqualTypeOf<Gone>();
+			expectTypeOf(error.data).toEqualTypeOf<{ id: string }>();
+		} else if (isRouteError(error, "BUSY")) {
+			expectTypeOf(error.status).toEqualTypeOf<503>();
+		} else {
+			expectTypeOf(error).toEqualTypeOf<Error | undefined>();
 		}
-		const other = route.get("/other").error("BUSY", { status: 503 });
-		const tree = createClient({ get: definition, other });
-		type Gone = ClientRouteError<(typeof definition)["~betterrest"]>;
-		try {
-			await client();
-		} catch (caught) {
-			if (isDefinedError(caught)) {
-				expectTypeOf(caught).toEqualTypeOf<RouteError>();
-			}
-			if (isDefinedError(caught, client)) {
-				expectTypeOf(caught).toEqualTypeOf<Gone>();
-			}
-			if (isDefinedError(caught, definition)) {
-				expectTypeOf(caught).toEqualTypeOf<Gone>();
-			}
-			if (isDefinedError(caught, tree)) {
-				expectTypeOf(caught).toEqualTypeOf<
-					Gone | ClientRouteError<(typeof other)["~betterrest"]>
-				>();
-			}
+		if (isRouteError(error, "GONE", "BUSY")) {
+			expectTypeOf(error).toEqualTypeOf<Errors>();
+		}
+		// @ts-expect-error The route doesn't define this code.
+		isRouteError(error, "LOCKED");
+		// @ts-expect-error A code is required.
+		isRouteError(error);
+
+		const caught: unknown = error;
+		if (isRouteError(caught, "GONE")) {
+			expectTypeOf(caught).toEqualTypeOf<RouteError<"GONE">>();
+		}
+		if (isRouteError(caught, "GONE", "LOCKED")) {
+			expectTypeOf(caught.code).toEqualTypeOf<"GONE" | "LOCKED">();
+			expectTypeOf(caught.data).toBeUnknown();
 		}
 	});
 });

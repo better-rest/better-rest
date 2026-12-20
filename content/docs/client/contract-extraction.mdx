@@ -5,8 +5,7 @@ description: Give a browser client your routes' types without bundling server co
 
 A client needs the routes' paths and types, but a browser bundle shouldn't
 include server code. `extractContract()` reduces the routes to plain data at
-build time: their paths, methods, statuses and error codes. A client can import
-a [shared contract](/docs/contract-first) directly, so extract it only to make
+build time: their methods and paths. A client can import a [shared contract](/docs/contract-first) directly, so extract it only to make
 the bundle smaller or keep data you don't want public out of it.
 
 ## With a Macro
@@ -89,7 +88,5 @@ or a timer keeps it from finishing. Create such services in the server and pass
 them as [context](/docs/middleware#context).
 :::
 
-- The extracted contract has no schemas, so the client can't validate
-  responses.
-- Routes with inferred responses accept any 2xx status on the client.
-- Use a shared contract if you need either.
+The extracted contract has no schemas, so the client can't validate responses.
+Use a shared contract if you need that.

@@ -1,6 +1,6 @@
 import {
 	createClient,
-	isDefinedError,
+	isRouteError,
 	route,
 	routeError,
 	type,
@@ -45,7 +45,7 @@ describe("createTanstackQueryUtils types", () => {
 				expectTypeOf(error).toEqualTypeOf<
 					InferClientError<typeof get> | Error
 				>();
-				if (isDefinedError(error) && error.code === "NOT_FOUND") {
+				if (isRouteError(error, "NOT_FOUND")) {
 					expectTypeOf(error.data).toEqualTypeOf<{ id: string }>();
 				}
 			},

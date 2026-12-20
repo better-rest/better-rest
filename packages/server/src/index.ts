@@ -84,7 +84,7 @@ export {
 	createClient,
 	createOpenApiDocument,
 	extractContract,
-	isDefinedError,
+	isRouteError,
 	raw,
 	RouteError,
 	routeError,

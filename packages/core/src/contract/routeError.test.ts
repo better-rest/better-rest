@@ -1,8 +1,7 @@
 import { type } from "../standard-schema/type.ts";
 import {
 	InternalServerError,
-	isDefinedError,
-	markDefined,
+	isRouteError,
 	RouteError,
 	routeError,
 } from "./routeError.ts";
@@ -111,12 +110,13 @@ describe("routeError", () => {
 	});
 });
 
-describe("isDefinedError", () => {
-	it("checks for RouteErrors marked as defined", () => {
+describe("isRouteError", () => {
+	it("checks for RouteErrors with one of the codes", () => {
 		const Gone = routeError("GONE", { status: 410 });
-		expect(isDefinedError(markDefined(new Gone()))).toBe(true);
-		expect(isDefinedError(new Gone())).toBe(false);
-		expect(isDefinedError(new Error("offline"))).toBe(false);
-		expect(isDefinedError({ code: "GONE", isDefined: true })).toBe(false);
+		const gone: unknown = new Gone();
+		expect(isRouteError(gone, "GONE")).toBe(true);
+		expect(isRouteError(gone, "BUSY", "GONE")).toBe(true);
+		expect(isRouteError(gone, "BUSY")).toBe(false);
+		expect(isRouteError({ code: "GONE" } as unknown, "GONE")).toBe(false);
 	});
 });

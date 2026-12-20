@@ -24,7 +24,7 @@ export type SafeResult<TData, TError> =
  * const { error, data } = await safe(
  * 	client.posts.get({ params: { id: "post_1" } }),
  * );
- * if (isDefinedError(error) && error.code === "POST_NOT_FOUND") {
+ * if (isRouteError(error, "POST_NOT_FOUND")) {
  * 	console.log(error.data.id);
  * }
  * ```

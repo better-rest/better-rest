@@ -1,5 +1,4 @@
 import {
-	isDefinedError,
 	RouteError,
 	type CreateOpenApiDocumentOptions,
 } from "@better-rest/core";
@@ -261,7 +260,6 @@ const toErrorText = (error: RouteError) => {
 		status,
 		message,
 		...(data !== undefined && { data }),
-		defined: isDefinedError(error),
 	});
 };
 

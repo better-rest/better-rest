@@ -13,7 +13,7 @@ definition. Everything else reads the same definition:
 flowchart LR
   R["Route definition<br/>method, path, schemas,<br/>responses, errors, meta"]
   R --> S["createApp, route handlers<br/>serve it over HTTP"]
-  R --> C["extractContract()<br/>method, path, statuses, error codes"]
+  R --> C["extractContract()<br/>method, path"]
   C --> CL["createClient()<br/>typed calls"]
   CL --> Q["createTanstackQueryUtils()<br/>query and mutation options"]
   R --> O["OpenAPI document"]
@@ -25,9 +25,8 @@ flowchart LR
   behavior from its value.
 - A route tree is a plain object. A route without a path gets its path from
   its keys in the route tree when the tree is served or extracted.
-- An extracted contract keeps only what the client needs to send a request
-  and check the response. Schemas, metadata and handlers stay on the server,
-  as
+- An extracted contract keeps only each route's method and path. Schemas,
+  metadata and handlers stay on the server, as
   [`extract.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/contract/extract.ts)
   shows.
 
@@ -164,11 +163,8 @@ The client runs the same steps in reverse:
 
 - **Request**: params fill the path, the query is serialized, and the body is
   encoded like a response's.
-- **Success**: if the route defines statuses, the status must be one of them.
-  A stream response must arrive as a stream, and other responses must not.
-  The body is decoded by its content type.
-- **Error**: a JSON body with a `code` becomes a `RouteError`, typed when the
-  route defines that code with that status.
+- **Success**: the body is decoded by its content type.
+- **Error**: a JSON body with a `code` becomes a `RouteError`.
 
 ## Local Calls
 

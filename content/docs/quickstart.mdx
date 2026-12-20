@@ -78,7 +78,7 @@ export function getContract() {
 ```
 
 ```ts client.ts
-import { createClient, isDefinedError, safe } from "@better-rest/core";
+import { createClient, isRouteError, safe } from "@better-rest/core";
 import { getContract } from "./contract.ts" with { type: "macro" };
 
 const client = createClient(getContract(), { origin: "http://localhost:3000" });
@@ -95,10 +95,7 @@ const result = await safe(
 
 if (!result.error) {
 	console.log(result.data.body.title);
-} else if (
-	isDefinedError(result.error) &&
-	result.error.code === "POST_NOT_FOUND"
-) {
+} else if (isRouteError(result.error, "POST_NOT_FOUND")) {
 	console.log(result.error.message);
 }
 ```

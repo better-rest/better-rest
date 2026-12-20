@@ -76,7 +76,6 @@ describe("call", () => {
 			code: "NOT_FOUND",
 			status: 404,
 			data: "1",
-			isDefined: true,
 		});
 
 		const rejecting: StandardSchemaV1 = {
@@ -93,7 +92,6 @@ describe("call", () => {
 		await expect(call(invalid, { body: {} })).rejects.toMatchObject({
 			code: "REQUEST_VALIDATION_FAILED",
 			status: 400,
-			isDefined: false,
 		});
 
 		const defined = route
@@ -105,13 +103,11 @@ describe("call", () => {
 			code: "REQUEST_VALIDATION_FAILED",
 			status: 400,
 			data: { body: [{ message: "invalid" }] },
-			isDefined: true,
 		});
 
 		const gone = new RouteError("GONE", { status: 410 });
 		thrown.mockImplementation(() => gone);
 		await expect(call(implementation, { body: { id: 1 } })).rejects.toBe(gone);
-		expect(gone.isDefined).toBe(false);
 	});
 
 	it("passes params of dynamic path segments without a params schema", async () => {

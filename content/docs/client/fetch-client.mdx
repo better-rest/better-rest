@@ -42,7 +42,7 @@ type Result = {
 ```
 
 Any other response rejects with an error, which
-[`safe()`](/docs/errors#with-safe) or `isDefinedError()` can type. For a
+[`safe()`](/docs/errors#with-safe) and `isRouteError()` type. For a
 [stream](/docs/server-sent-events#read-events), `body` is an async iterable of
 events.
 
@@ -162,8 +162,8 @@ const client = createClient(getContract(), {
 - `next()` sends the request, or another one you pass, and can be called more
   than once.
 - `route` is the called route's definition. With an
-  [extracted contract](/docs/client/contract-extraction), it has no schemas or
-  metadata.
+  [extracted contract](/docs/client/contract-extraction), it has only the
+  method and path.
 - Interceptors see error responses too, since they run before the response is
   read.
 
@@ -175,7 +175,7 @@ an interceptor can validate its responses on the client:
 ```ts
 const validateResponses = clientInterceptor(async ({ next, route }) => {
 	const response = await next();
-	const schema = route.responses[response.status]?.body;
+	const schema = route.responses?.[response.status]?.body;
 	const result = await schema?.["~standard"].validate(
 		await response.clone().json(), // the client reads the original
 	);

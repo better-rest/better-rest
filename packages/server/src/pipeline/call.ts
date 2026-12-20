@@ -1,14 +1,8 @@
-import {
-	RouteError,
-	type ClientPromise,
-	type InferClientRequest,
-} from "@better-rest/core";
+import type { ClientPromise, InferClientRequest } from "@better-rest/core";
 import { readResponse } from "@better-rest/core/client";
-import {
-	markDefined,
-	type ClientRouteError,
-	type LocalResponse,
-	type RouteDefinition,
+import type {
+	ClientRouteError,
+	LocalResponse,
 } from "@better-rest/core/contract";
 import type { Merge } from "@better-rest/core/utils";
 import type { InitialContextOf } from "../builder/routeBuilder.types.ts";
@@ -68,20 +62,6 @@ type CallResult<TRoute extends ImplementedRoute> = TRoute extends unknown
 		>
 	: never;
 
-// Mirrors the fetch client: an error the route defines is received as a new,
-// defined error with what is sent, and other errors as they are.
-const toClientError = (route: RouteDefinition, error: RouteError) => {
-	// Server routes keep their error classes, which contracts serialize as data.
-	const definition = route.errors?.[error.code] as
-		| (abstract new (...args: never[]) => RouteError)
-		| undefined;
-	if (!definition || !(error instanceof definition)) return error;
-	const { code, message, status, data, headers, cookies } = error;
-	return markDefined(
-		new RouteError(code, { message, status, data, headers, cookies }),
-	);
-};
-
 const callRoute = async (
 	route: ImplementedRoute,
 	input: { context?: object } | undefined,
@@ -94,22 +74,15 @@ const callRoute = async (
 		headers = {},
 		...segments
 	} = (input ?? {}) as RequestSegments & { context?: object };
-	let result: RouteResult | Response;
-	try {
-		result = await executeRoute(implementation, {
-			...segments,
-			query,
-			headers,
-			context,
-		});
-	} catch (error) {
-		throw error instanceof RouteError
-			? toClientError(implementation.route, error)
-			: error;
-	}
+	const result = await executeRoute(implementation, {
+		...segments,
+		query,
+		headers,
+		context,
+	});
 	// A returned `Response` is received as the fetch client receives it.
 	return result instanceof Response
-		? readResponse(result, implementation.route)
+		? readResponse(result)
 		: toCallResult(result);
 };
 

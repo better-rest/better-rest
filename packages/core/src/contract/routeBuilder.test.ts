@@ -5,19 +5,17 @@ import { routeError } from "./routeError.ts";
 import { sse } from "./sse.ts";
 
 const schema = type<{ name: string }>();
-const json = { body: null };
 
 describe("routeBuilder", () => {
 	it("reuses partial routes without sharing later definitions", () => {
 		const base = route.body(schema);
-		const contract = extractContract({
-			base,
-			first: base.response(schema),
-			second: base.response(schema, { status: 201 }),
-		});
-		expect(contract.base["~betterrest"].responses).toEqual({});
-		expect(contract.first["~betterrest"].responses).toEqual({ 200: json });
-		expect(contract.second["~betterrest"].responses).toEqual({ 201: json });
+		const first = base.response(schema);
+		const second = base.response(schema, { status: 201 });
+		const statuses = (builder: { "~betterrest": { responses: object } }) =>
+			Object.keys(builder["~betterrest"].responses);
+		expect(statuses(base)).toEqual([]);
+		expect(statuses(first)).toEqual(["200"]);
+		expect(statuses(second)).toEqual(["201"]);
 	});
 
 	// Literal statuses are a type error, so only a status typed `number` gets here.
@@ -39,12 +37,10 @@ describe("routeBuilder", () => {
 		const Unauthorized = routeError("UNAUTHORIZED", { status: 401 });
 		const authed = route.error(Unauthorized);
 		const value = authed.error(Unauthorized).error("INVALID", { data: schema });
-		const contract = extractContract({ authed, value });
-		expect(contract.value["~betterrest"].errors).toEqual({
-			UNAUTHORIZED: { status: 401 },
-			INVALID: { status: 400 },
-		});
-		expect(contract.authed["~betterrest"].responses).toEqual({});
+		const { errors } = value["~betterrest"];
+		expect(errors.UNAUTHORIZED.status).toBe(401);
+		expect(errors.INVALID.status).toBe(400);
+		expect(authed["~betterrest"].errors).not.toHaveProperty("INVALID");
 		expect(() => authed.error("UNAUTHORIZED")).toThrow();
 	});
 

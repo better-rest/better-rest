@@ -1,0 +1,204 @@
+---
+title: Tools
+description: Turn routes into tools that agents call, over MCP or in an agent SDK.
+---
+
+`createToolsFromRoutes()` gives agents the routes that are already good API
+endpoints, such as searching posts or downloading a post as a PDF. A route
+already has a name, schemas and a handler, so its tool needs no extra code,
+and each tool call runs the route with its validation and middleware.
+
+```ts tools.ts
+import { createToolsFromRoutes } from "@better-rest/server";
+import { router } from "./router.ts";
+
+export const tools = createToolsFromRoutes(router);
+```
+
+A tool is a route seen by an agent, not a function written for one. Not every
+route makes a good tool, so filter out the ones that don't.
+
+better-rest builds each tool's definition and result in the shape MCP
+defines, and runs the route. Hosts aren't built in: registering tools on an
+[MCP](/docs/agents/mcp) server or with an agent SDK, such as the
+[AI SDK](/docs/agents/ai-sdk), takes a few lines of your own code, so you
+choose the host, its version and its options.
+
+Models choose tools by their names and descriptions, so describe routes with
+`.openAPI({ summary })` and fields with `.describe()`:
+
+```ts
+const search = route
+	.get("/posts/search")
+	.query(z.object({ text: z.string().describe("Words to find in posts") }))
+	.openAPI({ summary: "Search posts by their title and body" })
+	.handler(({ query }) => searchPosts(query.text));
+```
+
+Tool arguments are JSON, so routes whose request body isn't JSON, such as file
+uploads, are left out.
+
+## Tools
+
+Each tool is a definition shaped like an
+[MCP tool](https://modelcontextprotocol.io/specification/latest/server/tools),
+with functions that call the route:
+
+```ts
+type ToolFromRoute = {
+	definition: {
+		/** The route's path in the tree joined with `_`, such as `posts_search`. */
+		name: string;
+		/** The `.openAPI()` summary. */
+		title?: string;
+		/** The `.openAPI()` description, or the summary, or the method and path. */
+		description?: string;
+		/** An object of the route's `params`, `query`, `headers` and `body`. */
+		inputSchema: JsonSchema;
+		/** The schema of the only defined response's JSON body. */
+		outputSchema?: JsonSchema;
+		/** `readOnlyHint` for `GET`, `idempotentHint` for `PUT` and `DELETE`. */
+		annotations?: ToolAnnotations;
+	};
+	/**
+	 * Runs the tool with the model's arguments. Never rejects: errors resolve as
+	 * results with `isError`.
+	 */
+	call: (
+		args: Record<string, unknown>,
+		options?: ToolCallOptions,
+	) => Promise<ToolResult>;
+	/** The route's definition, with its metadata. */
+	route: RouteDefinition;
+	/** The route's path in the tree, such as `["posts", "search"]`. */
+	routePath: readonly string[];
+};
+```
+
+`tools` is an array, so filter or change tools with array methods, such as by
+[metadata](/docs/middleware#metadata):
+
+```ts
+const agentTools = tools.filter(({ route }) => route.meta?.access !== "admin");
+```
+
+## Call Options
+
+```ts
+type ToolCallOptions = {
+	/** The initial context the routes require, such as the framework's user. */
+	context?: object;
+};
+```
+
+A tool call runs the route's middleware with the context it's given, so the
+middleware that authorizes HTTP requests authorizes tool calls too. Read
+credentials from context: a header in a route's headers schema becomes a tool
+argument, which the model would have to supply.
+
+## Results
+
+A tool call returns an MCP `CallToolResult` with the response body. Status,
+headers and cookies are left out, so return what an agent needs, such as a
+created post's ID, in the body.
+
+A body is JSON, a string, or bytes: a `Blob`, a buffer, or a stream of bytes.
+Its content type decides its content, and any other body fails the call:
+
+| Body                                 | Result                                                    |
+| ------------------------------------ | --------------------------------------------------------- |
+| JSON                                 | `structuredContent`, and the JSON as `text` content       |
+| None                                 | Empty `content`                                           |
+| `text/plain`                         | `text` content                                            |
+| Other text, such as `text/csv`       | `resource` content with the text and its type             |
+| `image/*`                            | `image` content, base64                                   |
+| `audio/*`                            | `audio` content, base64                                   |
+| Other binary, such as a PDF or a ZIP | `resource` content, base64, with the type and a file name |
+
+A route that returns a post's cover image as a `Blob` gives the model the
+image:
+
+```ts
+const cover = route
+	.get("/posts/:id/cover")
+	.handler(({ params }) => findCover(params.id));
+// { content: [{ type: "image", mimeType: "image/png", data: "iVBORw0KGgo…" }] }
+```
+
+A resource's URI is a `file:` URI with the `content-disposition` file name,
+the `File`'s name or the tool name, such as `file:///post-1.pdf`.
+[Raw responses](/docs/route-builder#raw-responses) are read the same way.
+
+The whole body is sent in one message, and base64 is a third larger than the
+bytes. For large files, return a URL the agent can download instead.
+
+A tool has an `outputSchema` only when its body is always JSON, since
+`structuredContent` must match it in every result.
+
+### Streams
+
+A tool returns one result. A stream of bytes, such as a Node stream of a file,
+is read to its end and returned like any other body. A stream of
+[Server-Sent Events](/docs/server-sent-events) is many results, so routes that
+declare it with `sse()` are left out, and a call to a route that sends events
+without declaring them fails.
+
+### Errors
+
+A `RouteError` sets `isError`, with the error as JSON, so the model can fix its
+arguments:
+
+```json
+{
+	"code": "POST_NOT_FOUND",
+	"status": 404,
+	"message": "Post not found.",
+	"data": { "id": "2" }
+}
+```
+
+- A request validation failure has the `message` and `path` of each issue as
+  its `data`.
+- Any other error sets `isError`, with `INTERNAL_SERVER_ERROR` and no details.
+  Log it with the `onError` option.
+
+## Merge Tools
+
+A model reads every tool's definition before calling any, so a large API
+fills its context. `mergeTools()` replaces them with two tools, which stay the
+same size however many routes there are:
+
+```ts
+const { findRoutes, callRoute } = mergeTools(tools);
+const agentTools = [findRoutes, callRoute];
+```
+
+- `find_routes` lists tools whose name, title or description contains every
+  word of a query, and returns the definitions of tools it's asked for.
+- `call_route` calls a tool by name.
+- Keep frequently used tools next to them:
+  `[...tools.filter(isFrequent), findRoutes, callRoute]`.
+- Two tools with the same name throw.
+
+To search another way, such as by tag, write your own find tool and pair it
+with `callRoute`.
+
+## Options
+
+```ts
+type CreateToolsFromRoutesOptions = {
+	/**
+	 * Converts schemas that don't implement Standard JSON Schema. An argument
+	 * that neither this nor the schema's library converts accepts any value.
+	 */
+	schemaConverter?: (
+		schema: StandardSchemaV1,
+		mode: "input" | "output",
+	) => Record<string, unknown> | undefined;
+	/**
+	 * Called with each error a call returns. An error that isn't a `RouteError`
+	 * arrives as `INTERNAL_SERVER_ERROR` with the original as its `cause`.
+	 */
+	onError?: (error: RouteError) => void;
+};
+```

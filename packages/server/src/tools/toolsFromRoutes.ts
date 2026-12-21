@@ -45,7 +45,7 @@ export type JsonValue =
 /**
  * Hints about a tool's behavior, the `annotations` of an MCP tool.
  *
- * @see {@link https://better-rest.vercel.app/docs/tooling/mcp-tools#tools}
+ * @see {@link https://better-rest.vercel.app/docs/agents/tools#tools}
  */
 export type ToolAnnotations = {
 	/** A human-readable title of the tool. */
@@ -64,7 +64,7 @@ export type ToolAnnotations = {
  * A tool definition, shaped like the MCP `Tool` of protocol revision
  * 2026-07-28.
  *
- * @see {@link https://better-rest.vercel.app/docs/tooling/mcp-tools#tools}
+ * @see {@link https://better-rest.vercel.app/docs/agents/tools#tools}
  */
 export type ToolDefinition = {
 	/** The name the model calls the tool by. */
@@ -85,7 +85,7 @@ export type ToolDefinition = {
  * A block of a tool result's content, shaped like an MCP content block of
  * protocol revision 2026-07-28. Binary data is base64.
  *
- * @see {@link https://better-rest.vercel.app/docs/tooling/mcp-tools#results}
+ * @see {@link https://better-rest.vercel.app/docs/agents/tools#results}
  */
 export type ToolContent =
 	| { type: "text"; text: string }
@@ -102,7 +102,7 @@ export type ToolContent =
  * The result of a tool call, shaped like the MCP `CallToolResult` of protocol
  * revision 2026-07-28.
  *
- * @see {@link https://better-rest.vercel.app/docs/tooling/mcp-tools#results}
+ * @see {@link https://better-rest.vercel.app/docs/agents/tools#results}
  */
 export type ToolResult = {
 	/**
@@ -119,7 +119,7 @@ export type ToolResult = {
 /**
  * Options of a tool call.
  *
- * @see {@link https://better-rest.vercel.app/docs/tooling/mcp-tools#serve-over-mcp}
+ * @see {@link https://better-rest.vercel.app/docs/agents/tools#call-options}
  */
 export type ToolCallOptions<TContext extends object = EmptyObject> =
 	ContextOption<TContext>;
@@ -127,7 +127,7 @@ export type ToolCallOptions<TContext extends object = EmptyObject> =
 /**
  * A tool: its definition and a function that calls it.
  *
- * @see {@link https://better-rest.vercel.app/docs/tooling/mcp-tools}
+ * @see {@link https://better-rest.vercel.app/docs/agents/tools}
  */
 export type AgentTool<TContext extends object = EmptyObject> = {
 	/** The tool definition, as registered with an MCP server or agent SDK. */
@@ -145,7 +145,7 @@ export type AgentTool<TContext extends object = EmptyObject> = {
 /**
  * Options of `createToolsFromRoutes()`.
  *
- * @see {@link https://better-rest.vercel.app/docs/tooling/mcp-tools#options}
+ * @see {@link https://better-rest.vercel.app/docs/agents/tools#options}
  */
 export type CreateToolsFromRoutesOptions = {
 	/**
@@ -345,7 +345,7 @@ const createCall =
  * files, with a byte stream read to its end. Routes that stream events are left
  * out. Two routes whose tool names are the same throw.
  *
- * @see {@link https://better-rest.vercel.app/docs/tooling/mcp-tools}
+ * @see {@link https://better-rest.vercel.app/docs/agents/tools}
  */
 export function createToolsFromRoutes<
 	TRouter extends RuntimeImplementationTree,

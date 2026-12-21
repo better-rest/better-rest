@@ -53,7 +53,7 @@ export type OpenApiDocument = {
  *
  * @remarks The document fields are copied to the document as they are.
  *
- * @see {@link https://better-rest.vercel.app/docs/tooling/openapi#document-options}
+ * @see {@link https://better-rest.vercel.app/docs/openapi#document-options}
  */
 export type CreateOpenApiDocumentOptions = Partial<
 	Omit<OpenApiDocument, "info" | "paths">
@@ -72,7 +72,7 @@ export type CreateOpenApiDocumentOptions = Partial<
 /**
  * Generates an OpenAPI document from a route tree or contract.
  *
- * @see {@link https://better-rest.vercel.app/docs/tooling/openapi}
+ * @see {@link https://better-rest.vercel.app/docs/openapi}
  */
 export function createOpenApiDocument(
 	contract: Contract,

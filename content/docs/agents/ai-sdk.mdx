@@ -1,0 +1,118 @@
+---
+title: AI SDK
+description: Give your routes to an AI SDK agent, and stream its chats through a route.
+---
+
+The [AI SDK](https://ai-sdk.dev) calls models from your own process. Your
+routes can be its tools, and a route can stream its chat to a browser. Both
+take a few lines on top of tools and
+[Server-Sent Events](/docs/server-sent-events), with no integration package.
+
+## Tools
+
+An agent in your own process doesn't need MCP. Map the
+[tools](/docs/agents/tools) to the AI SDK's:
+
+```ts agent.ts
+import type { ToolContent } from "@better-rest/server";
+import { jsonSchema, tool, type ToolSet } from "ai";
+import { tools } from "./tools.ts";
+
+const toPart = (content: ToolContent) => {
+	if (content.type === "text") {
+		return { type: "text" as const, text: content.text };
+	}
+	if (content.type !== "resource") {
+		return {
+			type: "file" as const,
+			mediaType: content.mimeType,
+			data: { type: "data" as const, data: content.data },
+		};
+	}
+	const { uri, mimeType, ...resource } = content.resource;
+	if ("text" in resource) return { type: "text" as const, text: resource.text };
+	return {
+		type: "file" as const,
+		mediaType: mimeType,
+		data: { type: "data" as const, data: resource.blob },
+		filename: decodeURIComponent(new URL(uri).pathname.slice(1)),
+	};
+};
+
+export const agentTools: ToolSet = Object.fromEntries(
+	tools.map(({ definition, call }) => [
+		definition.name,
+		tool({
+			description: definition.description,
+			inputSchema: jsonSchema<Record<string, unknown>>(definition.inputSchema),
+			execute: (args) => call(args),
+			toModelOutput: ({ output }) =>
+				output.structuredContent === undefined
+					? { type: "content", value: output.content.map(toPart) }
+					: { type: "json", value: output.structuredContent },
+		}),
+	]),
+);
+```
+
+A tool result's content is in MCP's shape, which MCP clients take as it is.
+The AI SDK has its own shape, so `toPart` maps one to the other, and images
+and files reach the model as files. better-rest doesn't depend on the AI SDK,
+so this mapping is your code and follows the AI SDK version you use.
+
+- `toModelOutput` gives the model JSON as JSON, and other bodies as content.
+- An error reaches the model as its JSON text, so it can fix its arguments.
+
+## Chat
+
+A chat is a stream of UI message chunks, so a route that streams them sends
+each as an event:
+
+```ts router.ts
+import { route } from "@better-rest/server";
+import { convertToModelMessages, streamText, toUIMessageStream } from "ai";
+import type { UIMessage } from "ai";
+import * as z from "zod";
+
+export const router = {
+	chat: route
+		.post("/chat")
+		.body(z.object({ messages: z.array(z.custom<UIMessage>()) }))
+		.handler(async function* ({ body }) {
+			const result = streamText({
+				model,
+				messages: await convertToModelMessages(body.messages),
+			});
+			yield* toUIMessageStream(result);
+		}),
+};
+```
+
+`useChat` reads the chunks from a transport, which calls the route and turns
+its events back into a stream:
+
+```ts
+import type { ChatTransport, UIMessage, UIMessageChunk } from "ai";
+import { client } from "./client";
+
+export const transport: ChatTransport<UIMessage> = {
+	async sendMessages({ messages, abortSignal }) {
+		const { body } = await client.chat({
+			body: { messages },
+			fetchOptions: { signal: abortSignal },
+		});
+		return new ReadableStream<UIMessageChunk>({
+			async start(controller) {
+				for await (const event of body) controller.enqueue(event.data);
+				controller.close();
+			},
+		});
+	},
+	// Without a stream to resume, `useChat` doesn't reconnect.
+	reconnectToStream: async () => null,
+};
+```
+
+```tsx
+const { messages, sendMessage } = useChat({ transport });
+```

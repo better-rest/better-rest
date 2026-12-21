@@ -1,0 +1,81 @@
+---
+title: MCP
+description: Serve your routes as tools on an MCP server.
+---
+
+The [Model Context Protocol](https://modelcontextprotocol.io) (MCP) lets
+agents in other apps, such as Claude or Cursor, call your
+[tools](/docs/agents/tools). Register them on an
+[MCP TypeScript SDK](https://ts.sdk.modelcontextprotocol.io) server:
+
+```ts server.ts
+import {
+	createMcpHandler,
+	fromJsonSchema,
+	McpServer,
+} from "@modelcontextprotocol/server";
+import { createApp } from "@better-rest/server";
+import { router } from "./router.ts";
+import { tools } from "./tools.ts";
+
+const mcp = createMcpHandler(({ requestInfo }) => {
+	const server = new McpServer({ name: "blog", version: "1.0.0" });
+	const context = { headers: new Headers(requestInfo?.headers) };
+	for (const { definition, call } of tools) {
+		const { name, inputSchema, outputSchema, ...config } = definition;
+		server.registerTool(
+			name,
+			{
+				...config,
+				inputSchema: fromJsonSchema<Record<string, unknown>>(inputSchema),
+				...(outputSchema && { outputSchema: fromJsonSchema(outputSchema) }),
+			},
+			(args) => call(args, { context }),
+		);
+	}
+	return server;
+});
+
+const app = createApp(router, {
+	context: (request) => ({ headers: request.headers }),
+});
+
+export default {
+	fetch: (request: Request) =>
+		new URL(request.url).pathname === "/mcp"
+			? mcp.fetch(request)
+			: app.fetch(request),
+};
+```
+
+The MCP handler is served next to the app, so the app's interceptors and
+middleware don't run for the MCP request itself. Each tool call still runs its
+route's middleware.
+
+A tool result is already an MCP `CallToolResult`, so images, audio and files
+reach the client as MCP content.
+
+## Authentication
+
+The example passes the MCP request's headers as context, so the middleware
+that reads `authorization` over HTTP reads it from the MCP request.
+
+Middleware rejects calls that the caller isn't allowed to make. To also hide
+those tools from the caller's tool list, filter them while registering. Here,
+`user` is authenticated from the MCP request:
+
+```ts
+for (const { definition, call, route } of tools) {
+	if (!user && route.meta?.access !== "public") continue;
+	// register the tool as above
+}
+```
+
+Each part of serving tools belongs to one layer:
+
+| Part                                                                            | Handled by       |
+| ------------------------------------------------------------------------------- | ---------------- |
+| Tool definitions, running the route with its validation and middleware, results | better-rest      |
+| Transport, sessions and OAuth discovery                                         | The MCP SDK      |
+| Authenticating the caller, which tools it lists, the context of each call       | Your MCP handler |
+| Calling the model and the tool loop                                             | An agent SDK     |

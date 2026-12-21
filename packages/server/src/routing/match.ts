@@ -147,8 +147,6 @@ type MatchedRoute<TRoute> = {
 	params: Record<string, string> | undefined;
 };
 
-type StaticRoutes<TRoute> = Map<string, Map<string, TRoute>>;
-
 type RouteLeaf<TRoute> = { route: TRoute; paramNames: readonly string[] };
 
 type RouteNode<TRoute> = {
@@ -176,15 +174,7 @@ const getOrCreate = <TKey, TValue>(
 	return value;
 };
 
-const addStaticRoute = <TRoute extends { method: string; path: string }>(
-	staticRoutes: StaticRoutes<TRoute>,
-	route: TRoute,
-) => {
-	const byMethod = getOrCreate(staticRoutes, route.path, () => new Map());
-	if (!byMethod.has(route.method)) byMethod.set(route.method, route);
-};
-
-const addParamRoute = <TRoute extends { method: string; path: string }>(
+const addRoute = <TRoute extends { method: string; path: string }>(
 	root: RouteNode<TRoute>,
 	route: TRoute,
 ) => {
@@ -211,9 +201,10 @@ const addParamRoute = <TRoute extends { method: string; path: string }>(
 	}
 };
 
-// One trailing slash is ignored, as route paths have none.
+// One trailing slash is ignored, as route paths have none. The root path has no
+// segments, so it becomes empty.
 const trimTrailingSlash = (path: string) =>
-	path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
+	path.endsWith("/") ? path.slice(0, -1) : path;
 
 // Matches the segments of `path` from `start`. Backtracks to the param child
 // when the static branch has no route for the method.
@@ -243,21 +234,6 @@ const findLeaf = <TRoute>(
 	return paramLeaf;
 };
 
-const matchParamRoute = <TRoute>(
-	root: RouteNode<TRoute>,
-	method: string,
-	path: string,
-): MatchedRoute<TRoute> | undefined => {
-	const values: string[] = [];
-	const leaf = findLeaf(root, path, 1, method, values);
-	if (!leaf) return undefined;
-	const params: Record<string, string> = {};
-	leaf.paramNames.forEach((name, index) => {
-		params[name] = decodePathSegment(values[index]!);
-	});
-	return { route: leaf.route, params };
-};
-
 export function createRouteMatcher<
 	TRoute extends { readonly method: string; readonly path: string },
 >(
@@ -267,16 +243,8 @@ export function createRouteMatcher<
 	url: string,
 	mountPath?: AbsolutePath,
 ) => MatchedRoute<TRoute> | undefined {
-	// Routes without params are matched by their exact path, without the trie.
-	const staticRoutes: StaticRoutes<TRoute> = new Map();
 	const root = createRouteNode<TRoute>();
-	for (const route of routes) {
-		if (getPathParamNames(route.path).length === 0) {
-			addStaticRoute(staticRoutes, route);
-		} else {
-			addParamRoute(root, route);
-		}
-	}
+	for (const route of routes) addRoute(root, route);
 
 	return (method, url, mountPath) => {
 		const pathname = readRequestPathname(url);
@@ -285,10 +253,22 @@ export function createRouteMatcher<
 			: pathname;
 		if (!routePath) return undefined;
 		const routeMethod = method === "HEAD" ? "GET" : method;
-		const path = trimTrailingSlash(routePath);
-		const staticRoute = staticRoutes.get(path)?.get(routeMethod);
-		if (staticRoute) return { route: staticRoute, params: undefined };
-		return matchParamRoute(root, routeMethod, path);
+		const values: string[] = [];
+		const leaf = findLeaf(
+			root,
+			trimTrailingSlash(routePath),
+			1,
+			routeMethod,
+			values,
+		);
+		if (!leaf) return undefined;
+		const { route, paramNames } = leaf;
+		if (paramNames.length === 0) return { route, params: undefined };
+		const params: Record<string, string> = {};
+		paramNames.forEach((name, index) => {
+			params[name] = decodePathSegment(values[index]!);
+		});
+		return { route, params };
 	};
 }
 

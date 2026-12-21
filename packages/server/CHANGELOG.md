@@ -1,5 +1,18 @@
 # @better-rest/server
 
+## 0.6.0
+
+### Minor Changes
+
+- 077dbc8: `BAD_REQUEST` (`BadRequest`) replaces `REQUEST_VALIDATION_FAILED` and `MALFORMED_REQUEST_BODY`, and `ROUTE_NOT_FOUND` (`RouteNotFound`) replaces `NOT_FOUND`, so the code says what wasn't found.
+- 40c109e: Replace `isDefinedError()` with `isRouteError()`, which takes the codes to match. `isDefinedError(error) && error.code === "POST_NOT_FOUND"` becomes `isRouteError(error, "POST_NOT_FOUND")`. A caught error is `unknown`, so `isRouteError()` narrows its `code` but not its `data`, and there's no form that takes a client to type it. Use `safe()` for typed errors. `RouteError.isDefined` and the `defined` field of MCP tool errors are removed.
+- 279f301: `REQUEST_VALIDATION_FAILED` no longer sends its issues, which are now its `cause` as a `RequestValidationIssues`, and has no `data`. `toSentIssues()` keeps only what can be sent, which MCP tools still send. Validation failures of responses and of error `data` have their issues by `body` and `headers` as the `cause` of `INTERNAL_SERVER_ERROR`, instead of `{ location, issues }`.
+
+### Patch Changes
+
+- 1ac549c: `createApp` serves a request synchronously when its `context` function returns synchronously, which makes such routes faster.
+- ddaa451: An error whose body can't be encoded as JSON, such as with a bigint in its `data`, is sent as `INTERNAL_SERVER_ERROR` instead of dropping the connection or rejecting.
+
 ## 0.5.0
 
 ### Minor Changes

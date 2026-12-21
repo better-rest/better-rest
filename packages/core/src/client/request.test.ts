@@ -1,4 +1,4 @@
-import { constructBaseRequest, executeRequest } from "./request.ts";
+import { executeRequest } from "./request.ts";
 
 describe("request", () => {
 	it("sends the call's signal on the request and its fetch options to fetch", async () => {
@@ -32,26 +32,29 @@ describe("request", () => {
 		expect(request.signal.aborted).toBe(true);
 	});
 
-	it("encodes path segments, repeated query values and defined headers", () => {
-		const request = constructBaseRequest(
-			"https://example.test",
-			"/api",
+	it("encodes path segments and repeated query values", async () => {
+		const fetch = vi.fn(
+			async (_request: Request) => new Response(null, { status: 204 }),
+		);
+		const options = {
+			origin: "https://example.test",
+			mountPath: "/api",
+			fetch,
+		} as const;
+		await executeRequest(
 			{ method: "GET", path: "/users/:id/:slug" },
 			{
 				params: { id: "a/b", slug: "hello world" },
 				query: { tags: ["a", "b"], missing: undefined, page: 0 },
-				headers: { count: 0, missing: undefined },
 			},
+			options,
 		);
-		expect(request.url).toBe(
-			"https://example.test/api/users/a%2Fb/hello%20world?tags%5B%5D=a&tags%5B%5D=b&page=0",
-		);
-		expect(request.headers).toEqual({ count: "0" });
 		// The mount path alone serves the `/` route.
-		expect(
-			constructBaseRequest(undefined, "/api", { method: "GET", path: "/" }, {})
-				.url,
-		).toBe("/api");
+		await executeRequest({ method: "GET", path: "/" }, undefined, options);
+		expect(fetch.mock.calls.map(([request]) => request.url)).toEqual([
+			"https://example.test/api/users/a%2Fb/hello%20world?tags%5B%5D=a&tags%5B%5D=b&page=0",
+			"https://example.test/api",
+		]);
 	});
 
 	it("serializes JSON and applies header precedence", async () => {
@@ -65,7 +68,7 @@ describe("request", () => {
 			},
 			{
 				body: { name: "Ada" },
-				headers: { "x-token": "request", "X-Extra": 2 },
+				headers: { "x-token": "request", "X-Extra": 2, missing: undefined },
 				fetchOptions: { cache: "no-store" },
 			},
 			{

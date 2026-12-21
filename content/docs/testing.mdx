@@ -1,0 +1,60 @@
+---
+title: Testing
+description: Test one route with call(), or the whole app with a client, in the same process.
+sidebar:
+  icon: flask-conical
+---
+
+Tests call routes in the same process, without starting a server. What a test
+covers decides how it calls them.
+
+## Test a Route
+
+[`call()`](/docs/client/local-calls) runs one route with its validation,
+middleware and handler:
+
+```ts posts.test.ts
+import { call } from "@better-rest/server";
+import { expect, it } from "vitest";
+import { router } from "./router.ts";
+
+it("returns a post", async () => {
+	const { body } = await call(router.posts.get, { params: { id: "1" } });
+	expect(body.title).toBe("Hello");
+});
+
+it("rejects a missing post", async () => {
+	await expect(
+		call(router.posts.get, { params: { id: "2" } }),
+	).rejects.toMatchObject({ code: "POST_NOT_FOUND" });
+});
+```
+
+- A route's logic can stay in its handler, since the route can be tested on
+  its own.
+- The result is the handler's validated output, not encoded, so a `Date`
+  stays a `Date`.
+- The app's interceptors don't run.
+
+## Test the App
+
+A [client](/docs/client/fetch-client#custom-fetch) whose `fetch` is the app's
+runs the whole app, including interceptors and encoding, so a result is what
+the browser receives:
+
+```ts app.test.ts
+import { createClient } from "@better-rest/core";
+import { createApp } from "@better-rest/server";
+import { expect, it } from "vitest";
+import { router } from "./router.ts";
+
+const client = createClient(router, {
+	origin: "http://localhost",
+	fetch: createApp(router).fetch,
+});
+
+it("serves a post", async () => {
+	const { body } = await client.posts.get({ params: { id: "1" } });
+	expect(body.title).toBe("Hello");
+});
+```

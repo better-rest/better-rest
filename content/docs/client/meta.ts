@@ -2,6 +2,7 @@ import { defineMeta } from "blume";
 
 export default defineMeta({
 	pages: [
+		"calling-routes",
 		"contract-extraction",
 		"fetch-client",
 		"tanstack-query",

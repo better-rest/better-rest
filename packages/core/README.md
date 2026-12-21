@@ -31,11 +31,13 @@ and [llms.txt](https://better-rest.vercel.app/llms.txt) lists it for agents.
 - [Interceptors](#interceptors)
 - [Node](#node)
 - [Frameworks](#frameworks)
-- [Browser Clients](#browser-clients)
-- [Client Options](#client-options)
-- [TanStack Query](#tanstack-query)
+- [Calling Routes](#calling-routes)
+  - [Browser Clients](#browser-clients)
+  - [Client Options](#client-options)
+  - [TanStack Query](#tanstack-query)
+  - [Local Calls](#local-calls)
+- [Testing](#testing)
 - [Contract-first](#contract-first)
-- [Local Calls](#local-calls)
 - [OpenAPI](#openapi)
 - [MCP Tools](#mcp-tools)
 
@@ -563,7 +565,15 @@ for (const { method, path, handle } of createRouteHandlers(router)) {
 app.listen(3000);
 ```
 
-## Browser Clients
+## Calling Routes
+
+A route is one definition for every caller: the browser calls it over HTTP, a
+page rendered on the server calls it in the same process, and a test calls it
+directly.
+
+[Calling Routes](https://better-rest.vercel.app/docs/client/calling-routes)
+
+### Browser Clients
 
 A bundler macro runs `extractContract()` at build time, so the client gets the
 routes' types without bundling server code. Bun runs macros itself. Vite and
@@ -632,7 +642,7 @@ import { defineConfig } from "vite";
 export default defineConfig({ plugins: [Macros()] });
 ```
 
-## Client Options
+### Client Options
 
 Set headers for every request, the server's mount path, and interceptors that
 run around each request.
@@ -660,10 +670,11 @@ export const client = createClient(getContract(), {
 });
 ```
 
-## TanStack Query
+### TanStack Query
 
 Get query and mutation options for each route, with typed keys. Use `fetch()`
-to call a route outside a component, such as in a router loader.
+to call a route outside a component, such as in a router loader that runs in
+the browser.
 
 [TanStack Query](https://better-rest.vercel.app/docs/client/tanstack-query)
 
@@ -717,6 +728,61 @@ export async function loadPost(id: string) {
 }
 ```
 
+### Local Calls
+
+`call()` runs one route with its validation and middleware, without HTTP, such
+as in server code that uses what the browser calls over the API. Here a server
+component calls it.
+
+[Local Calls](https://better-rest.vercel.app/docs/client/local-calls)
+
+```tsx
+// post.tsx
+import { call } from "@better-rest/server";
+import { router } from "./router.ts";
+
+export async function Post({ id }: { id: string }) {
+	const { body: post } = await call(router.posts.get, { params: { id } });
+	return <h1>{post.title}</h1>;
+}
+```
+
+## Testing
+
+Test one route with `call()`, or the whole app, including interceptors and
+encoding, with a client whose `fetch` is the app's.
+
+[Testing](https://better-rest.vercel.app/docs/testing)
+
+```ts
+// posts.test.ts
+import { createClient } from "@better-rest/core";
+import { call, createApp } from "@better-rest/server";
+import { expect, it } from "vitest";
+import { router } from "./router.ts";
+
+it("returns a post", async () => {
+	const { body } = await call(router.posts.get, { params: { id: "1" } });
+	expect(body.title).toBe("Hello");
+});
+
+it("rejects a missing post", async () => {
+	await expect(
+		call(router.posts.get, { params: { id: "2" } }),
+	).rejects.toMatchObject({ code: "POST_NOT_FOUND" });
+});
+
+const client = createClient(router, {
+	origin: "http://localhost",
+	fetch: createApp(router).fetch,
+});
+
+it("serves a post", async () => {
+	const { body } = await client.posts.get({ params: { id: "1" } });
+	expect(body.title).toBe("Hello");
+});
+```
+
 ## Contract-first
 
 Define routes in a contract with `@better-rest/core`, and implement them on the
@@ -765,26 +831,6 @@ import { createClient } from "@better-rest/core";
 import { contract } from "./contract";
 
 export const client = createClient(contract);
-```
-
-## Local Calls
-
-`call()` runs one route with its validation and middleware, without HTTP. To
-test the whole app, pass `app.fetch` to the client as in Hello World.
-
-[Local Calls](https://better-rest.vercel.app/docs/client/local-calls)
-
-```ts
-import { call, route } from "@better-rest/server";
-import * as z from "zod";
-
-const double = route
-	.get("/double/:n")
-	.params(z.object({ n: z.coerce.number() }))
-	.handler(({ params }) => params.n * 2);
-
-const { body } = await call(double, { params: { n: 21 } });
-console.log(body); // 42
 ```
 
 ## OpenAPI

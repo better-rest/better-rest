@@ -118,7 +118,7 @@ const client = createClient(getContract(), {
 ### Custom Fetch
 
 Any function that takes a `Request` works. Pass an app's `fetch` to call it in
-the same process, such as in tests:
+the same process, such as in tests or server-side rendering:
 
 ```ts
 const client = createClient(router, {

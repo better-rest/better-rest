@@ -3,22 +3,18 @@ title: Local Calls
 description: Run a route in the same process with call(), without HTTP.
 ---
 
-`call()` runs one route without HTTP, such as in a test of a single route:
+`call()` runs one route in the same process, without HTTP, such as in server
+code that uses what the browser calls over the API. Here a server component
+calls it:
 
-```ts twoslash
-import { call, route } from "@better-rest/server";
-import * as z from "zod";
+```tsx post.tsx
+import { call } from "@better-rest/server";
+import { router } from "./router.ts";
 
-const get = route
-	.get("/posts/:id")
-	.params(z.object({ id: z.coerce.number() }))
-	.handler(({ params }) => ({
-		id: params.id,
-		title: "Hello",
-		body: "First post",
-	}));
-
-const response = await call(get, { params: { id: 1 } });
+export async function Post({ id }: { id: string }) {
+	const { body: post } = await call(router.posts.get, { params: { id } });
+	return <h1>{post.title}</h1>;
+}
 ```
 
 - It takes the same request as a client call, plus the route's initial
@@ -30,17 +26,8 @@ const response = await call(get, { params: { id: 1 } });
   with it.
 
 ```ts
-await call(getForUser, { params: { id: 1 }, context: { user } });
-```
-
-```ts
 type CallInput = Request & {
 	/** The initial context the route declares. Required when it declares any. */
 	context?: object;
 };
 ```
-
-:::tip
-To test the whole app, including encoding and interceptors, pass the app's
-`fetch` to a [client](/docs/client/fetch-client#custom-fetch) instead.
-:::

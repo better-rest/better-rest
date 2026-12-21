@@ -9,6 +9,7 @@ export default defineMeta({
 		"errors",
 		"server-sent-events",
 		"contract-first",
+		"testing",
 		"http-behavior",
 		"server",
 		"client",

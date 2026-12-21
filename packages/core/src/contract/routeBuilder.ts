@@ -302,7 +302,7 @@ export class RouteBuilder<
 		});
 	}
 
-	/** Sets OpenAPI operation fields. Repeated calls merge `tags` and `extensions` and replace the other fields. @see {@link https://better-rest.vercel.app/docs/tooling/openapi#describe-routes} */
+	/** Sets OpenAPI operation fields. Repeated calls merge `tags` and `extensions` and replace the other fields. @see {@link https://better-rest.vercel.app/docs/openapi#describe-routes} */
 	openAPI(
 		openApi: OpenApiRouteOptions,
 	): BuilderFor<

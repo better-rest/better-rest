@@ -115,7 +115,7 @@ const createCallTool = <TContext extends object>(
  * every word of a query, and returns the definitions of tools it's asked for.
  * `call_route` calls a tool by name. Two tools with the same name throw.
  *
- * @see {@link https://better-rest.vercel.app/docs/tooling/mcp-tools#merge-tools}
+ * @see {@link https://better-rest.vercel.app/docs/agents/tools#merge-tools}
  */
 export function mergeTools<TContext extends object = EmptyObject>(
 	tools: readonly AgentTool<TContext>[],

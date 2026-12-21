@@ -802,7 +802,7 @@ export const client = createClient(contract);
 
 Generate an OpenAPI document from the routes.
 
-[OpenAPI](/docs/tooling/openapi)
+[OpenAPI](/docs/openapi)
 
 ```ts
 import { createOpenApiDocument, route } from "@better-rest/server";
@@ -830,11 +830,13 @@ const document = createOpenApiDocument(router, {
 ## MCP Tools
 
 `createToolsFromRoutes()` turns routes into tools for an MCP server or an agent
-SDK. Each call runs the route with its validation and middleware. Pass the MCP
-request's credentials as `context`, and routes authorize tool calls the same
-way they authorize HTTP requests.
+SDK. Each call runs the route with its validation and middleware, and returns
+JSON, text, images or files by the body's content type. Pass the MCP request's
+credentials as `context`, and routes authorize tool calls the same way they
+authorize HTTP requests.
 
-[MCP Tools](/docs/tooling/mcp-tools)
+[Tools](/docs/agents/tools) and
+[MCP](/docs/agents/mcp)
 
 ```ts
 import {

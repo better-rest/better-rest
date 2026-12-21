@@ -4,7 +4,6 @@ import {
 	getPathParamNames,
 	getPathParamSegmentName,
 	isPathParamSegment,
-	isRouteLeaf,
 	type AbsolutePath,
 	type RouteDefinition,
 } from "@better-rest/core/contract";
@@ -68,15 +67,6 @@ export type TreeInitialContext<T> =
 			? EmptyObject
 			: Extract<Merge<TContext>, object>
 		: EmptyObject;
-
-export function isImplementedRoute(value: unknown): value is ImplementedRoute {
-	return (
-		isRouteLeaf(value) &&
-		typeof value["~betterrest"] === "object" &&
-		value["~betterrest"] !== null &&
-		"handler" in value["~betterrest"]
-	);
-}
 
 type ErrorClass = new (options?: unknown) => RouteError;
 

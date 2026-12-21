@@ -125,7 +125,7 @@ export type DefinitionWithMethod<
 
 type HttpMethodName = "get" | "post" | "put" | "patch" | "delete";
 
-export type JoinPrefix<
+type JoinPrefix<
 	TPrefix extends AbsolutePath | undefined,
 	TPath extends AbsolutePath,
 > = TPrefix extends AbsolutePath

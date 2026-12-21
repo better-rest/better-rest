@@ -89,8 +89,8 @@ pipeline works out ahead of time what each request needs and skips the rest:
   ignore the body and its content type.
 - Params are read only for `:name` segments. When a router, such as Bun's,
   has already matched them, they're reused.
-- On Fetch runtimes, a JSON response without headers or cookies is sent with
-  `Response.json()`, which runtimes optimize.
+- On Bun, a JSON body is sent with `Response.json()`, which is faster there than
+  `JSON.stringify()`.
 
 ### Reading the Request
 

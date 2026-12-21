@@ -143,7 +143,7 @@ type NonSuccessStatus<TEnvelope> = TEnvelope extends {
 
 // A handler that only throws returns `never`: a route without a successful
 // response.
-export type ValidImplicitResult<TResult> =
+type ValidImplicitResult<TResult> =
 	Awaited<TResult> extends infer TAwaited
 		? [TAwaited] extends [never]
 			? unknown
@@ -272,13 +272,13 @@ export type RouteHandler<
 	...args: [request: RouteRequest<TRoute, TContext>]
 ) => HandlerResult<TRoute>;
 
-export type HandlerTree =
+type HandlerTree =
 	| { readonly "~betterrest": RouteDefinition }
 	| { readonly [key: string]: HandlerTree | ((...args: never) => unknown) };
 
 // Contract routes carry no context, because it is selected when they are
 // implemented.
-export type ContextOf<TRoute> = TRoute extends {
+type ContextOf<TRoute> = TRoute extends {
 	readonly context?: infer TContext extends object;
 }
 	? TContext
@@ -426,7 +426,7 @@ export type NextResponse<TInjected extends object> = ResponseEnvelope<
 
 // The tuple collects the injected context of every member of a union of
 // responses, so responses that inject nothing do not add `EmptyObject` to it.
-export type InjectedOf<TResponse> = [
+type InjectedOf<TResponse> = [
 	TResponse extends { readonly [injectedContext]: infer TInjected }
 		? TInjected
 		: never,

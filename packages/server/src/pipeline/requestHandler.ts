@@ -55,7 +55,6 @@ export type RequestReader<TRequest> = {
 	body: (request: TRequest, contentType: string) => IncomingBody;
 };
 
-// Runs inside the handler, so writing adds no promise.
 export type ResponseWriter<TTarget, TOut> = (
 	result: RouteResult | Response,
 	target: TTarget,
@@ -65,7 +64,7 @@ export type ResponseWriter<TTarget, TOut> = (
 // for interceptors and the app to send. Responds synchronously when all the
 // route's steps are synchronous, which avoids microtask hops, so each step
 // that may be asynchronous checks for a promise instead of awaiting.
-export type RequestHandler<TRequest, TTarget, TOut> = (
+type RequestHandler<TRequest, TTarget, TOut> = (
 	request: TRequest,
 	target: TTarget,
 	options: HandleOptions<object> | undefined,

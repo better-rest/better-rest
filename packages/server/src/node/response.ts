@@ -51,7 +51,7 @@ const writeStream = async (
 	}
 };
 
-// Only streams are written asynchronously.
+// Asynchronous only for streams and `HEAD`.
 export const writeNodeResponse = (
 	response: ServerResponse,
 	parts: SerializedHttpResponse,

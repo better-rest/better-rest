@@ -1,4 +1,4 @@
-import { raw, routeError, sse, type } from "@better-rest/core";
+import { raw, RouteError, routeError, sse, type } from "@better-rest/core";
 import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import { route } from "../builder/routeBuilder.ts";
 import { createToolsFromRoutes, type ToolResult } from "./toolsFromRoutes.ts";
@@ -121,7 +121,7 @@ describe("createToolsFromRoutes", () => {
 			status: 404,
 			data: type<{ id: string }>(),
 		});
-		const [missing, broken, binary] = createToolsFromRoutes(
+		const [missing, broken, binary, unencodable] = createToolsFromRoutes(
 			{
 				missing: route
 					.get("/posts/:id")
@@ -133,6 +133,9 @@ describe("createToolsFromRoutes", () => {
 					throw failure;
 				}),
 				binary: route.get("/binary").handler(() => new Blob(["data"])),
+				unencodable: route.get("/unencodable").handler((): string => {
+					throw new RouteError("LIMITED", { status: 429, data: { at: 1n } });
+				}),
 			},
 			{ onError },
 		);
@@ -161,6 +164,9 @@ describe("createToolsFromRoutes", () => {
 		);
 
 		expect(errorOf(await binary!.call({}))).toMatchObject({
+			code: "INTERNAL_SERVER_ERROR",
+		});
+		expect(errorOf(await unencodable!.call({}))).toMatchObject({
 			code: "INTERNAL_SERVER_ERROR",
 		});
 	});

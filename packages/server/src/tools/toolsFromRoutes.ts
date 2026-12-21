@@ -254,19 +254,26 @@ const isJsonBody = (body: unknown) => {
 	return isPlainObject || hasToJSON;
 };
 
-const toErrorResult = (error: RouteError): ToolResult => {
+const toErrorText = (error: RouteError) => {
 	const { code, status, message, data } = error;
-	const json = {
+	return JSON.stringify({
 		code,
 		status,
 		message,
 		...(data !== undefined && { data }),
 		defined: isDefinedError(error),
-	};
-	return {
-		content: [{ type: "text", text: JSON.stringify(json) }],
-		isError: true,
-	};
+	});
+};
+
+const toErrorResult = (error: RouteError): ToolResult => {
+	let text: string;
+	try {
+		text = toErrorText(error);
+	} catch (cause) {
+		// As over HTTP, an error JSON can't encode is a server bug.
+		text = toErrorText(new InternalServerError({ cause }));
+	}
+	return { content: [{ type: "text", text }], isError: true };
 };
 
 const toToolResult = (body: unknown): ToolResult => {

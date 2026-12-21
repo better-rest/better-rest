@@ -5,6 +5,7 @@ import {
 } from "@better-rest/core/body";
 import type { HttpRouteResult } from "./handleHttpRoute.ts";
 import type { ErrorResponse } from "./asRouteError.ts";
+import { InternalServerError } from "./errors.ts";
 
 const SSE = "text/event-stream";
 
@@ -60,9 +61,7 @@ export function serializeHttpResponseParts({
 export const errorBody = ({ code, message, data }: ErrorResponse) =>
 	data === undefined ? { code, message } : { code, message, data };
 
-export function serializeRouteErrorParts(
-	error: ErrorResponse,
-): SerializedHttpResponse {
+const serializeErrorParts = (error: ErrorResponse): SerializedHttpResponse => {
 	const headers: ResponseHeaders = {};
 	setHeaders(headers, error.headers, error.cookies);
 	headers["content-type"] = "application/json";
@@ -71,4 +70,16 @@ export function serializeRouteErrorParts(
 		headers,
 		body: JSON.stringify(errorBody(error)),
 	};
+};
+
+export function serializeRouteErrorParts(
+	error: ErrorResponse,
+): SerializedHttpResponse {
+	try {
+		return serializeErrorParts(error);
+	} catch (cause) {
+		// An error JSON can't encode, such as with a bigint in its data, is a
+		// server bug.
+		return serializeErrorParts(new InternalServerError({ cause }));
+	}
 }

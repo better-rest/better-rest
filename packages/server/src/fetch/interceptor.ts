@@ -1,7 +1,8 @@
-import type { InterceptedRoute } from "@better-rest/core";
+import type { InterceptedRoute, RouteError } from "@better-rest/core";
 import { normalizeMediaType } from "@better-rest/core/body";
 import type { MaybePromise } from "@better-rest/core/utils";
 import { asRouteError } from "../pipeline/asRouteError.ts";
+import { InternalServerError } from "../pipeline/errors.ts";
 import { errorBody } from "../pipeline/serializeHttpRouteResult.ts";
 import { serializeFetchResult } from "./response.ts";
 
@@ -104,15 +105,22 @@ export const intercept = (
  * @see {@link https://better-rest.vercel.app/docs/server/interceptors#errors-and-order}
  */
 export function errorResponse(error: unknown): Response {
-	const routeError = asRouteError(error);
-	const { status, headers, cookies } = routeError;
-	return serializeFetchResult({
-		status,
-		headers: headers as Record<string, unknown>,
-		cookies,
-		body: { value: errorBody(routeError), contentType: "application/json" },
-	});
+	try {
+		return serializeError(asRouteError(error));
+	} catch (cause) {
+		// An error JSON can't encode, such as with a bigint in its data, is a
+		// server bug.
+		return serializeError(new InternalServerError({ cause }));
+	}
 }
+
+const serializeError = (error: RouteError) =>
+	serializeFetchResult({
+		status: error.status,
+		headers: error.headers as Record<string, unknown>,
+		cookies: error.cookies,
+		body: { value: errorBody(error), contentType: "application/json" },
+	});
 
 // Wrapping a body turns it into a stream the runtime reads chunk by chunk,
 // which costs buffered bodies their fast path, so only SSE streams are wrapped.

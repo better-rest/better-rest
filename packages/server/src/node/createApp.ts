@@ -140,6 +140,8 @@ export function createApp(
 			// A started response cannot change its status, so it is cut short.
 			if (response.headersSent) response.destroy();
 			else
+				// An error that can't be encoded is sent as an internal error, so this
+				// fails only when the write does, such as on a closed socket.
 				await writeErrorResponse(response, error).catch(() =>
 					response.destroy(),
 				);

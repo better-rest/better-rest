@@ -204,13 +204,7 @@ export type WithBody<TState extends BuilderState, TSchema> = NextState<
 	{
 		method: DefaultMethod<TState>;
 		omit: TState["omit"] | "get" | "static";
-		request: Omit<TState["request"], "body"> & {
-			body: TState["request"] extends {
-				body: infer TBody extends readonly unknown[];
-			}
-				? readonly [...TBody, TSchema]
-				: readonly [TSchema];
-		};
+		request: AppendRequest<TState["request"], "body", TSchema>;
 	}
 >;
 

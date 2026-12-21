@@ -149,8 +149,9 @@ status set.
 
 The handler's return value becomes a status, headers and a body, by the
 [response defaults](/docs/route-builder#responses). A returned `Response`
-is sent as it is and skips the steps below. An async iterable is sent as
-[Server-Sent Events](/docs/server-sent-events).
+is sent as it is and skips the steps below. Without a defined response, an
+async iterable is sent as [Server-Sent Events](/docs/server-sent-events), unless
+the handler sets another `content-type`.
 
 Defined responses are then validated. The response sends a headers schema's
 output, so the schema decides which headers go out. The events of a stream are

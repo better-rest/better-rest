@@ -130,6 +130,7 @@ export {
 	type JsonValue,
 	type ToolAnnotations,
 	type ToolCallOptions,
+	type ToolContent,
 	type ToolDefinition,
 	type ToolResult,
 } from "./tools/toolsFromRoutes.ts";

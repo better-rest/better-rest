@@ -2,11 +2,13 @@ import {
 	RouteError,
 	type CreateOpenApiDocumentOptions,
 } from "@better-rest/core";
+import { normalizeMediaType } from "@better-rest/core/body";
 import {
 	contentTypesOf,
 	contractRouteEntries,
 	getPathParamNames,
 	type DefaultMeta,
+	type ResponseDefinition,
 	type RouteDefinition,
 } from "@better-rest/core/contract";
 import {
@@ -14,6 +16,7 @@ import {
 	type StandardSchemaV1,
 } from "@better-rest/core/standard-schema";
 import type { EmptyObject } from "@better-rest/core/utils";
+import { toToolResult } from "./toolResult.ts";
 import { call } from "../pipeline/call.ts";
 import {
 	InternalServerError,
@@ -79,6 +82,23 @@ export type ToolDefinition = {
 };
 
 /**
+ * A block of a tool result's content, shaped like an MCP content block of
+ * protocol revision 2026-07-28. Binary data is base64.
+ *
+ * @see {@link https://better-rest.vercel.app/docs/tooling/mcp-tools#results}
+ */
+export type ToolContent =
+	| { type: "text"; text: string }
+	| { type: "image"; data: string; mimeType: string }
+	| { type: "audio"; data: string; mimeType: string }
+	| {
+			type: "resource";
+			resource:
+				| { uri: string; mimeType: string; text: string }
+				| { uri: string; mimeType: string; blob: string };
+	  };
+
+/**
  * The result of a tool call, shaped like the MCP `CallToolResult` of protocol
  * revision 2026-07-28.
  *
@@ -86,11 +106,11 @@ export type ToolDefinition = {
  */
 export type ToolResult = {
 	/**
-	 * The body or the error as text: a string as it is, and other values as JSON.
-	 * Empty without a body.
+	 * The body by its content type, or the error as JSON text. Empty without a
+	 * body.
 	 */
-	content: Array<{ type: "text"; text: string }>;
-	/** The body as JSON. */
+	content: ToolContent[];
+	/** The body, when it's JSON. */
 	structuredContent?: JsonValue;
 	/** Set when the call failed, with the error as JSON in `content`. */
 	isError?: boolean;
@@ -157,14 +177,37 @@ const hasRequired = (schema: JsonSchema): boolean =>
 	(Array.isArray(schema.allOf) &&
 		schema.allOf.some((part) => isObject(part) && hasRequired(part)));
 
+const isJsonType = (contentType: string) => {
+	const mediaType = normalizeMediaType(contentType);
+	return mediaType === "application/json" || mediaType.endsWith("+json");
+};
+
+// `structuredContent` must match the output schema in every result, so a
+// route has one only when its body is always JSON. With several defined
+// responses, the body depends on the status.
+const toOutputSchema = (
+	responses: readonly ResponseDefinition[],
+	converter: Converter | undefined,
+) => {
+	const [response, ...otherResponses] = responses;
+	if (!response?.body || otherResponses.length > 0) return;
+	const contentTypes = response.headers
+		? contentTypesOf([response.headers], converter, "output")
+		: ["application/json"];
+	if (!contentTypes.every(isJsonType)) return;
+	const schema = converter?.(response.body, "output");
+	// An empty schema describes nothing, and would require structured content
+	// from bodies that aren't JSON, such as a `Blob`.
+	return schema && Object.keys(schema).length > 0 ? schema : undefined;
+};
+
 const createToolDefinition = (
 	route: RouteDefinition & { path: string },
 	routePath: readonly string[],
 	converter: Converter | undefined,
 ): ToolDefinition | undefined => {
 	const responses = Object.values(route.responses);
-	// Streams and raw responses are not JSON.
-	if (route.raw || responses.some((response) => response.sse)) return;
+	if (responses.some((response) => response.sse)) return;
 
 	const convert = (schemas: readonly StandardSchemaV1[]) =>
 		schemas.map((schema) => converter?.(schema, "input") ?? {});
@@ -211,12 +254,7 @@ const createToolDefinition = (
 	}
 	if (body) add("body", allOf(convert(body)), true);
 
-	// With several defined responses, the body depends on the status.
-	const [response, ...otherResponses] = responses;
-	const outputSchema =
-		response?.body && otherResponses.length === 0
-			? converter?.(response.body, "output")
-			: undefined;
+	const outputSchema = toOutputSchema(responses, converter);
 
 	const { summary, description } = route.openApi ?? {};
 	return {
@@ -235,26 +273,6 @@ const createToolDefinition = (
 					annotations: { idempotentHint: true },
 				}),
 	};
-};
-
-// Checks the body itself, not its contents, which are left to
-// `JSON.stringify()`.
-const isJsonBody = (body: unknown) => {
-	if (
-		body === null ||
-		typeof body === "string" ||
-		typeof body === "number" ||
-		typeof body === "boolean" ||
-		Array.isArray(body)
-	) {
-		return true;
-	}
-
-	if (typeof body !== "object") return false;
-	const proto = Object.getPrototypeOf(body);
-	const isPlainObject = proto === Object.prototype || proto === null;
-	const hasToJSON = typeof (body as { toJSON?: unknown }).toJSON === "function";
-	return isPlainObject || hasToJSON;
 };
 
 const toErrorText = (error: RouteError) => {
@@ -282,24 +300,12 @@ const toErrorResult = (error: RouteError): ToolResult => {
 	return { content: [{ type: "text", text }], isError: true };
 };
 
-const toToolResult = (body: unknown): ToolResult => {
-	if (body === undefined) return { content: [] };
-	if (!isJsonBody(body)) {
-		throw new TypeError("The route returned a body that is not JSON.");
-	}
-	// MCP has the text be the serialized `structuredContent`. It is parsed from
-	// the text since `toJSON()` can change a value's shape. A string is sent as
-	// it is, which models read better than JSON.
-	const text = JSON.stringify(body);
-	const json = JSON.parse(text) as JsonValue;
-	return {
-		content: [{ type: "text", text: typeof json === "string" ? json : text }],
-		structuredContent: json,
-	};
-};
-
 const createCall =
-	(route: ImplementedRoute, onError: CreateToolsFromRoutesOptions["onError"]) =>
+	(
+		route: ImplementedRoute,
+		name: string,
+		onError: CreateToolsFromRoutesOptions["onError"],
+	) =>
 	async (
 		{ params, query, headers, body }: Record<string, unknown>,
 		options: ToolCallOptions<object> = {},
@@ -318,7 +324,7 @@ const createCall =
 				...request,
 				context: options.context,
 			} as never);
-			return toToolResult(result.body);
+			return await toToolResult(result, name);
 		} catch (error) {
 			// As over HTTP, the model doesn't receive what isn't a `RouteError`.
 			const sent =
@@ -334,9 +340,10 @@ const createCall =
  * Turns routes into tools that agents can call, over MCP or in an agent SDK.
  *
  * @remarks Each tool call runs the route with its validation and middleware.
- * Arguments and results are JSON, so routes that declare other content types,
- * streams or raw responses are left out. Two routes whose tool names are the
- * same throw.
+ * Arguments are JSON, so routes whose request body isn't are left out. A result
+ * holds the body by its content type: JSON, text, or base64 images, audio and
+ * files, with a byte stream read to its end. Routes that stream events are left
+ * out. Two routes whose tool names are the same throw.
  *
  * @see {@link https://better-rest.vercel.app/docs/tooling/mcp-tools}
  */
@@ -373,7 +380,11 @@ export function createToolsFromRoutes<
 			definition,
 			route,
 			routePath: path,
-			call: createCall(leaf, onError) as AgentTool<object>["call"],
+			call: createCall(
+				leaf,
+				definition.name,
+				onError,
+			) as AgentTool<object>["call"],
 		});
 	}
 	return tools as never;

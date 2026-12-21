@@ -45,7 +45,7 @@ const toDirectStream = (body: AsyncIterable<unknown>) => {
 };
 
 // Views may be of a `SharedArrayBuffer`, which `BodyInit` omits.
-const toBodyInit = (value: unknown) =>
+export const toBodyInit = (value: unknown) =>
 	(!isAsyncIterable(value) || value instanceof ReadableStream
 		? value
 		: isBun

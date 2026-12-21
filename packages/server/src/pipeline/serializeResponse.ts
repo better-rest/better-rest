@@ -3,7 +3,7 @@ import {
 	normalizeMediaType,
 	type BodyValue,
 } from "@better-rest/core/body";
-import type { RouteResult } from "./handleHttpRoute.ts";
+import type { RouteResult } from "./executeRoute.ts";
 import type { RouteError } from "@better-rest/core";
 import { asRouteError } from "./asRouteError.ts";
 import { InternalServerError } from "./errors.ts";
@@ -32,7 +32,7 @@ export type SerializedHttpResponse = {
 	body: BodyValue | null;
 };
 
-export function serializeHttpResponseParts({
+export function serializeResult({
 	status,
 	headers: values,
 	cookies,

@@ -4,12 +4,12 @@ import {
 	isJsonBody,
 } from "@better-rest/core/body";
 import type { MaybePromise } from "@better-rest/core/utils";
-import type { RouteResult } from "../pipeline/handleHttpRoute.ts";
+import type { RouteResult } from "../pipeline/executeRoute.ts";
 import { cancelBody } from "../pipeline/headResponse.ts";
 import {
-	serializeHttpResponseParts,
+	serializeResult,
 	type SerializedHttpResponse,
-} from "../pipeline/serializeHttpRouteResult.ts";
+} from "../pipeline/serializeResponse.ts";
 
 const encodeChunks = async function* (
 	body: AsyncIterable<unknown>,
@@ -110,7 +110,7 @@ export const serializeFetchResult = (
 	if (result instanceof Response) return result;
 	const { status, headers, cookies, body } = result;
 	if (body && "stream" in body) {
-		return toFetchResponse(serializeHttpResponseParts(result));
+		return toFetchResponse(serializeResult(result));
 	}
 	const response = body
 		? createBodyResponse(body, status)

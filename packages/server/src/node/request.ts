@@ -1,6 +1,9 @@
 import type { IncomingBody } from "@better-rest/core/body";
 import type { IncomingMessage } from "node:http";
-import { bodyAlreadyRead, type RequestReader } from "../pipeline/dispatch.ts";
+import {
+	bodyAlreadyRead,
+	type RequestReader,
+} from "../pipeline/requestHandler.ts";
 
 // A body is present only when framed by content-length or transfer-encoding.
 const hasBody = (request: IncomingMessage) =>

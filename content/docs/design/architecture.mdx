@@ -35,9 +35,9 @@ flowchart LR
 `createApp`, the catch-all handler and route handlers all run the same
 pipeline. Only reading the request and writing the response differ per
 runtime. The core of it is
-[`dispatch.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/dispatch.ts),
+[`requestHandler.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/requestHandler.ts),
 which reads and decodes the request, and
-[`handleHttpRoute.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/handleHttpRoute.ts),
+[`executeRoute.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/executeRoute.ts),
 which validates it, runs the route and turns the result into a response:
 
 ```mermaid
@@ -178,17 +178,17 @@ To read further, start with these files:
 - **Route definitions**:
   [`contract/routeBuilder.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/contract/routeBuilder.ts),
   [`contract/extract.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/contract/extract.ts)
-- **Compiling and dispatching**:
-  [`pipeline/dispatch.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/dispatch.ts),
+- **Compiling and handling requests**:
+  [`pipeline/requestHandler.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/requestHandler.ts),
   [`routing/match.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/routing/match.ts),
   [`pipeline/staticResponse.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/staticResponse.ts)
 - **Validation, middleware and results**:
   [`pipeline/validation.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/validation.ts),
   [`builder/middleware.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/builder/middleware.ts),
-  [`pipeline/handleHttpRoute.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/handleHttpRoute.ts)
+  [`pipeline/executeRoute.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/executeRoute.ts)
 - **Encoding and decoding**:
   [`body.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/body.ts),
-  [`pipeline/serializeHttpRouteResult.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/serializeHttpRouteResult.ts)
+  [`pipeline/serializeResponse.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/serializeResponse.ts)
 - **Runtime adapters**:
   [`fetch/response.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/fetch/response.ts),
   [`node/request.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/node/request.ts),

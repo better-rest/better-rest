@@ -26,10 +26,10 @@ import {
 	executeRoute,
 	type RouteRequest,
 	type RouteResult,
-} from "./handleHttpRoute.ts";
+} from "./executeRoute.ts";
 import { BadRequest, UnsupportedMediaType } from "./errors.ts";
 import { acceptsRequestMediaType } from "./requestContentType.ts";
-import type { SerializedHttpResponse } from "./serializeHttpRouteResult.ts";
+import type { SerializedHttpResponse } from "./serializeResponse.ts";
 import { prepareStaticResponse } from "./staticResponse.ts";
 import { parseQuery, validateRequestHeaders } from "./validation.ts";
 

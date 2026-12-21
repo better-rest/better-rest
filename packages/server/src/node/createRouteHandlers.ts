@@ -1,7 +1,7 @@
 import type { HttpMethod } from "@better-rest/core/contract";
 import type { EmptyObject, MaybePromise } from "@better-rest/core/utils";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { compileRouteTree } from "../pipeline/dispatch.ts";
+import { compileRouteTree } from "../pipeline/requestHandler.ts";
 import type {
 	CatchAllHandleOptions,
 	CreateRouteHandlersOptions,

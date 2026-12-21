@@ -2,11 +2,11 @@ import { isAsyncIterable } from "@better-rest/core/body";
 import type { MaybePromise } from "@better-rest/core/utils";
 import type { RuntimeImplementation } from "../routing/match.ts";
 import type { CreateRouteHandlersOptions } from "./handleOptions.ts";
-import { normalizeHandlerResult, type RouteResult } from "./handleHttpRoute.ts";
+import { normalizeHandlerResult, type RouteResult } from "./executeRoute.ts";
 import {
-	serializeHttpResponseParts,
+	serializeResult,
 	type SerializedHttpResponse,
-} from "./serializeHttpRouteResult.ts";
+} from "./serializeResponse.ts";
 
 // Runs when the routes are compiled, so failures throw then instead of on a
 // request.
@@ -40,7 +40,7 @@ export const prepareStaticResponse = (
 	const result = prepare(() =>
 		normalizeHandlerResult(implementation, value, options),
 	) as RouteResult;
-	const parts = prepare(() => serializeHttpResponseParts(result));
+	const parts = prepare(() => serializeResult(result));
 	const { body } = parts;
 	// Other bodies are read again for every response, but a stream only once.
 	if (body instanceof ReadableStream || isAsyncIterable(body)) {

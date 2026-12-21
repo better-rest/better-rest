@@ -1,7 +1,7 @@
 import type { InterceptedRoute } from "@better-rest/core";
 import { normalizeMediaType } from "@better-rest/core/body";
 import type { MaybePromise } from "@better-rest/core/utils";
-import { serializeError } from "../pipeline/serializeHttpRouteResult.ts";
+import { serializeError } from "../pipeline/serializeResponse.ts";
 import { toFetchResponse } from "./response.ts";
 
 /**

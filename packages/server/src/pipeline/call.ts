@@ -11,7 +11,7 @@ import {
 	toRuntimeImplementation,
 	type ImplementedRoute,
 } from "../routing/match.ts";
-import { executeRoute, type RouteResult } from "./handleHttpRoute.ts";
+import { executeRoute, type RouteResult } from "./executeRoute.ts";
 import type { RequestSegments } from "./validation.ts";
 import { toSseEvent } from "./sse.ts";
 

@@ -1,13 +1,13 @@
 import type { MaybePromise } from "@better-rest/core/utils";
 import type { OutgoingHttpHeaders, ServerResponse } from "node:http";
 import { pipeline } from "node:stream/promises";
-import type { RouteResult } from "../pipeline/handleHttpRoute.ts";
+import type { RouteResult } from "../pipeline/executeRoute.ts";
 import { cancelBody, toHeadResponse } from "../pipeline/headResponse.ts";
 import { fromFetchResponse } from "../pipeline/rawResponse.ts";
 import {
-	serializeHttpResponseParts,
+	serializeResult,
 	type SerializedHttpResponse,
-} from "../pipeline/serializeHttpRouteResult.ts";
+} from "../pipeline/serializeResponse.ts";
 
 // Sends each body as a Fetch `Response` would. The content type is already in
 // the headers, except for `FormData`, whose multipart boundary Fetch generates.
@@ -113,5 +113,5 @@ export const writeNodeResult = (
 		response,
 		result instanceof Response
 			? fromFetchResponse(result)
-			: serializeHttpResponseParts(result),
+			: serializeResult(result),
 	);

@@ -4,9 +4,8 @@ import {
 	isJsonBody,
 } from "@better-rest/core/body";
 import type { MaybePromise } from "@better-rest/core/utils";
-import type { HttpRouteResult } from "../pipeline/handleHttpRoute.ts";
+import type { RouteResult } from "../pipeline/handleHttpRoute.ts";
 import { cancelBody } from "../pipeline/headResponse.ts";
-import { mapMaybePromise } from "../pipeline/maybePromise.ts";
 import {
 	serializeHttpResponseParts,
 	type SerializedHttpResponse,
@@ -75,14 +74,9 @@ export const toFetchResponse = ({
 	return response;
 };
 
-const isEmpty = (headers: HttpRouteResult["headers"]) => {
-	for (const _ in headers) return false;
-	return true;
-};
-
 const createBodyResponse = (
 	{ value, contentType }: { value: unknown; contentType: string },
-	{ status, headers }: HttpRouteResult,
+	status: number,
 ): Response => {
 	// The runtime adds `text/plain` to a string itself, which is faster on Bun.
 	// Bun adds it when it sends the response, so `headers` doesn't have it, and
@@ -91,14 +85,7 @@ const createBodyResponse = (
 		return createResponse(value, status);
 	}
 	// `Response.json` is faster than `JSON.stringify` on Bun, but slower on Node.
-	if (
-		isBun &&
-		// Without headers, the type is `application/json` only for values sent
-		// as JSON, except a JSON file.
-		(isEmpty(headers) && contentType === "application/json"
-			? !(value instanceof Blob)
-			: isJsonBody(value, contentType))
-	) {
+	if (isBun && isJsonBody(value, contentType)) {
 		const response =
 			status === 200 ? Response.json(value) : Response.json(value, { status });
 		if (contentType !== "application/json") {
@@ -118,15 +105,15 @@ const createBodyResponse = (
 };
 
 export const serializeFetchResult = (
-	result: HttpRouteResult | Response,
+	result: RouteResult | Response,
 ): Response => {
 	if (result instanceof Response) return result;
 	const { status, headers, cookies, body } = result;
-	if (body && "events" in body) {
+	if (body && "stream" in body) {
 		return toFetchResponse(serializeHttpResponseParts(result));
 	}
 	const response = body
-		? createBodyResponse(body, result)
+		? createBodyResponse(body, status)
 		: createResponse(null, status);
 	for (const name in headers) {
 		const value = headers[name];
@@ -142,7 +129,10 @@ export const serializeFetchResult = (
 	return response;
 };
 
-const withoutBody = (response: Response): Response => {
+const withoutBody = async (
+	pending: MaybePromise<Response>,
+): Promise<Response> => {
+	const response = await pending;
 	void cancelBody(response.body);
 	return new Response(null, response);
 };
@@ -150,10 +140,8 @@ const withoutBody = (response: Response): Response => {
 // A `HEAD` request runs the `GET` route. Its body is dropped only where a
 // response leaves better-rest, so interceptors see the same responses for both
 // methods.
-export const respondTo = <TResponse extends MaybePromise<Response>>(
+export const respondTo = (
 	request: Request,
-	response: TResponse,
-): TResponse =>
-	(request.method === "HEAD"
-		? mapMaybePromise(response, withoutBody)
-		: response) as TResponse;
+	response: MaybePromise<Response>,
+): MaybePromise<Response> =>
+	request.method === "HEAD" ? withoutBody(response) : response;

@@ -1,7 +1,7 @@
 import type { MaybePromise } from "@better-rest/core/utils";
 import type { OutgoingHttpHeaders, ServerResponse } from "node:http";
 import { pipeline } from "node:stream/promises";
-import type { HttpRouteResult } from "../pipeline/handleHttpRoute.ts";
+import type { RouteResult } from "../pipeline/handleHttpRoute.ts";
 import { cancelBody, toHeadResponse } from "../pipeline/headResponse.ts";
 import { fromFetchResponse } from "../pipeline/rawResponse.ts";
 import {
@@ -106,8 +106,8 @@ const writeParts = (
 };
 
 export const writeNodeResult = (
+	result: RouteResult | Response,
 	response: ServerResponse,
-	result: HttpRouteResult | Response,
 ): MaybePromise<void> =>
 	writeNodeResponse(
 		response,

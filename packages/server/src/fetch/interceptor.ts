@@ -63,8 +63,10 @@ export const intercept = (
 ): MaybePromise<Response> => {
 	const run = (index: number, current: Request): MaybePromise<Response> => {
 		const interceptor = interceptors[index];
-		if (!interceptor) return handle(current);
+		// `next()` rejects instead of throwing, so interceptors handle one kind of
+		// error.
 		try {
+			if (!interceptor) return handle(current);
 			return interceptor({
 				request: current,
 				route,

@@ -18,27 +18,20 @@ import {
 import { invokeWithMiddleware } from "../builder/middleware.ts";
 import { isResponseEnvelope, respond, type RespondOptions } from "./respond.ts";
 import { fromRawEnvelope } from "./rawResponse.ts";
-import { sseBody, type SseOptions } from "./sse.ts";
+import type { SseOptions } from "./sse.ts";
 import type { MaybePromise } from "@better-rest/core/utils";
 import type { CreateRouteHandlersOptions } from "./handleOptions.ts";
 
 export type RouteRequest = RequestSegments & { context?: object };
 
-type ValidationOptions = Pick<
-	CreateRouteHandlersOptions,
-	"disableRequestValidation" | "disableResponseValidation"
->;
-
-type ResponseHeaderFields = {
+export type RouteResult = {
+	status: number;
 	headers?: Record<string, unknown>;
 	cookies?: readonly string[];
-};
-
-export type RouteResult = ResponseHeaderFields & {
-	status: number;
 	body?:
 		| { value: unknown; contentType: string }
-		| { stream: AsyncIterable<unknown>; sse?: RespondOptions["sse"] };
+		// Sent as Server-Sent Events.
+		| { stream: AsyncIterable<unknown>; sse?: SseOptions };
 };
 
 const getResponseSchema = (
@@ -60,58 +53,44 @@ const contentTypeOf = (headers: Record<string, unknown> | undefined) => {
 	return typeof contentType === "string" ? contentType : undefined;
 };
 
-// The validated headers, which are also the ones sent, select the format.
-const withBody = (
-	status: number,
-	headers: RouteResult["headers"],
-	cookies: RouteResult["cookies"],
-	value: unknown,
-): RouteResult => ({
-	status,
-	headers,
-	cookies,
-	body: { value, contentType: contentTypeFor(value, contentTypeOf(headers)) },
-});
-
-const normalizeResponseResult = (
+const normalizeDefinedResponse = (
 	implementation: RuntimeImplementation,
-	status: number,
 	envelope: RespondOptions | undefined,
 	body: unknown,
-	disableValidation: boolean,
+	status: number,
+	{ disableResponseValidation, sse }: CreateRouteHandlersOptions,
 ): MaybePromise<RouteResult> => {
 	const schema = getResponseSchema(implementation.route, status);
-	const cookies = envelope?.cookies;
-	return validateResponse(
-		disableValidation ? undefined : schema.headers,
-		envelope?.headers,
-		// A stream is validated as it's read.
-		disableValidation || schema.sse ? undefined : schema.body,
-		body,
-		(headers, value) => {
-			if (schema.sse) {
-				const stream = {
-					stream: disableValidation
-						? (value as AsyncIterable<unknown>)
-						: validateResponseStreamChunks(
-								value as AsyncIterable<unknown>,
-								schema.sse,
-							),
-					sse: envelope?.sse,
-				};
-				return { status, headers, cookies, body: stream };
-			}
-			if (!schema.body) return { status, headers, cookies };
-			return withBody(status, headers, cookies, value);
-		},
-	);
-};
-
-export type HttpRouteResult = ResponseHeaderFields & {
-	status: number;
-	body?:
-		| { value: unknown; contentType: string }
-		| { events: AsyncIterable<string> };
+	const toResult = (
+		headers: Record<string, unknown> | undefined,
+		value: unknown,
+	): RouteResult => {
+		const cookies = envelope?.cookies;
+		if (schema.sse) {
+			const stream = value as AsyncIterable<unknown>;
+			return {
+				status,
+				headers,
+				cookies,
+				body: {
+					// A stream is validated as it's read.
+					stream: disableResponseValidation
+						? stream
+						: validateResponseStreamChunks(stream, schema.sse),
+					sse: { ...sse, ...envelope?.sse },
+				},
+			};
+		}
+		if (!schema.body) return { status, headers, cookies };
+		// The validated headers, which are also the ones sent, select the format.
+		const contentType = contentTypeFor(value, contentTypeOf(headers));
+		return { status, headers, cookies, body: { value, contentType } };
+	};
+	if (disableResponseValidation) return toResult(envelope?.headers, body);
+	const valid = validateResponse(schema, envelope?.headers, body);
+	return valid instanceof Promise
+		? valid.then((response) => toResult(response.headers, response.body))
+		: toResult(valid.headers, valid.body);
 };
 
 // Errors are thrown, so inferred statuses are successful.
@@ -125,21 +104,19 @@ const assertImplicitStatus = (status: number) => {
 
 // Async iterables are SSE streams unless a `content-type` header sends them
 // as plain chunks. A `ReadableStream` is sent as it is.
-const toImplicitBody = (
+const isEventStream = (
 	body: unknown,
 	contentType: string | undefined,
-	sse: RespondOptions["sse"],
-): NonNullable<RouteResult["body"]> =>
+): body is AsyncIterable<unknown> =>
 	isAsyncIterable(body) &&
 	!(body instanceof ReadableStream) &&
 	(contentType === undefined ||
-		normalizeMediaType(contentType) === "text/event-stream")
-		? { stream: body, sse }
-		: { value: body, contentType: contentTypeFor(body, contentType) };
+		normalizeMediaType(contentType) === "text/event-stream");
 
 const normalizeImplicitResponse = (
 	envelope: RespondOptions | undefined,
 	body: unknown,
+	sse: SseOptions | undefined,
 ): RouteResult => {
 	const status = envelope?.status ?? 200;
 	assertImplicitStatus(status);
@@ -147,79 +124,54 @@ const normalizeImplicitResponse = (
 	const cookies = envelope?.cookies;
 	// `undefined` has no JSON representation, so it is sent without a body.
 	if (body === undefined) return { status, headers, cookies };
+	const declared = contentTypeOf(headers);
 	return {
 		status,
 		headers,
 		cookies,
-		body: toImplicitBody(body, contentTypeOf(headers), envelope?.sse),
+		body: isEventStream(body, declared)
+			? { stream: body, sse: { ...sse, ...envelope?.sse } }
+			: { value: body, contentType: contentTypeFor(body, declared) },
 	};
 };
 
 export const normalizeHandlerResult = (
 	implementation: RuntimeImplementation,
 	handlerResult: unknown,
-	disableResponseValidation: boolean,
-): MaybePromise<RouteResult> => {
+	options: CreateRouteHandlersOptions,
+): MaybePromise<RouteResult | Response> => {
+	if (handlerResult instanceof Response) return handlerResult;
 	const envelope = isResponseEnvelope(handlerResult)
 		? handlerResult
 		: undefined;
 	const body = envelope ? envelope.body : handlerResult;
+	// After middleware, a `Response` body is sent with the envelope's other fields.
+	if (body instanceof Response) {
+		return fromRawEnvelope(envelope as Parameters<typeof fromRawEnvelope>[0]);
+	}
 	const { defaultStatus } = implementation;
 	if (defaultStatus === undefined) {
-		return normalizeImplicitResponse(envelope, body);
+		return normalizeImplicitResponse(envelope, body, options.sse);
 	}
 	// Types only allow plain bodies on routes with a single defined status, and
 	// a missing `respond()` status on its only or 200 status.
-	return normalizeResponseResult(
+	return normalizeDefinedResponse(
 		implementation,
-		envelope?.status ?? defaultStatus,
 		envelope,
 		body,
-		disableResponseValidation,
+		envelope?.status ?? defaultStatus,
+		options,
 	);
 };
 
 const emptyContext = Object.freeze({});
 
-// Validation replaces the request's segments with their validated values.
-export function executeRoute(
-	implementation: RuntimeImplementation,
-	request: RouteRequest,
-	options: ValidationOptions = {},
-	headersValidated = false,
-): MaybePromise<RouteResult | Response> {
-	const validated = options.disableRequestValidation
-		? request
-		: (validateRequestSegments(
-				implementation.route,
-				request,
-				headersValidated,
-			) as MaybePromise<RouteRequest>);
-	return validated instanceof Promise
-		? validated.then((segments) =>
-				runHandler(implementation, segments, options),
-			)
-		: runHandler(implementation, validated, options);
-}
-
-const runHandler = (
-	implementation: RuntimeImplementation,
-	request: RouteRequest,
-	options: ValidationOptions,
-): MaybePromise<RouteResult | Response> => {
-	const result = invokeRoute(implementation, request);
-	return result instanceof Promise
-		? result.then((value) => toRouteResult(implementation, value, options))
-		: toRouteResult(implementation, result, options);
-};
-
-const invokeRoute = (
+const invokeHandler = (
 	implementation: RuntimeImplementation,
 	request: RouteRequest,
 ): MaybePromise<unknown> => {
-	const { route } = implementation;
-	// A handler's error rejects here rather than in the dispatch, since V8
-	// makes throwing through more frames slower.
+	// A handler's error rejects here, since a Node server sends errors about 15%
+	// slower when they are thrown all the way to the app.
 	try {
 		return invokeWithMiddleware(
 			implementation.middleware,
@@ -230,7 +182,7 @@ const invokeRoute = (
 				params: request.params,
 				headers: request.headers,
 				context: request.context ?? emptyContext,
-				route,
+				route: implementation.route,
 				errors: implementation.errorFactories,
 				respond,
 			},
@@ -241,37 +193,37 @@ const invokeRoute = (
 	}
 };
 
-const toRouteResult = (
+const runHandler = (
 	implementation: RuntimeImplementation,
-	result: unknown,
-	options: ValidationOptions,
+	request: RouteRequest,
+	options: CreateRouteHandlersOptions,
 ): MaybePromise<RouteResult | Response> => {
-	if (result instanceof Response) return result;
-	// After middleware, a `Response` body is sent with the envelope's other fields.
-	if (isResponseEnvelope(result) && result.body instanceof Response) {
-		return fromRawEnvelope(result as Parameters<typeof fromRawEnvelope>[0]);
-	}
-	return normalizeHandlerResult(
-		implementation,
-		result,
-		options.disableResponseValidation ?? false,
-	);
+	const result = invokeHandler(implementation, request);
+	return result instanceof Promise
+		? result.then((value) =>
+				normalizeHandlerResult(implementation, value, options),
+			)
+		: normalizeHandlerResult(implementation, result, options);
 };
 
-export const toHttpRouteResult = (
-	result: RouteResult | Response,
-	sse: SseOptions | undefined,
-): HttpRouteResult | Response => {
-	if (result instanceof Response) return result;
-	const { status, headers, cookies, body } = result;
-	if (!body || !("stream" in body)) return result as HttpRouteResult;
-	return {
-		status,
-		headers,
-		cookies,
-		body: sseBody(body.stream, {
-			...sse,
-			...body.sse,
-		}),
-	};
+// Validates the request, runs the middleware and handler, and validates what
+// they return.
+export const executeRoute = (
+	implementation: RuntimeImplementation,
+	request: RouteRequest,
+	options: CreateRouteHandlersOptions = {},
+	headersValidated = false,
+): MaybePromise<RouteResult | Response> => {
+	if (options.disableRequestValidation) {
+		return runHandler(implementation, request, options);
+	}
+	// Replaces the segments in `request` with their validated values.
+	const validated = validateRequestSegments(
+		implementation.route,
+		request,
+		headersValidated,
+	);
+	return validated instanceof Promise
+		? validated.then(() => runHandler(implementation, request, options))
+		: runHandler(implementation, request, options);
 };

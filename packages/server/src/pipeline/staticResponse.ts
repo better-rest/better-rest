@@ -1,10 +1,8 @@
 import { isAsyncIterable } from "@better-rest/core/body";
 import type { MaybePromise } from "@better-rest/core/utils";
 import type { RuntimeImplementation } from "../routing/match.ts";
-import {
-	normalizeHandlerResult,
-	type HttpRouteResult,
-} from "./handleHttpRoute.ts";
+import type { CreateRouteHandlersOptions } from "./handleOptions.ts";
+import { normalizeHandlerResult, type RouteResult } from "./handleHttpRoute.ts";
 import {
 	serializeHttpResponseParts,
 	type SerializedHttpResponse,
@@ -14,7 +12,7 @@ import {
 // request.
 export const prepareStaticResponse = (
 	implementation: RuntimeImplementation,
-	disableResponseValidation: boolean,
+	options: CreateRouteHandlersOptions,
 ): SerializedHttpResponse | Response => {
 	const { method, path } = implementation.route;
 	const name = `"${method} ${path}"`;
@@ -39,10 +37,9 @@ export const prepareStaticResponse = (
 	const value = (implementation.handler as () => unknown)();
 	// A `Response` is cloned for every request, so the original is never read.
 	if (value instanceof Response) return value;
-	// Types reject stream values, so the result has no stream to frame.
 	const result = prepare(() =>
-		normalizeHandlerResult(implementation, value, disableResponseValidation),
-	) as HttpRouteResult;
+		normalizeHandlerResult(implementation, value, options),
+	) as RouteResult;
 	const parts = prepare(() => serializeHttpResponseParts(result));
 	const { body } = parts;
 	// Other bodies are read again for every response, but a stream only once.

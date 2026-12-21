@@ -3,9 +3,10 @@ import {
 	normalizeMediaType,
 	type BodyValue,
 } from "@better-rest/core/body";
-import type { HttpRouteResult } from "./handleHttpRoute.ts";
+import type { RouteResult } from "./handleHttpRoute.ts";
 import type { ErrorResponse } from "./asRouteError.ts";
 import { InternalServerError } from "./errors.ts";
+import { frameSseStream } from "./sse.ts";
 
 const SSE = "text/event-stream";
 
@@ -35,20 +36,20 @@ export function serializeHttpResponseParts({
 	headers: values,
 	cookies,
 	body,
-}: HttpRouteResult): SerializedHttpResponse {
+}: RouteResult): SerializedHttpResponse {
 	const headers: ResponseHeaders = {};
 	setHeaders(headers, values, cookies);
 	if (!body) return { status, headers, body: null };
 
 	// `cache-control: no-cache` keeps proxies from caching or buffering the
 	// stream, unless the handler sets its own.
-	if ("events" in body) {
+	if ("stream" in body) {
 		// A declared content type keeps its parameters, such as `charset`.
 		if (normalizeMediaType(headers["content-type"] as string) !== SSE) {
 			headers["content-type"] = SSE;
 		}
 		headers["cache-control"] ??= "no-cache";
-		return { status, headers, body: body.events };
+		return { status, headers, body: frameSseStream(body.stream, body.sse) };
 	}
 
 	const { value, contentType } = body;

@@ -22,11 +22,8 @@ import type {
 	CreateRouteHandlersOptions,
 	HandleOptions,
 } from "./handleOptions.ts";
-import { mapMaybePromise } from "./maybePromise.ts";
 import {
 	executeRoute,
-	toHttpRouteResult,
-	type HttpRouteResult,
 	type RouteRequest,
 	type RouteResult,
 } from "./handleHttpRoute.ts";
@@ -52,25 +49,23 @@ const readHeaders = <TRequest>(
 export type RequestReader<TRequest> = {
 	url: (request: TRequest) => string;
 	contentType: (request: TRequest) => string;
-	// Returns a new object, which the dispatch changes.
+	// Returns a new object, which the handler changes.
 	headers: (request: TRequest) => Record<string, string>;
 	// Throws when the body was already read, such as by a body parser.
 	body: (request: TRequest, contentType: string) => IncomingBody;
 };
 
-// Runs inside the dispatch, so a request creates one promise.
-export type ResponseWriter<TTarget, TOut> = {
-	result: (
-		result: HttpRouteResult | Response,
-		target: TTarget,
-	) => MaybePromise<TOut>;
-};
+// Runs inside the handler, so writing adds no promise.
+export type ResponseWriter<TTarget, TOut> = (
+	result: RouteResult | Response,
+	target: TTarget,
+) => MaybePromise<TOut>;
 
-// Never throws: route errors reject, for interceptors and the app to send.
-// Responds synchronously when all the route's steps are synchronous.
-export type Dispatch<TRequest, TTarget, TOut> = (
-	implementation: RuntimeImplementation,
-	pathParams: PathParams,
+// Handles a request matched to its route, and throws or rejects with any error,
+// for interceptors and the app to send. Responds synchronously when all the
+// route's steps are synchronous, which avoids microtask hops, so each step
+// that may be asynchronous checks for a promise instead of awaiting.
+export type RequestHandler<TRequest, TTarget, TOut> = (
 	request: TRequest,
 	target: TTarget,
 	options: HandleOptions<object> | undefined,
@@ -83,176 +78,145 @@ export const bodyAlreadyRead = () =>
 		"The request body was already read. Pass the parsed body as the `body` option.",
 	);
 
-// An interceptor can pass on a body that throws a `RouteError`, such as `413`
-// for one over its size limit. Any other error means a malformed body.
-const rejectBody = (error: unknown): never => {
-	throw error instanceof RouteError
-		? error
-		: new BadRequest({ message: "Invalid request body." });
+// The URL is only read when the route needs it, and params a router attached to
+// the request are used as they are.
+const readParams = <TRequest extends object>(
+	pathParams: PathParams,
+	reader: RequestReader<TRequest>,
+	request: TRequest,
+	params: Record<string, string> | undefined,
+): Record<string, string> | undefined => {
+	if (pathParams.params.length === 0) return undefined;
+	if (params) return assertPathParams(pathParams, params);
+	return (
+		readAttachedPathParams(pathParams, request) ??
+		readPathParams(pathParams, readRequestPathname(reader.url(request)))
+	);
 };
 
-const createDispatch = <TRequest extends object, TTarget, TOut>(
+// `declared` is the content type the validated headers accept.
+const readBody = async <TRequest>(
+	reader: RequestReader<TRequest>,
+	request: TRequest,
+	declared: string | undefined,
+	parsedBody: unknown,
+): Promise<unknown> => {
+	const contentType = reader.contentType(request);
+	const mediaType = normalizeMediaType(contentType);
+	if (!acceptsRequestMediaType(declared, mediaType)) {
+		throw new UnsupportedMediaType();
+	}
+	// Reading `request.body` would create a stream and slow down decoding, so
+	// the content type tells whether there is a body.
+	if (parsedBody !== undefined || !mediaType) return parsedBody;
+	const body = reader.body(request, contentType);
+	try {
+		return await decodeBody(body, mediaType);
+	} catch (error) {
+		// An interceptor can pass on a body that throws a `RouteError`, such as
+		// `413` for one over its size limit. Any other error means a malformed
+		// body.
+		throw error instanceof RouteError
+			? error
+			: new BadRequest({ message: "Invalid request body." });
+	}
+};
+
+const createRequestHandler = <TRequest extends object, TTarget, TOut>(
+	implementation: RuntimeImplementation,
+	pathParams: PathParams,
 	options: CreateRouteHandlersOptions,
 	reader: RequestReader<TRequest>,
-	writer: ResponseWriter<TTarget, TOut>,
-): Dispatch<TRequest, TTarget, TOut> => {
-	const { disableRequestValidation, sse } = options;
+	write: ResponseWriter<TTarget, TOut>,
+): RequestHandler<TRequest, TTarget, TOut> => {
+	const { route, queryArrayKeys } = implementation;
+	const hasBody = route.request?.body !== undefined;
+	const hasQuery = Boolean(route.request?.query?.length);
+	const hasHeaders = Boolean(route.request?.headers?.length);
+	const validatesHeaders = hasHeaders && !options.disableRequestValidation;
 
-	const write = (result: RouteResult | Response, target: TTarget) =>
-		writer.result(toHttpRouteResult(result, sse), target);
-
-	const respondTo = (
-		implementation: RuntimeImplementation,
-		request: RouteRequest,
-		headersValidated: boolean,
+	const handleWithBody = async (
+		request: TRequest,
 		target: TTarget,
-	): MaybePromise<TOut> => {
-		const result = executeRoute(
-			implementation,
+		routeRequest: RouteRequest,
+		parsedBody: unknown,
+	): Promise<TOut> => {
+		// The validated headers state the content types the route accepts, so they
+		// are validated before the body is decoded.
+		if (validatesHeaders) {
+			routeRequest.headers = await validateRequestHeaders(
+				route,
+				routeRequest.headers!,
+			);
+		}
+		routeRequest.body = await readBody(
+			reader,
 			request,
-			options,
-			headersValidated,
+			options.disableRequestValidation
+				? normalizeMediaType(reader.contentType(request)) || undefined
+				: routeRequest.headers?.["content-type"],
+			parsedBody,
 		);
+		return write(
+			await executeRoute(
+				implementation,
+				routeRequest,
+				options,
+				validatesHeaders,
+			),
+			target,
+		);
+	};
+
+	return (request, target, handleOptions) => {
+		const routeRequest: RouteRequest = {
+			params: readParams(pathParams, reader, request, handleOptions?.params),
+			query: hasQuery
+				? parseQuery(reader.url(request), queryArrayKeys)
+				: undefined,
+			headers: hasHeaders ? readHeaders(reader, request) : undefined,
+			body: undefined,
+			context: handleOptions?.context,
+		};
+		if (hasBody) {
+			return handleWithBody(request, target, routeRequest, handleOptions?.body);
+		}
+		const result = executeRoute(implementation, routeRequest, options);
 		return result instanceof Promise
 			? result.then((value) => write(value, target))
 			: write(result, target);
 	};
-
-	// The validated headers state the content types the route accepts, so they
-	// are validated before the body is decoded.
-	const readBody = (
-		implementation: RuntimeImplementation,
-		request: TRequest,
-		received: Record<string, string | undefined> | undefined,
-		handleOptions: HandleOptions<object> | undefined,
-		execute: (
-			body: unknown,
-			headers: Record<string, string | undefined> | undefined,
-			headersValidated: boolean,
-		) => MaybePromise<TOut>,
-	): MaybePromise<TOut> => {
-		const headersValidated =
-			!disableRequestValidation && received !== undefined;
-		const validated = headersValidated
-			? validateRequestHeaders(implementation.route, received!)
-			: received;
-		return mapMaybePromise(validated, (value) => {
-			const headers = value as Record<string, string | undefined> | undefined;
-			const contentType = reader.contentType(request);
-			const receivedMediaType = normalizeMediaType(contentType);
-			const declared = disableRequestValidation
-				? receivedMediaType || undefined
-				: headers?.["content-type"];
-			if (!acceptsRequestMediaType(declared, receivedMediaType)) {
-				throw new UnsupportedMediaType();
-			}
-			if (handleOptions?.body !== undefined) {
-				return execute(handleOptions.body, headers, headersValidated);
-			}
-			// Reading `request.body` would create a stream and slow down decoding, so
-			// the content type tells whether there is a body.
-			if (!receivedMediaType) {
-				return execute(undefined, headers, headersValidated);
-			}
-			return decodeBody(
-				reader.body(request, contentType),
-				receivedMediaType,
-			).then((body) => execute(body, headers, headersValidated), rejectBody);
-		});
-	};
-
-	return (implementation, pathParams, request, target, handleOptions) => {
-		// Errors reject instead of being thrown, so callers handle a value or a
-		// promise, and V8 doesn't unwind them through the callers.
-		try {
-			const schemas = implementation.route.request;
-			// The URL is only read when the route needs it, and params a router
-			// attached to the request are used as they are.
-			let params: Record<string, string> | undefined;
-			if (pathParams.params.length > 0) {
-				params = handleOptions?.params
-					? assertPathParams(pathParams, handleOptions.params)
-					: (readAttachedPathParams(pathParams, request) ??
-						readPathParams(
-							pathParams,
-							readRequestPathname(reader.url(request)),
-						));
-			}
-
-			const headers = schemas?.headers?.length
-				? readHeaders(reader, request)
-				: undefined;
-			const query = schemas?.query?.length
-				? parseQuery(reader.url(request), implementation.queryArrayKeys)
-				: undefined;
-
-			const routeRequest: RouteRequest = {
-				params,
-				query,
-				headers,
-				body: undefined,
-				context: handleOptions?.context,
-			};
-			if (!schemas?.body) {
-				return respondTo(implementation, routeRequest, false, target);
-			}
-			return readBody(
-				implementation,
-				request,
-				headers,
-				handleOptions,
-				(body, validHeaders, headersValidated) => {
-					routeRequest.body = body;
-					routeRequest.headers = validHeaders;
-					return respondTo(
-						implementation,
-						routeRequest,
-						headersValidated,
-						target,
-					);
-				},
-			);
-		} catch (error) {
-			return Promise.reject(error);
-		}
-	};
 };
 
-export type CompiledRoute = {
+export type CompiledRoute<TRequest, TTarget, TOut> = {
 	method: HttpMethod;
 	path: string;
 	definition: InterceptedRoute;
-	implementation: RuntimeImplementation;
-	pathParams: PathParams;
-	staticResponse?: SerializedHttpResponse | Response;
+	handle: RequestHandler<TRequest, TTarget, TOut>;
+	staticResponse: SerializedHttpResponse | Response | undefined;
 };
 
 export const compileRouteTree = <TRequest extends object, TTarget, TOut>(
 	implementations: RuntimeImplementationTree,
 	options: CreateRouteHandlersOptions,
 	reader: RequestReader<TRequest>,
-	writer: ResponseWriter<TTarget, TOut>,
-) => {
-	const routes = flattenRouteImplementations(implementations).map(
-		(implementation): CompiledRoute => {
-			const path = resolveImplementationPath(implementation.route.path);
-			return {
-				method: implementation.route.method,
-				path,
-				definition: { ...implementation.route, path: path as AbsolutePath },
+	write: ResponseWriter<TTarget, TOut>,
+): CompiledRoute<TRequest, TTarget, TOut>[] =>
+	flattenRouteImplementations(implementations).map((implementation) => {
+		const path = resolveImplementationPath(implementation.route.path);
+		return {
+			method: implementation.route.method,
+			path,
+			definition: { ...implementation.route, path: path as AbsolutePath },
+			handle: createRequestHandler(
 				implementation,
-				pathParams: parsePathParams(path),
-				staticResponse: implementation.isStatic
-					? prepareStaticResponse(
-							implementation,
-							options.disableResponseValidation ?? false,
-						)
-					: undefined,
-			};
-		},
-	);
-	return {
-		routes,
-		dispatch: createDispatch(options, reader, writer),
-	};
-};
+				parsePathParams(path),
+				options,
+				reader,
+				write,
+			),
+			staticResponse: implementation.isStatic
+				? prepareStaticResponse(implementation, options)
+				: undefined,
+		};
+	});

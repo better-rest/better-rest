@@ -55,8 +55,10 @@ export const intercept = (
 ): MaybePromise<void> => {
 	const run = (index: number): MaybePromise<void> => {
 		const interceptor = interceptors[index];
-		if (!interceptor) return handle();
+		// `next()` rejects instead of throwing, so interceptors handle one kind of
+		// error.
 		try {
+			if (!interceptor) return handle();
 			return interceptor({
 				request,
 				response,

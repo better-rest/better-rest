@@ -1,5 +1,5 @@
 import type {
-	ResponseHeadersSchema,
+	ResponseDefinition,
 	RouteDefinition,
 } from "@better-rest/core/contract";
 import {
@@ -7,7 +7,6 @@ import {
 	validateStandardSchema,
 } from "@better-rest/core/standard-schema";
 import type { MaybePromise } from "@better-rest/core/utils";
-import { mapMaybePromise } from "./maybePromise.ts";
 import { isSseServerEvent } from "./sse.ts";
 import {
 	BadRequest,
@@ -121,19 +120,20 @@ const validateStackedRequestSegment = (
 ): MaybePromise<SegmentValidationResult> => {
 	if (index === schemas.length) return { value: merged };
 
-	return mapMaybePromise(
-		validateStandardSchema(schemas[index]!, input),
-		(result) => {
-			if (result.issues) return result;
-			if (typeof result.value !== "object" || result.value === null) {
-				throw new Error("Stacked request schema outputs must be objects.");
-			}
-			return validateStackedRequestSegment(schemas, input, index + 1, {
-				...merged,
-				...result.value,
-			});
-		},
-	);
+	const validateRest = (result: SegmentValidationResult) => {
+		if (result.issues) return result;
+		if (typeof result.value !== "object" || result.value === null) {
+			throw new Error("Stacked request schema outputs must be objects.");
+		}
+		return validateStackedRequestSegment(schemas, input, index + 1, {
+			...merged,
+			...result.value,
+		});
+	};
+	const result = validateStandardSchema(schemas[index]!, input);
+	return result instanceof Promise
+		? result.then(validateRest)
+		: validateRest(result);
 };
 
 const validateRequestSegment = (
@@ -173,25 +173,21 @@ const applyValidated = (
 };
 
 // Runs before the body is decoded, since the headers declare its content type.
-export function validateRequestHeaders(
+export async function validateRequestHeaders(
 	route: RouteDefinition,
 	headers: Record<string, string | undefined>,
-): MaybePromise<unknown> {
-	return mapMaybePromise(
-		validateRequestSegment(route.request?.headers, headers),
-		(result) => {
-			if (!result.issues) return result.value;
-			throw new BadRequest({
-				message: validationFailed,
-				cause: new RequestValidationIssues({
-					body: noIssues,
-					query: noIssues,
-					params: noIssues,
-					headers: result.issues,
-				}),
-			});
-		},
-	);
+): Promise<RequestSegments["headers"]> {
+	const result = await validateRequestSegment(route.request?.headers, headers);
+	if (!result.issues) return result.value as RequestSegments["headers"];
+	throw new BadRequest({
+		message: validationFailed,
+		cause: new RequestValidationIssues({
+			body: noIssues,
+			query: noIssues,
+			params: noIssues,
+			headers: result.issues,
+		}),
+	});
 }
 
 // Replaces the segments with their validated values, in the object it's given.
@@ -223,51 +219,57 @@ export function validateRequestSegments(
 	return applyValidated(segments, body, query, params, headers);
 }
 
-const checkResponse = <T>(
-	headers: Record<string, unknown> | undefined,
-	headersResult: SegmentValidationResult | undefined,
-	body: unknown,
-	bodyResult: SegmentValidationResult | undefined,
-	send: (headers: Record<string, unknown> | undefined, body: unknown) => T,
-): T => {
-	if (headersResult?.issues || bodyResult?.issues) {
-		throw responseValidationFailed(bodyResult?.issues, headersResult?.issues);
+type ResponseParts = {
+	headers: Record<string, unknown> | undefined;
+	body: unknown;
+};
+
+const toValidResponse = (
+	response: ResponseParts,
+	headers: SegmentValidationResult | undefined,
+	body: SegmentValidationResult | undefined,
+): ResponseParts => {
+	if (headers?.issues || body?.issues) {
+		throw responseValidationFailed(body?.issues, headers?.issues);
 	}
-	return send(
-		headersResult
-			? (headersResult.value as Record<string, unknown> | undefined)
-			: headers,
-		bodyResult ? bodyResult.value : body,
-	);
+	return {
+		headers: headers
+			? (headers.value as ResponseParts["headers"])
+			: response.headers,
+		body: body ? body.value : response.body,
+	};
 };
 
 // The headers and body are validated together, so a failure reports both. A
 // response without a headers schema declares no contract for its headers, so
 // it sends the ones it was given.
-export const validateResponse = <T>(
-	headersSchema: ResponseHeadersSchema | undefined,
-	headers: Record<string, unknown> | undefined,
-	bodySchema: StandardSchemaV1 | undefined,
+export const validateResponse = (
+	schema: ResponseDefinition,
+	headers: ResponseParts["headers"],
 	body: unknown,
-	send: (headers: Record<string, unknown> | undefined, body: unknown) => T,
-): MaybePromise<T> => {
+): MaybePromise<ResponseParts> => {
 	const headersResult =
-		headersSchema && validateStandardSchema(headersSchema, headers ?? {});
-	const bodyResult = bodySchema && validateStandardSchema(bodySchema, body);
+		schema.headers && validateStandardSchema(schema.headers, headers ?? {});
+	const bodyResult =
+		schema.body && !schema.sse
+			? validateStandardSchema(schema.body, body)
+			: undefined;
 	if (headersResult instanceof Promise || bodyResult instanceof Promise) {
-		return Promise.all([headersResult, bodyResult]).then(
-			([validHeaders, validBody]) =>
-				checkResponse(headers, validHeaders, body, validBody, send),
+		return Promise.all([headersResult, bodyResult]).then((results) =>
+			toValidResponse({ headers, body }, ...results),
 		);
 	}
-	return checkResponse(headers, headersResult, body, bodyResult, send);
+	return toValidResponse({ headers, body }, headersResult, bodyResult);
 };
 
-const validateStreamChunk = (schema: StandardSchemaV1, chunk: unknown) =>
-	mapMaybePromise(validateStandardSchema(schema, chunk), (result) => {
-		if (result.issues) throw responseValidationFailed(result.issues);
-		return result.value;
-	});
+const validateStreamChunk = async (
+	schema: StandardSchemaV1,
+	chunk: unknown,
+) => {
+	const result = await validateStandardSchema(schema, chunk);
+	if (result.issues) throw responseValidationFailed(result.issues);
+	return result.value;
+};
 
 export async function* validateResponseStreamChunks(
 	body: AsyncIterable<unknown>,

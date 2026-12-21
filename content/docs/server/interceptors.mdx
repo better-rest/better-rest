@@ -55,7 +55,7 @@ type Interceptor = (args: {
 ## Errors and Order
 
 `next()` rejects with any error thrown after the interceptor, including
-`NOT_FOUND` and request validation failures. A response that fails validation
+`ROUTE_NOT_FOUND` and request validation failures. A response that fails validation
 rejects with `INTERNAL_SERVER_ERROR`, with the issues by `body` and `headers`
 as its `cause`. What no
 interceptor catches is sent as an [error response](/docs/errors#whats-sent).
@@ -177,8 +177,8 @@ throw an error of your own with them:
 
 ```ts
 import {
+	BadRequest,
 	interceptor,
-	RequestValidationFailed,
 	RequestValidationIssues,
 	routeError,
 	toSentIssues,
@@ -196,7 +196,7 @@ const sendValidationIssues = interceptor(async ({ next }) => {
 		return await next();
 	} catch (error) {
 		if (
-			error instanceof RequestValidationFailed &&
+			error instanceof BadRequest &&
 			error.cause instanceof RequestValidationIssues
 		) {
 			throw new ValidationFailed({

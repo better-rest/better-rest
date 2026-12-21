@@ -36,10 +36,9 @@ export type {
 	InjectContext,
 } from "./builder/context.ts";
 export {
+	BadRequest,
 	InternalServerError,
-	MalformedRequestBody,
-	NotFound,
-	RequestValidationFailed,
+	RouteNotFound,
 	UnsupportedMediaType,
 	RequestValidationIssues,
 	toSentIssues,

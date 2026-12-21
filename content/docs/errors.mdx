@@ -125,26 +125,26 @@ The server sends these errors itself, at the steps shown in the
 [request pipeline](/docs/design/architecture#request-pipeline). They're
 untyped unless a route defines them:
 
-- `REQUEST_VALIDATION_FAILED` (`400`): request validation failed. Its `cause`
-  has the issues by `body`, `query`, `params` and `headers`. They aren't sent,
-  since they can reveal details, unless an interceptor
+- `BAD_REQUEST` (`400`): the body can't be decoded, or request validation
+  failed. A validation failure's `cause` has the issues by `body`, `query`,
+  `params` and `headers`. They aren't sent, since they can reveal details,
+  unless an interceptor
   [sends validation issues](/docs/server/interceptors#send-validation-issues).
-- `MALFORMED_REQUEST_BODY` (`400`): the body can't be decoded.
 - `UNSUPPORTED_MEDIA_TYPE` (`415`): the route doesn't accept the request's
   content type.
 - `INTERNAL_SERVER_ERROR` (`500`): a response failed validation, or
   `createApp` caught a thrown value that isn't a `RouteError`.
-- `NOT_FOUND` (`404`): no route matches, with `createApp`.
+- `ROUTE_NOT_FOUND` (`404`): no route matches, with `createApp`.
 
 Add a built-in error to a route for the client to type it:
 
 ```ts
-import { RequestValidationFailed, route } from "@better-rest/server";
+import { BadRequest, route } from "@better-rest/server";
 
 const create = route
 	.post("/posts")
 	.body(z.object({ title: z.string(), body: z.string() }))
-	.error(RequestValidationFailed)
+	.error(BadRequest)
 	.handler(({ body }) => createPost(body));
 ```
 

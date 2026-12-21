@@ -1,7 +1,7 @@
 import { RouteError, routeError, type } from "@better-rest/core";
 import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import { call } from "./call.ts";
-import { RequestValidationFailed } from "./errors.ts";
+import { BadRequest } from "./errors.ts";
 import { respond } from "./respond.ts";
 import { sseEvent } from "./sse.ts";
 import { route } from "../builder/routeBuilder.ts";
@@ -90,17 +90,17 @@ describe("call", () => {
 			.body(rejecting)
 			.handler(() => "ok");
 		await expect(call(invalid, { body: {} })).rejects.toMatchObject({
-			code: "REQUEST_VALIDATION_FAILED",
+			code: "BAD_REQUEST",
 			status: 400,
 		});
 
 		const defined = route
 			.post("/")
 			.body(rejecting)
-			.error(RequestValidationFailed)
+			.error(BadRequest)
 			.handler(() => "ok");
 		await expect(call(defined, { body: {} })).rejects.toMatchObject({
-			code: "REQUEST_VALIDATION_FAILED",
+			code: "BAD_REQUEST",
 			status: 400,
 			cause: { body: [{ message: "invalid" }] },
 		});

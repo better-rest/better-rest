@@ -10,8 +10,8 @@ export type ValidationIssue = StandardSchemaV1.Issue;
 
 /**
  * The issues of a request that failed validation, by `body`, `query`, `params`
- * and `headers`, as the schemas reported them. The `cause` of
- * `REQUEST_VALIDATION_FAILED`.
+ * and `headers`, as the schemas reported them. The `cause` of `BAD_REQUEST`
+ * when validation fails.
  *
  * @see {@link https://better-rest.vercel.app/docs/errors#built-in-errors}
  */
@@ -78,28 +78,17 @@ export function toSentIssues(
 }
 
 /**
- * The built-in error sent when request validation fails. The issues are its
- * `cause`, which isn't sent.
+ * The built-in error sent when the request body cannot be decoded or request
+ * validation fails. A validation failure has the issues as its `cause`, which
+ * isn't sent.
  *
  * @remarks Add it to a route with `.error()` for the client to type it.
  *
  * @see {@link https://better-rest.vercel.app/docs/errors#built-in-errors}
  */
-export const RequestValidationFailed = routeError("REQUEST_VALIDATION_FAILED", {
+export const BadRequest = routeError("BAD_REQUEST", {
 	status: 400,
-	message: "Request validation failed.",
-});
-
-/**
- * The built-in error sent when the request body cannot be decoded.
- *
- * @remarks Add it to a route with `.error()` for the client to type it.
- *
- * @see {@link https://better-rest.vercel.app/docs/errors#built-in-errors}
- */
-export const MalformedRequestBody = routeError("MALFORMED_REQUEST_BODY", {
-	status: 400,
-	message: "Invalid request body.",
+	message: "Bad request.",
 });
 
 /**
@@ -122,9 +111,9 @@ export const UnsupportedMediaType = routeError("UNSUPPORTED_MEDIA_TYPE", {
  *
  * @see {@link https://better-rest.vercel.app/docs/errors#built-in-errors}
  */
-export const NotFound = routeError("NOT_FOUND", {
+export const RouteNotFound = routeError("ROUTE_NOT_FOUND", {
 	status: 404,
-	message: "Not found.",
+	message: "Route not found.",
 });
 
 // An invalid response is a server bug, so clients receive an internal error.

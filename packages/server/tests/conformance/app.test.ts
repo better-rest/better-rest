@@ -132,7 +132,7 @@ describe.each([
 		.params(type<{ id: string }>())
 		.handler(({ params }) => params.id);
 
-	it("serves routes under the mount path and sends NOT_FOUND outside it", async () => {
+	it("serves routes under the mount path and sends ROUTE_NOT_FOUND outside it", async () => {
 		const root = route.get("/").handler(() => "root");
 		for (const mountPath of ["/api", "/api/"] as const) {
 			await serve({ root, user }, { mountPath }, async (url) => {
@@ -140,7 +140,7 @@ describe.each([
 				expect(await (await fetch(`${url}/api/users/1`)).json()).toBe("1");
 				const missing = await fetch(`${url}/users/1`);
 				expect(missing.status).toBe(404);
-				expect(await missing.json()).toMatchObject({ code: "NOT_FOUND" });
+				expect(await missing.json()).toMatchObject({ code: "ROUTE_NOT_FOUND" });
 			});
 		}
 	});
@@ -269,7 +269,7 @@ describe.each([
 				cause: { body: [{ message: "invalid value" }], headers: [] },
 			}),
 			expect.any(Gone),
-			expect.objectContaining({ code: "NOT_FOUND" }),
+			expect.objectContaining({ code: "ROUTE_NOT_FOUND" }),
 		]);
 	});
 

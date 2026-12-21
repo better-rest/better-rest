@@ -186,7 +186,7 @@ describe("createToolsFromRoutes", () => {
 
 		// The model receives the message and path of each issue, to fix its input.
 		expect(errorOf(await invalid!.call({ body: {} }))).toEqual({
-			code: "REQUEST_VALIDATION_FAILED",
+			code: "BAD_REQUEST",
 			status: 400,
 			message: expect.any(String),
 			data: {

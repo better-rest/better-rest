@@ -43,7 +43,7 @@ describe.each(runtimes)("$name error conformance", ({ serve }) => {
 			expect(request.status).toBe(400);
 			// The issues can hold the input, so they aren't sent.
 			expect(await request.json()).toEqual({
-				code: "REQUEST_VALIDATION_FAILED",
+				code: "BAD_REQUEST",
 				message: expect.any(String),
 			});
 			const malformed = await fetch(`${url}/invalid-request`, {
@@ -53,7 +53,7 @@ describe.each(runtimes)("$name error conformance", ({ serve }) => {
 			});
 			expect(malformed.status).toBe(400);
 			expect(await malformed.json()).toEqual({
-				code: "MALFORMED_REQUEST_BODY",
+				code: "BAD_REQUEST",
 				message: expect.any(String),
 			});
 			const response = await fetch(`${url}/invalid-response`);

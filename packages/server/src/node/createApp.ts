@@ -1,7 +1,7 @@
 import type { AbsolutePath } from "@better-rest/core";
 import type { EmptyObject, MaybePromise } from "@better-rest/core/utils";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { NotFound } from "../pipeline/errors.ts";
+import { RouteNotFound } from "../pipeline/errors.ts";
 import { mapMaybePromise } from "../pipeline/maybePromise.ts";
 import type { CreateRouteHandlersOptions } from "../pipeline/handleOptions.ts";
 import {
@@ -96,7 +96,7 @@ export function createApp(
 		match: ReturnType<typeof matchRoute>,
 	): MaybePromise<void> => {
 		// Rejects like other errors, so interceptors observe it.
-		if (!match) return Promise.reject(new NotFound());
+		if (!match) return Promise.reject(new RouteNotFound());
 		const { route, params } = match;
 		// Static routes read no context.
 		if (route.isStatic || typeof context !== "function") {

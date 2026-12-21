@@ -30,7 +30,7 @@ import {
 	type RouteRequest,
 	type RouteResult,
 } from "./handleHttpRoute.ts";
-import { MalformedRequestBody, UnsupportedMediaType } from "./errors.ts";
+import { BadRequest, UnsupportedMediaType } from "./errors.ts";
 import { acceptsRequestMediaType } from "./requestContentType.ts";
 import type { SerializedHttpResponse } from "./serializeHttpRouteResult.ts";
 import { prepareStaticResponse } from "./staticResponse.ts";
@@ -86,7 +86,9 @@ export const bodyAlreadyRead = () =>
 // An interceptor can pass on a body that throws a `RouteError`, such as `413`
 // for one over its size limit. Any other error means a malformed body.
 const rejectBody = (error: unknown): never => {
-	throw error instanceof RouteError ? error : new MalformedRequestBody();
+	throw error instanceof RouteError
+		? error
+		: new BadRequest({ message: "Invalid request body." });
 };
 
 const createDispatch = <TRequest extends object, TTarget, TOut>(

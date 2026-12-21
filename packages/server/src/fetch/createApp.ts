@@ -6,7 +6,7 @@ import type {
 	TreeInitialContext,
 } from "../routing/match.ts";
 import { createRouteMatcher } from "../routing/match.ts";
-import { NotFound } from "../pipeline/errors.ts";
+import { RouteNotFound } from "../pipeline/errors.ts";
 import { mapMaybePromise } from "../pipeline/maybePromise.ts";
 import type { CreateRouteHandlersOptions } from "../pipeline/handleOptions.ts";
 import {
@@ -118,14 +118,14 @@ export function createApp(
 	const matchRoute = createRouteMatcher(compiled);
 	const matchRequest = (request: Request): Match | undefined =>
 		matchRoute(request.method, request.url, mountPath);
-	// Errors reject instead of being thrown, `NOT_FOUND` included, so
+	// Errors reject instead of being thrown, `ROUTE_NOT_FOUND` included, so
 	// interceptors observe them.
 	const serve = (
 		request: Request,
 		args: unknown[],
 		match: Match | undefined,
 	): MaybePromise<Response> => {
-		if (!match) return Promise.reject(new NotFound());
+		if (!match) return Promise.reject(new RouteNotFound());
 		const { route, params } = match;
 		if (route.staticResponse) return route.handle(request);
 		// The matched params are passed on, so they are not parsed again.

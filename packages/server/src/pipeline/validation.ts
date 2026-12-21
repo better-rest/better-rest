@@ -10,10 +10,12 @@ import type { MaybePromise } from "@better-rest/core/utils";
 import { mapMaybePromise } from "./maybePromise.ts";
 import { isSseServerEvent } from "./sse.ts";
 import {
-	RequestValidationFailed,
+	BadRequest,
 	RequestValidationIssues,
 	responseValidationFailed,
 } from "./errors.ts";
+
+const validationFailed = "Request validation failed.";
 
 export type RequestSegments = {
 	body?: unknown;
@@ -153,7 +155,8 @@ const applyValidated = (
 	headers: SegmentValidationResult | undefined,
 ): RequestSegments => {
 	if (body.issues || query.issues || params?.issues || headers?.issues) {
-		throw new RequestValidationFailed({
+		throw new BadRequest({
+			message: validationFailed,
 			cause: new RequestValidationIssues({
 				body: body.issues ?? noIssues,
 				query: query.issues ?? noIssues,
@@ -178,7 +181,8 @@ export function validateRequestHeaders(
 		validateRequestSegment(route.request?.headers, headers),
 		(result) => {
 			if (!result.issues) return result.value;
-			throw new RequestValidationFailed({
+			throw new BadRequest({
+				message: validationFailed,
 				cause: new RequestValidationIssues({
 					body: noIssues,
 					query: noIssues,

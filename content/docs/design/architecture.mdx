@@ -58,9 +58,9 @@ flowchart TD
   RVAL --> ENC["Encode body<br/>by its value and content type"]
   ENC --> WRITE
   WRITE --> RES([HTTP response])
-  INT -. NOT_FOUND without a route .-> ERR[JSON error response]
-  DECODE -. MALFORMED_REQUEST_BODY .-> ERR
-  VAL -. REQUEST_VALIDATION_FAILED .-> ERR
+  INT -. ROUTE_NOT_FOUND without a route .-> ERR[JSON error response]
+  DECODE -. BAD_REQUEST .-> ERR
+  VAL -. BAD_REQUEST .-> ERR
   H -. thrown errors .-> ERR
   RVAL -. INTERNAL_SERVER_ERROR .-> ERR
 ```
@@ -117,12 +117,12 @@ When a route has a body schema:
    types the route accepts.
 2. A request with another content type gets `UNSUPPORTED_MEDIA_TYPE`.
 3. The body is decoded by its content type. A body that can't be decoded gets
-   `MALFORMED_REQUEST_BODY`.
+   `BAD_REQUEST`.
 
 ### Validation
 
 Params, query, headers and body are validated together, so one
-`REQUEST_VALIDATION_FAILED` error lists the issues in all of them. Stacked
+`BAD_REQUEST` error lists the issues in all of them. Stacked
 schemas for the same part run in order, and their outputs merge.
 
 ### Middleware and Handler

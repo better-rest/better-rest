@@ -119,7 +119,7 @@ describe("validation", () => {
 		await expect(async () =>
 			validateRequestSegments(definition, {}),
 		).rejects.toMatchObject({
-			code: "REQUEST_VALIDATION_FAILED",
+			code: "BAD_REQUEST",
 			status: 400,
 			cause: { body: issues, query: issues, params: issues, headers: [] },
 		});

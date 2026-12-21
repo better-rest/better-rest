@@ -218,7 +218,32 @@ Use `try`/`catch` for general handling, such as logging or redirecting on
 code and leaves `data` untyped, so cast it to the client's errors to share one
 handler between routes:
 
-```ts
+```ts twoslash
+// ---cut-start---
+// @filename: router.ts
+import { route } from "@better-rest/server";
+import * as z from "zod";
+
+const create = route
+	.post("/posts")
+	.body(z.object({ title: z.string(), body: z.string() }))
+	.error("UNAUTHORIZED", { status: 401 })
+	.handler(({ body }) => ({ id: "post_1", ...body }));
+
+export const router = { posts: { create } };
+
+// @filename: client.ts
+import {
+	createClient,
+	isRouteError,
+	type InferClientError,
+} from "@better-rest/core";
+import type { router } from "./router";
+declare function getContract(): typeof router;
+declare function redirectToSignIn(): void;
+declare const body: { title: string; body: string };
+const client = createClient(getContract(), { origin: "http://localhost:3000" });
+// ---cut-end---
 const handleError = (error: InferClientError<typeof client>) => {
 	if (isRouteError(error, "UNAUTHORIZED")) {
 		redirectToSignIn();

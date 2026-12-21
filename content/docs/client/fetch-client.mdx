@@ -202,14 +202,49 @@ runtime, though its type says it does, so the interceptor would check nothing.
 
 ## Type Helpers
 
-```ts
+```ts twoslash
+// ---cut-start---
+// @filename: router.ts
+import { route } from "@better-rest/server";
+import * as z from "zod";
+
+const post = z.object({ id: z.string(), title: z.string(), body: z.string() });
+
+const get = route
+	.get("/posts/:id")
+	.params(z.object({ id: z.string() }))
+	.response(post)
+	.error("POST_NOT_FOUND", { status: 404, data: z.object({ id: z.string() }) })
+	.handler(({ params }) => ({
+		id: params.id,
+		title: "Hello",
+		body: "First post",
+	}));
+
+const update = route
+	.patch("/posts/:id")
+	.params(z.object({ id: z.string() }))
+	.body(z.object({ title: z.string(), body: z.string() }))
+	.response(post)
+	.handler(({ params, body }) => ({ id: params.id, ...body }));
+
+export const router = { posts: { get, update } };
+
+// @filename: client.ts
+import { createClient } from "@better-rest/core";
+import type { router } from "./router";
+declare function getContract(): typeof router;
+const client = createClient(getContract(), { origin: "http://localhost:3000" });
+// ---cut-end---
 import type {
+	InferClientError,
 	InferClientRequest,
 	InferClientResponse,
 } from "@better-rest/core";
 
 type UpdatePostRequest = InferClientRequest<typeof client.posts.update>;
 type GetPostResponse = InferClientResponse<typeof client.posts.get>;
+type GetPostError = InferClientError<typeof client.posts.get>;
 ```
 
 ```ts

@@ -244,7 +244,12 @@ To write a handler or a service separately from its route, infer its types
 from the route before `.handler()`:
 
 ```ts twoslash
-import { route, type InferServerHandler } from "@better-rest/server";
+import {
+	route,
+	type InferServerHandler,
+	type InferServerRequest,
+	type InferServerResponse,
+} from "@better-rest/server";
 import * as z from "zod";
 
 const postSchema = z.object({
@@ -258,6 +263,9 @@ const getDefinition = route
 	.params(z.object({ id: z.string() }))
 	.response(postSchema)
 	.error("POST_NOT_FOUND", { status: 404 });
+
+type GetPostRequest = InferServerRequest<typeof getDefinition>;
+type GetPostResult = InferServerResponse<typeof getDefinition>;
 
 const getPost: InferServerHandler<typeof getDefinition> = ({
 	params,

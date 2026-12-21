@@ -4,7 +4,8 @@ import {
 	type BodyValue,
 } from "@better-rest/core/body";
 import type { RouteResult } from "./handleHttpRoute.ts";
-import type { ErrorResponse } from "./asRouteError.ts";
+import type { RouteError } from "@better-rest/core";
+import { asRouteError } from "./asRouteError.ts";
 import { InternalServerError } from "./errors.ts";
 import { frameSseStream } from "./sse.ts";
 
@@ -59,28 +60,27 @@ export function serializeHttpResponseParts({
 	return { status, headers, body: encodeBody(value, contentType) };
 }
 
-export const errorBody = ({ code, message, data }: ErrorResponse) =>
-	data === undefined ? { code, message } : { code, message, data };
-
-const serializeErrorParts = (error: ErrorResponse): SerializedHttpResponse => {
+const serializeRouteError = ({
+	status,
+	headers: values,
+	cookies,
+	code,
+	message,
+	data,
+}: RouteError): SerializedHttpResponse => {
 	const headers: ResponseHeaders = {};
-	setHeaders(headers, error.headers, error.cookies);
+	setHeaders(headers, values as Record<string, unknown>, cookies);
 	headers["content-type"] = "application/json";
-	return {
-		status: error.status,
-		headers,
-		body: JSON.stringify(errorBody(error)),
-	};
+	// JSON leaves out `data` when it's undefined.
+	return { status, headers, body: JSON.stringify({ code, message, data }) };
 };
 
-export function serializeRouteErrorParts(
-	error: ErrorResponse,
-): SerializedHttpResponse {
+export const serializeError = (error: unknown): SerializedHttpResponse => {
 	try {
-		return serializeErrorParts(error);
+		return serializeRouteError(asRouteError(error));
 	} catch (cause) {
 		// An error JSON can't encode, such as with a bigint in its data, is a
 		// server bug.
-		return serializeErrorParts(new InternalServerError({ cause }));
+		return serializeRouteError(new InternalServerError({ cause }));
 	}
-}
+};

@@ -1,3 +1,5 @@
+import { mountPrefix, type AbsolutePath } from "@better-rest/core/contract";
+
 export function readRequestPathname(url: string): string {
 	const queryStart = url.indexOf("?");
 	const pathEnd = queryStart === -1 ? url.length : queryStart;
@@ -11,12 +13,12 @@ export function readRequestPathname(url: string): string {
 
 export function stripMountPath(
 	pathname: string,
-	mountPath: string,
+	mountPath: AbsolutePath,
 ): string | undefined {
-	const base = mountPath.endsWith("/") ? mountPath.slice(0, -1) : mountPath;
-	if (!pathname.startsWith(base)) return undefined;
-	if (pathname.length === base.length) return "/";
-	return pathname[base.length] === "/"
-		? pathname.slice(base.length)
+	const prefix = mountPrefix(mountPath) ?? "";
+	if (!pathname.startsWith(prefix)) return undefined;
+	if (pathname.length === prefix.length) return "/";
+	return pathname[prefix.length] === "/"
+		? pathname.slice(prefix.length)
 		: undefined;
 }

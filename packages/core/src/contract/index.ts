@@ -43,6 +43,7 @@ export {
 	getPathParamSegmentName,
 	isPathParamSegment,
 	joinPrefix,
+	mountPrefix,
 	type PathParamNames,
 } from "./path.ts";
 export type { RawResponses } from "./raw.ts";

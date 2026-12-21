@@ -5,6 +5,7 @@ import {
 	getPathParamSegmentName,
 	isPathParamSegment,
 	isRouteLeaf,
+	type AbsolutePath,
 	type RouteDefinition,
 } from "@better-rest/core/contract";
 import type { RouteError } from "@better-rest/core";
@@ -264,7 +265,7 @@ export function createRouteMatcher<
 ): (
 	method: string,
 	url: string,
-	mountPath?: string,
+	mountPath?: AbsolutePath,
 ) => MatchedRoute<TRoute> | undefined {
 	// Routes without params are matched by their exact path, without the trie.
 	const staticRoutes: StaticRoutes<TRoute> = new Map();

@@ -13,6 +13,14 @@ export const joinPrefix = (
 ): AbsolutePath =>
 	prefix === undefined ? path : path === "/" ? prefix : `${prefix}${path}`;
 
+// Prefixes routes once a trailing slash is removed, so `/` is no prefix.
+export const mountPrefix = (
+	mountPath: AbsolutePath | undefined,
+): AbsolutePath | undefined =>
+	mountPath?.endsWith("/")
+		? ((mountPath.slice(0, -1) || undefined) as AbsolutePath | undefined)
+		: mountPath;
+
 // A defined path already includes the prefix.
 export const resolveRoutePath = (
 	route: Pick<RouteDefinition, "path" | "prefix">,

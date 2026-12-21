@@ -1,5 +1,9 @@
 import type { AbsolutePath } from "@better-rest/core";
-import { joinPrefix, type HttpMethod } from "@better-rest/core/contract";
+import {
+	joinPrefix,
+	mountPrefix,
+	type HttpMethod,
+} from "@better-rest/core/contract";
 import type { EmptyObject, MaybePromise } from "@better-rest/core/utils";
 import type {
 	RuntimeImplementationTree,
@@ -163,11 +167,9 @@ export function createApp(
 	};
 
 	const routes: App<unknown[]>["routes"] = {};
-	const mountPrefix = mountPath?.endsWith("/")
-		? ((mountPath.slice(0, -1) || undefined) as AbsolutePath | undefined)
-		: mountPath;
+	const prefix = mountPrefix(mountPath);
 	for (const route of compiled) {
-		const path = joinPrefix(mountPrefix, route.path as AbsolutePath);
+		const path = joinPrefix(prefix, route.path as AbsolutePath);
 		// Bun attaches the params to the request, so they are read from there. Bun
 		// answers a method a path lacks itself, so `OPTIONS` reaches the
 		// interceptors only through an entry.

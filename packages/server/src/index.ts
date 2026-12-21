@@ -107,6 +107,7 @@ export type {
 	FetchLike,
 	FetchOptions,
 	InferClientError,
+	InferClientErrors,
 	InferClientRequest,
 	InferClientResponse,
 	InferClientStreamData,

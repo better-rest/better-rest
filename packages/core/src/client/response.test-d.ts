@@ -7,6 +7,7 @@ import type { JsonValue } from "../contract/json.ts";
 import type { StandardSchemaV1 } from "../standard-schema/index.ts";
 import type {
 	InferClientError,
+	InferClientErrors,
 	InferClientResponse,
 	InferClientStreamData,
 } from "./response.ts";
@@ -24,7 +25,7 @@ describe("client response inference", () => {
 			cookies: readonly string[];
 		}>();
 		expectTypeOf<
-			InferClientError<typeof legacy>["code"]
+			Extract<InferClientError<typeof legacy>, RouteError>["code"]
 		>().toEqualTypeOf<"NOT_FOUND">();
 	});
 
@@ -97,7 +98,9 @@ describe("client response inference", () => {
 		expectTypeOf<InferClientStreamData<typeof value>>().toEqualTypeOf<{
 			at: string;
 		}>();
-		expectTypeOf<InferClientError<typeof value>["data"]>().toEqualTypeOf<{
+		expectTypeOf<
+			Extract<InferClientError<typeof value>, RouteError>["data"]
+		>().toEqualTypeOf<{
 			at: string;
 		}>();
 	});
@@ -141,21 +144,26 @@ describe("client response inference", () => {
 			.get("/")
 			.error(NotFound)
 			.error("CONFLICT", { status: 409 });
-		expectTypeOf<InferClientError<typeof value>>().toEqualTypeOf<
+		type Defined =
 			| RouteError<
 					"NOT_FOUND",
 					string,
 					404,
 					Record<string, string> & { retry: string }
 			  >
-			| RouteError<"CONFLICT", undefined, 409, Record<string, string>>
+			| RouteError<"CONFLICT", undefined, 409, Record<string, string>>;
+		expectTypeOf<InferClientError<typeof value>>().toEqualTypeOf<
+			Defined | Error
 		>();
 		const plain = route.get("/");
-		expectTypeOf<InferClientError<typeof plain>>().toBeNever();
-		const tree = { users: { value } };
-		expectTypeOf<
-			InferClientError<typeof tree>["users"]["value"]
-		>().toEqualTypeOf<InferClientError<typeof value>>();
+		expectTypeOf<InferClientError<typeof plain>>().toEqualTypeOf<Error>();
+		const tree = { users: { value, plain } };
+		expectTypeOf<InferClientErrors<typeof tree>>().toEqualTypeOf<{
+			users: { value: Defined | Error; plain: Error };
+		}>();
+		expectTypeOf<InferClientError<typeof tree>>().toEqualTypeOf<
+			Defined | Error
+		>();
 	});
 
 	it("unwraps stream event data", () => {

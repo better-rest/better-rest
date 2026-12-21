@@ -42,9 +42,7 @@ describe("createTanstackQueryUtils types", () => {
 				}>();
 			},
 			onError: (error) => {
-				expectTypeOf(error).toEqualTypeOf<
-					InferClientError<typeof get> | Error
-				>();
+				expectTypeOf(error).toEqualTypeOf<InferClientError<typeof get>>();
 				if (isRouteError(error, "NOT_FOUND")) {
 					expectTypeOf(error.data).toEqualTypeOf<{ id: string }>();
 				}

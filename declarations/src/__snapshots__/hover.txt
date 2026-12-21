@@ -296,9 +296,18 @@ type ClientResponse = {
     cookies: readonly string[];
 }
 
-type ClientError = RouteError<"POST_NOT_FOUND", {
+type ClientError = Error | RouteError<"POST_NOT_FOUND", {
     id: string;
 }, 404, Record<string, string>>
+
+type ClientErrors = {
+    get: Error | RouteError<"POST_NOT_FOUND", {
+        id: string;
+    }, 404, Record<string, string>>;
+    create: Error;
+    inferred: Error;
+    events: Error;
+}
 
 type ServerRequest = {
     params: {

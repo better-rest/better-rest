@@ -6,6 +6,7 @@ import {
 	extractContract,
 	safe,
 	type InferClientError,
+	type InferClientErrors,
 	type InferClientRequest,
 	type InferClientResponse,
 } from "@better-rest/core";
@@ -90,6 +91,7 @@ export const useClient = async () => {
 export type ClientRequest = InferClientRequest<typeof client.posts.get>;
 export type ClientResponse = InferClientResponse<typeof client.posts.get>;
 export type ClientError = InferClientError<typeof client.posts.get>;
+export type ClientErrors = InferClientErrors<typeof client.posts>;
 export type ServerRequest = InferServerRequest<typeof router.posts.get>;
 
 const queryUtils = createTanstackQueryUtils(client);

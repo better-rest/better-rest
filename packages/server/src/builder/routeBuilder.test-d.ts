@@ -442,7 +442,7 @@ describe("implicit response inference", () => {
 			cookies: readonly string[];
 		}>();
 		expectTypeOf<InferClientError<typeof raw>>().toEqualTypeOf<
-			RouteError<"NOT_FOUND", undefined, 404, Record<string, string>>
+			RouteError<"NOT_FOUND", undefined, 404, Record<string, string>> | Error
 		>();
 	});
 

@@ -14,6 +14,7 @@ export {
 export {
 	readResponse,
 	type InferClientError,
+	type InferClientErrors,
 	type InferClientResponse,
 	type InferClientStreamData,
 } from "./response.ts";

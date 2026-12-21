@@ -5,6 +5,7 @@ export type {
 	ClientInterceptor,
 	InterceptedRoute,
 	InferClientError,
+	InferClientErrors,
 	InferClientRequest,
 	InferClientResponse,
 	InferClientStreamData,

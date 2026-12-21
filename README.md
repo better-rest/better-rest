@@ -369,7 +369,8 @@ export default createApp(router, {
 
 These types are inferred from a route. Use them to write a handler or a
 service in another place than the route, or to type client code. Each one also
-accepts a route tree and returns a tree of types.
+accepts a route tree and returns a tree of types, except `InferClientError`,
+which returns one union of the errors of all its routes.
 
 [Type Helpers](https://better-rest.vercel.app/docs/route-builder#type-helpers)
 and [Client Type Helpers](https://better-rest.vercel.app/docs/client/fetch-client#type-helpers)
@@ -378,6 +379,7 @@ and [Client Type Helpers](https://better-rest.vercel.app/docs/client/fetch-clien
 import type {
 	ClientFor,
 	InferClientError,
+	InferClientErrors,
 	InferClientRequest,
 	InferClientResponse,
 	InferClientStreamData,
@@ -420,8 +422,10 @@ type UpdateResult = InferServerResponse<Update>;
 type UpdateRequest = InferClientRequest<Update>;
 /** Every response a call resolves with. */
 type UpdateResponse = InferClientResponse<Update>;
-/** The route's defined errors. */
+/** Every error a call rejects with: always `Error`, plus any defined errors. */
 type UpdateError = InferClientError<Update>;
+/** The same errors for each route, as a tree of types. */
+type PostErrors = InferClientErrors<typeof router.posts>;
 /** The `data` of each event of a stream. */
 type Notification = InferClientStreamData<typeof router.notifications>;
 /** The type of a whole client. */

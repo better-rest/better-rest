@@ -25,14 +25,6 @@ export type ClientTypeSource =
 	| ClientRouteFunction
 	| { readonly [key: string]: ClientTypeSource };
 
-// Drops the plain `Error` a call also rejects with. `RouteError` extends
-// `Error`, so `Exclude<TError, Error>` would drop the defined errors too.
-type DefinedErrorsOf<TError> = TError extends unknown
-	? Error extends TError
-		? never
-		: TError
-	: never;
-
 /**
  * Every response a call resolves with, as a union narrowed by `status`.
  *
@@ -53,24 +45,45 @@ export type InferClientResponse<T extends ClientTypeSource> =
 				};
 
 /**
- * The route's defined errors, which its client call rejects with.
+ * Every error a call rejects with: always `Error`, plus any errors the route
+ * defines.
  *
- * @remarks Calls can also reject with other errors. Accepts a client route, a
- * route, or a whole tree, which returns a tree of types.
+ * @remarks Accepts a client route, a route, or a whole tree, which returns one
+ * union of the errors of all its routes. It's the error type of `safe()` and
+ * of TanStack Query.
  *
  * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#type-helpers}
  * @see {@link https://better-rest.vercel.app/docs/errors#what-a-call-rejects-with}
  */
-export type InferClientError<T extends ClientTypeSource> =
+export type InferClientError<T extends ClientTypeSource> = ErrorsOfTree<
+	InferClientErrors<T>
+>;
+
+// Flattens the tree of types `InferClientErrors` returns into one union.
+type ErrorsOfTree<T> = T extends Error
+	? T
+	: { [K in keyof T]: ErrorsOfTree<T[K]> }[keyof T];
+
+/**
+ * The errors of each route, as a tree of types: always `Error`, plus any
+ * errors the route defines.
+ *
+ * @remarks Accepts a client route, a route, or a whole tree. For one union of
+ * the errors of all its routes, use `InferClientError`.
+ *
+ * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#type-helpers}
+ * @see {@link https://better-rest.vercel.app/docs/errors#what-a-call-rejects-with}
+ */
+export type InferClientErrors<T extends ClientTypeSource> =
 	T extends ClientRouteFunction
 		? ReturnType<T> extends { readonly "~error"?: infer TError }
-			? DefinedErrorsOf<Exclude<TError, undefined>>
-			: never
+			? Exclude<TError, undefined> | Error
+			: Error
 		: T extends { readonly "~betterrest": infer TRoute extends RouteDefinition }
-			? ClientRouteError<TRoute>
+			? ClientRouteError<TRoute> | Error
 			: {
 					[K in keyof T]: T[K] extends ClientTypeSource
-						? InferClientError<T[K]>
+						? InferClientErrors<T[K]>
 						: never;
 				};
 

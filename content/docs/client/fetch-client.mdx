@@ -217,8 +217,10 @@ type GetPostResponse = InferClientResponse<typeof client.posts.get>;
 type InferClientRequest<Route, ClientHeaders>;
 /** Every response a call resolves with. */
 type InferClientResponse<Route>;
-/** The route's defined errors. */
+/** Every error a call rejects with: always `Error`, plus any defined errors. */
 type InferClientError<Route>;
+/** The same errors for each route, as a tree of types. */
+type InferClientErrors<Router>;
 /** The `data` of each event of a stream. */
 type InferClientStreamData<Route>;
 /** The type of a whole client. */
@@ -226,7 +228,9 @@ type ClientFor<Router>;
 ```
 
 - Each one accepts a client route, a route, or a whole tree. A tree returns a
-  tree of types: `InferClientResponse<typeof client>["posts"]["get"]`.
+  tree of types: `InferClientResponse<typeof client>["posts"]["get"]`. The
+  exception is `InferClientError`, which returns one union of the errors of
+  all its routes.
 - When you pass a route, pass the type of the client's `headers` as
   `InferClientRequest`'s second argument. The headers that the client sets
   then become optional.

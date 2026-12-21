@@ -214,24 +214,24 @@ directly and annotate the wrapper with `ClientPromise`.
 ### With try/catch
 
 Use `try`/`catch` for general handling, such as logging or redirecting on
-`UNAUTHORIZED`:
+`UNAUTHORIZED`. A caught error is `unknown`, where `isRouteError()` accepts any
+code and leaves `data` untyped, so cast it to the client's errors to share one
+handler between routes:
 
 ```ts
-try {
-	await client.posts.create({ body });
-} catch (error) {
-	if (isRouteError(error, "SLUG_TAKEN")) {
-		console.log(error.message);
-	}
-	throw error;
-}
-
-// One handler for every route
-const handleError = (error: unknown) => {
+const handleError = (error: InferClientError<typeof client>) => {
 	if (isRouteError(error, "UNAUTHORIZED")) {
 		redirectToSignIn();
 	}
+	console.error(error.message);
 };
+
+try {
+	await client.posts.create({ body });
+} catch (error) {
+	handleError(error as InferClientError<typeof client>);
+	throw error;
+}
 ```
 
 ### What a Call Rejects With

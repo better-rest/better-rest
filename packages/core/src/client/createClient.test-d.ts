@@ -7,6 +7,7 @@ import { clientInterceptor } from "./interceptor.ts";
 import type { FetchOptions, InferClientRequest } from "./request.ts";
 import type {
 	InferClientError,
+	InferClientErrors,
 	InferClientResponse,
 	InferClientStreamData,
 } from "./response.ts";
@@ -136,7 +137,13 @@ describe("createClient types", () => {
 		expectTypeOf<InferClientError<typeof client.get>>().toEqualTypeOf<
 			InferClientError<typeof get>
 		>();
-		expectTypeOf<InferClientError<typeof client.events>>().toBeNever();
+		expectTypeOf<
+			InferClientError<typeof client.events>
+		>().toEqualTypeOf<Error>();
+		expectTypeOf<InferClientErrors<typeof client>>().toEqualTypeOf<{
+			get: InferClientError<typeof get>;
+			events: Error;
+		}>();
 		expectTypeOf<
 			InferClientStreamData<typeof client.events>
 		>().toEqualTypeOf<number>();

@@ -77,7 +77,8 @@ type ErrorWithCode<T, TCode extends string> = unknown extends T
  *
  * @remarks Errors from `safe()` and TanStack Query carry the route's errors, so
  * only the codes it defines are accepted. A caught error is `unknown`, so any
- * code is, and its `data` stays `unknown`. To match every error response, use
+ * code is accepted and its `data` stays `unknown`; cast it with
+ * `InferClientError` to type it. To match every error response, use
  * `instanceof RouteError`.
  *
  * @example

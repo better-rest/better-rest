@@ -43,7 +43,7 @@ describe("call types", () => {
 			call(withContext, { context: { user: "Ada" } }),
 		);
 		expectTypeOf(error).toEqualTypeOf<
-			InferClientError<typeof withContext> | Error | undefined
+			InferClientError<typeof withContext> | undefined
 		>();
 	});
 

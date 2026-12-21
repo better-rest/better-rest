@@ -93,34 +93,6 @@ const readParams = <TRequest extends object>(
 	);
 };
 
-// `declared` is the content type the validated headers accept.
-const readBody = async <TRequest>(
-	reader: RequestReader<TRequest>,
-	request: TRequest,
-	declared: string | undefined,
-	parsedBody: unknown,
-): Promise<unknown> => {
-	const contentType = reader.contentType(request);
-	const mediaType = normalizeMediaType(contentType);
-	if (!acceptsRequestMediaType(declared, mediaType)) {
-		throw new UnsupportedMediaType();
-	}
-	// Reading `request.body` would create a stream and slow down decoding, so
-	// the content type tells whether there is a body.
-	if (parsedBody !== undefined || !mediaType) return parsedBody;
-	const body = reader.body(request, contentType);
-	try {
-		return await decodeBody(body, mediaType);
-	} catch (error) {
-		// An interceptor can pass on a body that throws a `RouteError`, such as
-		// `413` for one over its size limit. Any other error means a malformed
-		// body.
-		throw error instanceof RouteError
-			? error
-			: new BadRequest({ message: "Invalid request body." });
-	}
-};
-
 const createRequestHandler = <TRequest extends object, TTarget, TOut>(
 	implementation: RuntimeImplementation,
 	pathParams: PathParams,
@@ -148,23 +120,37 @@ const createRequestHandler = <TRequest extends object, TTarget, TOut>(
 				routeRequest.headers!,
 			);
 		}
-		routeRequest.body = await readBody(
-			reader,
-			request,
-			options.disableRequestValidation
-				? normalizeMediaType(reader.contentType(request)) || undefined
-				: routeRequest.headers?.["content-type"],
-			parsedBody,
+		const contentType = reader.contentType(request);
+		const mediaType = normalizeMediaType(contentType);
+		const declared = options.disableRequestValidation
+			? mediaType || undefined
+			: routeRequest.headers?.["content-type"];
+		if (!acceptsRequestMediaType(declared, mediaType)) {
+			throw new UnsupportedMediaType();
+		}
+		routeRequest.body = parsedBody;
+		// Reading `request.body` would create a stream and slow down decoding, so
+		// the content type tells whether there is a body.
+		if (parsedBody === undefined && mediaType) {
+			const body = reader.body(request, contentType);
+			try {
+				routeRequest.body = await decodeBody(body, mediaType);
+			} catch (error) {
+				// An interceptor can pass on a body that throws a `RouteError`, such as
+				// `413` for one over its size limit. Any other error means a malformed
+				// body.
+				throw error instanceof RouteError
+					? error
+					: new BadRequest({ message: "Invalid request body." });
+			}
+		}
+		const result = executeRoute(
+			implementation,
+			routeRequest,
+			options,
+			validatesHeaders,
 		);
-		return write(
-			await executeRoute(
-				implementation,
-				routeRequest,
-				options,
-				validatesHeaders,
-			),
-			target,
-		);
+		return write(result instanceof Promise ? await result : result, target);
 	};
 
 	return (request, target, handleOptions) => {

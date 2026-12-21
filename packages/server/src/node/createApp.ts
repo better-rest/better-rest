@@ -116,7 +116,8 @@ export function createApp(
 				mountPath,
 			);
 			if (!interceptors?.length || match?.route.isStatic) {
-				await serve(request, response, match);
+				const served = serve(request, response, match);
+				if (served instanceof Promise) await served;
 				return;
 			}
 			await intercept(

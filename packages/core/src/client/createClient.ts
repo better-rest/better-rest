@@ -2,7 +2,7 @@ import type { Contract } from "../contract/contract.ts";
 import type { AbsolutePath } from "../contract/routeDefinition.ts";
 import type { RouteDefinition } from "../contract/routeDefinition.ts";
 import { mapContractRoutes } from "../contract/traversal.ts";
-import { resolveRoutePath } from "../contract/path.ts";
+import { mountPrefix, resolveRoutePath } from "../contract/path.ts";
 import {
 	type ClientFetchOptions,
 	type ClientHeaders,
@@ -99,15 +99,10 @@ export function createClient<
 	contract: TContract,
 	options: CreateClientOptions<TClientHeaders> = {},
 ): ClientFor<TContract, TClientHeaders> {
-	const mountPath = options.mountPath?.endsWith("/")
-		? ((options.mountPath.slice(0, -1) || undefined) as
-				| AbsolutePath
-				| undefined)
-		: options.mountPath;
 	const requestOptions = {
 		...options,
 		origin: options.origin === undefined ? undefined : toOrigin(options.origin),
-		mountPath,
+		mountPath: mountPrefix(options.mountPath),
 	};
 
 	return mapContractRoutes(contract, (node, routePath) => {

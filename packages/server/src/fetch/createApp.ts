@@ -1,5 +1,9 @@
 import type { AbsolutePath } from "@better-rest/core";
-import { joinPrefix, type HttpMethod } from "@better-rest/core/contract";
+import {
+	joinPrefix,
+	mountPrefix,
+	type HttpMethod,
+} from "@better-rest/core/contract";
 import type { EmptyObject, MaybePromise } from "@better-rest/core/utils";
 import type {
 	RuntimeImplementationTree,
@@ -7,7 +11,6 @@ import type {
 } from "../routing/match.ts";
 import { createRouteMatcher } from "../routing/match.ts";
 import { RouteNotFound } from "../pipeline/errors.ts";
-import { mapMaybePromise } from "../pipeline/maybePromise.ts";
 import type { CreateRouteHandlersOptions } from "../pipeline/handleOptions.ts";
 import {
 	compileFetchRoutes,
@@ -116,30 +119,25 @@ export function createApp(
 	const { mountPath, context, interceptors, ...compileOptions } = options ?? {};
 	const compiled = compileFetchRoutes(router, compileOptions);
 	const matchRoute = createRouteMatcher(compiled);
-	const matchRequest = (request: Request): Match | undefined =>
-		matchRoute(request.method, request.url, mountPath);
-	// Errors reject instead of being thrown, `ROUTE_NOT_FOUND` included, so
-	// interceptors observe them.
+
 	const serve = (
 		request: Request,
 		args: unknown[],
 		match: Match | undefined,
 	): MaybePromise<Response> => {
-		if (!match) return Promise.reject(new RouteNotFound());
+		if (!match) throw new RouteNotFound();
 		const { route, params } = match;
 		if (route.staticResponse) return route.handle(request);
 		// The matched params are passed on, so they are not parsed again.
 		if (typeof context !== "function") {
 			return route.handle(request, { context, params });
 		}
-		// A synchronous context function keeps the request synchronous.
-		try {
-			return mapMaybePromise(context(request, ...args), (value) =>
-				route.handle(request, { context: value, params }),
-			);
-		} catch (error) {
-			return Promise.reject(error);
-		}
+		const value = context(request, ...args);
+		return value instanceof Promise
+			? value.then((resolved) =>
+					route.handle(request, { context: resolved, params }),
+				)
+			: route.handle(request, { context: value, params });
 	};
 
 	// Interceptors and a route that all respond synchronously are sent without a
@@ -149,28 +147,29 @@ export function createApp(
 		args: unknown[],
 		match: Match | undefined,
 	): MaybePromise<Response> => {
-		const response =
-			interceptors?.length && !match?.route.staticResponse
-				? intercept(
-						interceptors,
-						request,
-						match?.route.definition,
-						args,
-						(current) => serve(current, args, match),
-					)
-				: serve(request, args, match);
-		return respondTo(
-			request,
-			response instanceof Promise ? response.catch(errorResponse) : response,
-		);
+		let response: MaybePromise<Response>;
+		try {
+			response =
+				interceptors?.length && !match?.route.staticResponse
+					? intercept(
+							interceptors,
+							request,
+							match?.route.definition,
+							args,
+							(current) => serve(current, args, match),
+						)
+					: serve(request, args, match);
+			if (response instanceof Promise) response = response.catch(errorResponse);
+		} catch (error) {
+			response = errorResponse(error);
+		}
+		return respondTo(request, response);
 	};
 
 	const routes: App<unknown[]>["routes"] = {};
-	const mountPrefix = mountPath?.endsWith("/")
-		? ((mountPath.slice(0, -1) || undefined) as AbsolutePath | undefined)
-		: mountPath;
+	const prefix = mountPrefix(mountPath);
 	for (const route of compiled) {
-		const path = joinPrefix(mountPrefix, route.path as AbsolutePath);
+		const path = joinPrefix(prefix, route.path as AbsolutePath);
 		// Bun attaches the params to the request, so they are read from there. Bun
 		// answers a method a path lacks itself, so `OPTIONS` reaches the
 		// interceptors only through an entry.
@@ -189,7 +188,7 @@ export function createApp(
 		fetch: async (request, ...args) => {
 			let match: Match | undefined;
 			try {
-				match = matchRequest(request);
+				match = matchRoute(request.method, request.url, mountPath);
 			} catch (error) {
 				return respondTo(request, errorResponse(error));
 			}

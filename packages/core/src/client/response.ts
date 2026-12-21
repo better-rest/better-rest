@@ -8,7 +8,6 @@ import type {
 } from "../contract/response.ts";
 import { RouteError } from "../contract/routeError.ts";
 import { parseSseStream } from "./stream.ts";
-import { contractError } from "./contractError.ts";
 
 type ClientRouteFunction = (...args: never[]) => Promise<unknown>;
 
@@ -130,7 +129,7 @@ const readBody = async (rawResponse: Response, mediaType: string) => {
 		if (!mediaType) return (await rawResponse.text()) || undefined;
 		return await decodeBody(rawResponse, mediaType);
 	} catch (cause) {
-		throw contractError("Response body could not be decoded.", cause);
+		throw new Error("Response body could not be decoded.", { cause });
 	}
 };
 
@@ -178,7 +177,7 @@ export const readResponse = async (rawResponse: Response) => {
 		return { status, ...readHeaders(rawResponse), body };
 	}
 	if (rawResponse.body === null) {
-		throw contractError("Server returned no stream body.");
+		throw new Error("Server returned no stream body.");
 	}
 	const body = parseSseStream(
 		rawResponse as Response & { body: ReadableStream<Uint8Array<ArrayBuffer>> },

@@ -108,10 +108,6 @@ export const frameSseStream = (
 	return keepAlive === undefined ? events : withKeepAlive(events, keepAlive);
 };
 
-export const sseBody = (body: AsyncIterable<unknown>, options: SseOptions) => ({
-	events: frameSseStream(body, options),
-});
-
 /**
  * Gives a yielded event an `id`, a name or a retry hint.
  *

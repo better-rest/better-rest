@@ -1,6 +1,5 @@
 import type { MaybePromise } from "@better-rest/core/utils";
 import { toRawEnvelope } from "../pipeline/rawResponse.ts";
-import { mapMaybePromise } from "../pipeline/maybePromise.ts";
 import { isResponseEnvelope, respond } from "../pipeline/respond.ts";
 import type { RuntimeRouteHandler } from "./routeBuilder.types.ts";
 
@@ -31,9 +30,10 @@ export const invokeWithMiddleware = (
 	const dispatch = (index: number, context: object): MaybePromise<unknown> => {
 		const callback = middleware[index];
 		if (!callback) {
-			return mapMaybePromise(handler({ ...request, context }), (result) =>
-				toResponse(result, defaultStatus),
-			);
+			const result = handler({ ...request, context });
+			return result instanceof Promise
+				? result.then((value) => toResponse(value, defaultStatus))
+				: toResponse(result, defaultStatus);
 		}
 		const next = (options?: NextOptions): MaybePromise<unknown> => {
 			const injected = options?.context;
@@ -42,10 +42,10 @@ export const invokeWithMiddleware = (
 				injected ? { ...context, ...injected } : context,
 			);
 		};
-		return mapMaybePromise(
-			callback({ ...request, context, next }),
-			toMiddlewareResponse,
-		);
+		const result = callback({ ...request, context, next });
+		return result instanceof Promise
+			? result.then(toMiddlewareResponse)
+			: toMiddlewareResponse(result);
 	};
 	return dispatch(0, request.context);
 };

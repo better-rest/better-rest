@@ -3,9 +3,11 @@ import {
 	normalizeMediaType,
 	type BodyValue,
 } from "@better-rest/core/body";
-import type { HttpRouteResult } from "./handleHttpRoute.ts";
-import type { ErrorResponse } from "./asRouteError.ts";
+import type { RouteResult } from "./executeRoute.ts";
+import type { RouteError } from "@better-rest/core";
+import { asRouteError } from "./asRouteError.ts";
 import { InternalServerError } from "./errors.ts";
+import { frameSseStream } from "./sse.ts";
 
 const SSE = "text/event-stream";
 
@@ -30,25 +32,25 @@ export type SerializedHttpResponse = {
 	body: BodyValue | null;
 };
 
-export function serializeHttpResponseParts({
+export function serializeResult({
 	status,
 	headers: values,
 	cookies,
 	body,
-}: HttpRouteResult): SerializedHttpResponse {
+}: RouteResult): SerializedHttpResponse {
 	const headers: ResponseHeaders = {};
 	setHeaders(headers, values, cookies);
 	if (!body) return { status, headers, body: null };
 
 	// `cache-control: no-cache` keeps proxies from caching or buffering the
 	// stream, unless the handler sets its own.
-	if ("events" in body) {
+	if ("stream" in body) {
 		// A declared content type keeps its parameters, such as `charset`.
 		if (normalizeMediaType(headers["content-type"] as string) !== SSE) {
 			headers["content-type"] = SSE;
 		}
 		headers["cache-control"] ??= "no-cache";
-		return { status, headers, body: body.events };
+		return { status, headers, body: frameSseStream(body.stream, body.sse) };
 	}
 
 	const { value, contentType } = body;
@@ -58,28 +60,27 @@ export function serializeHttpResponseParts({
 	return { status, headers, body: encodeBody(value, contentType) };
 }
 
-export const errorBody = ({ code, message, data }: ErrorResponse) =>
-	data === undefined ? { code, message } : { code, message, data };
-
-const serializeErrorParts = (error: ErrorResponse): SerializedHttpResponse => {
+const serializeRouteError = ({
+	status,
+	headers: values,
+	cookies,
+	code,
+	message,
+	data,
+}: RouteError): SerializedHttpResponse => {
 	const headers: ResponseHeaders = {};
-	setHeaders(headers, error.headers, error.cookies);
+	setHeaders(headers, values as Record<string, unknown>, cookies);
 	headers["content-type"] = "application/json";
-	return {
-		status: error.status,
-		headers,
-		body: JSON.stringify(errorBody(error)),
-	};
+	// JSON leaves out `data` when it's undefined.
+	return { status, headers, body: JSON.stringify({ code, message, data }) };
 };
 
-export function serializeRouteErrorParts(
-	error: ErrorResponse,
-): SerializedHttpResponse {
+export const serializeError = (error: unknown): SerializedHttpResponse => {
 	try {
-		return serializeErrorParts(error);
+		return serializeRouteError(asRouteError(error));
 	} catch (cause) {
 		// An error JSON can't encode, such as with a bigint in its data, is a
 		// server bug.
-		return serializeErrorParts(new InternalServerError({ cause }));
+		return serializeRouteError(new InternalServerError({ cause }));
 	}
-}
+};

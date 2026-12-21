@@ -1,7 +1,7 @@
 import type { HttpMethod } from "@better-rest/core/contract";
 import type { EmptyObject, MaybePromise } from "@better-rest/core/utils";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { compileRouteTree, type ResponseWriter } from "../pipeline/dispatch.ts";
+import { compileRouteTree } from "../pipeline/requestHandler.ts";
 import type {
 	CatchAllHandleOptions,
 	CreateRouteHandlersOptions,
@@ -23,67 +23,36 @@ import {
 	type NodeInterceptor,
 } from "./interceptor.ts";
 
-// `handle` never throws: errors reject.
-export type CompiledNodeRoute = NodeRoute<object> & {
+// `handle` throws or rejects with any error, for its caller to send.
+export type CompiledNodeRoute = Omit<NodeRoute<object>, "handle"> & {
+	handle: (
+		request: IncomingMessage,
+		response: ServerResponse,
+		options?: HandleOptions<object>,
+	) => MaybePromise<void>;
 	isStatic: boolean;
 	definition: InterceptedRoute;
-};
-
-const nodeResponseWriter: ResponseWriter<ServerResponse, void> = {
-	result: (result, response) => writeNodeResult(response, result),
 };
 
 export const compileNodeRoutes = (
 	router: RuntimeImplementationTree,
 	options: CreateRouteHandlersOptions,
-): CompiledNodeRoute[] => {
-	const { routes, dispatch } = compileRouteTree(
-		router,
-		options,
-		nodeRequestReader,
-		nodeResponseWriter,
-	);
-	return routes.map(
-		({
-			method,
-			path,
-			definition,
-			implementation,
-			pathParams,
-			staticResponse,
-		}): CompiledNodeRoute => {
-			if (staticResponse) {
-				return {
-					method,
-					path,
-					definition,
-					isStatic: true,
-					handle: (_request, response) =>
+): CompiledNodeRoute[] =>
+	compileRouteTree(router, options, nodeRequestReader, writeNodeResult).map(
+		({ handle, staticResponse, ...route }): CompiledNodeRoute => ({
+			...route,
+			isStatic: staticResponse !== undefined,
+			handle: staticResponse
+				? (_request, response) =>
 						writeNodeResponse(
 							response,
 							staticResponse instanceof Response
 								? fromFetchResponse(staticResponse.clone())
 								: staticResponse,
-						),
-				};
-			}
-			return {
-				method,
-				path,
-				definition,
-				isStatic: false,
-				handle: (request, response, handleOptions?: HandleOptions<object>) =>
-					dispatch(
-						implementation,
-						pathParams,
-						request,
-						response,
-						handleOptions,
-					),
-			};
-		},
+						)
+				: handle,
+		}),
 	);
-};
 
 /**
  * A route to register on a framework's router.
@@ -134,19 +103,22 @@ const toNodeRoutes = (
 		return {
 			...route,
 			handle: (request, response, ...handleOptions) => {
-				const handled = interceptors?.length
-					? intercept(interceptors, request, response, definition, () =>
-							handle(request, response, ...handleOptions),
-						)
-					: handle(request, response, ...handleOptions);
-				// `handle` never throws, so only a promise can carry an error.
-				if (!(handled instanceof Promise)) return handled;
-				return handled.catch((error: unknown) => {
-					if (error instanceof RouteError && !response.headersSent) {
-						return writeErrorResponse(response, error);
-					}
-					throw error;
-				});
+				const sendRouteError = (error: unknown): Promise<void> =>
+					error instanceof RouteError && !response.headersSent
+						? writeErrorResponse(response, error)
+						: Promise.reject(error);
+				try {
+					const handled = interceptors?.length
+						? intercept(interceptors, request, response, definition, () =>
+								handle(request, response, ...handleOptions),
+							)
+						: handle(request, response, ...handleOptions);
+					return handled instanceof Promise
+						? handled.catch(sendRouteError)
+						: handled;
+				} catch (error) {
+					return sendRouteError(error);
+				}
 			},
 		};
 	});

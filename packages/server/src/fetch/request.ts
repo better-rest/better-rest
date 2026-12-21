@@ -1,4 +1,7 @@
-import { bodyAlreadyRead, type RequestReader } from "../pipeline/dispatch.ts";
+import {
+	bodyAlreadyRead,
+	type RequestReader,
+} from "../pipeline/requestHandler.ts";
 
 // The body was read when it can no longer be, so it is not reported as
 // malformed.

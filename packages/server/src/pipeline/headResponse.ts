@@ -1,5 +1,5 @@
 import { isAsyncIterable, type BodyValue } from "@better-rest/core/body";
-import type { SerializedHttpResponse } from "./serializeHttpRouteResult.ts";
+import type { SerializedHttpResponse } from "./serializeResponse.ts";
 
 // Ends a stream body without reading it, so a generator that has not started
 // never runs.

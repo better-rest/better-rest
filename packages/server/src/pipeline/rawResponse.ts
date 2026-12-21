@@ -2,7 +2,7 @@ import { respond, type ResponseEnvelope } from "./respond.ts";
 import type {
 	ResponseHeaders,
 	SerializedHttpResponse,
-} from "./serializeHttpRouteResult.ts";
+} from "./serializeResponse.ts";
 
 type RawEnvelope = ResponseEnvelope<Response, { status?: number }> & {
 	headers?: Record<string, unknown>;

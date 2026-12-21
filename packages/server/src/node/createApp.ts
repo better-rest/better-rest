@@ -2,7 +2,6 @@ import type { AbsolutePath } from "@better-rest/core";
 import type { EmptyObject, MaybePromise } from "@better-rest/core/utils";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { RouteNotFound } from "../pipeline/errors.ts";
-import { mapMaybePromise } from "../pipeline/maybePromise.ts";
 import type { CreateRouteHandlersOptions } from "../pipeline/handleOptions.ts";
 import {
 	createRouteMatcher,
@@ -95,21 +94,18 @@ export function createApp(
 		response: ServerResponse,
 		match: ReturnType<typeof matchRoute>,
 	): MaybePromise<void> => {
-		// Rejects like other errors, so interceptors observe it.
-		if (!match) return Promise.reject(new RouteNotFound());
+		if (!match) throw new RouteNotFound();
 		const { route, params } = match;
 		// Static routes read no context.
 		if (route.isStatic || typeof context !== "function") {
 			return route.handle(request, response, { context, params });
 		}
-		// A synchronous context function keeps the request synchronous.
-		try {
-			return mapMaybePromise(context(request), (value) =>
-				route.handle(request, response, { context: value, params }),
-			);
-		} catch (error) {
-			return Promise.reject(error);
-		}
+		const value = context(request);
+		return value instanceof Promise
+			? value.then((resolved) =>
+					route.handle(request, response, { context: resolved, params }),
+				)
+			: route.handle(request, response, { context: value, params });
 	};
 
 	return async (request, response) => {

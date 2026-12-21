@@ -41,7 +41,7 @@ export const isAsyncIterable = (
 	(typeof value === "object" || typeof value === "function") &&
 	Symbol.asyncIterator in value;
 
-const isJsonType = (mediaType: string) =>
+export const isJsonType = (mediaType: string) =>
 	mediaType === JSON_TYPE || mediaType.endsWith("+json");
 
 const isBinary = (value: unknown) =>

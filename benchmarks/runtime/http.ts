@@ -65,7 +65,7 @@ export const routes = {
 			if (!stored) throw errors.POST_NOT_FOUND({ data: { id: params.id } });
 			return stored;
 		}),
-	// Each of these misses an optimization that the plain response gets.
+	// Each of these adds something to a plain response, such as a header.
 	textHeader: route.get("/text/header").handler(() =>
 		respond("Hello, World!", {
 			headers: { "content-type": "text/plain", "x-powered-by": "benchmark" },

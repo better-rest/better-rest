@@ -1,8 +1,8 @@
-import {
+import type {
+	CreateOpenApiDocumentOptions,
 	RouteError,
-	type CreateOpenApiDocumentOptions,
 } from "@better-rest/core";
-import { normalizeMediaType } from "@better-rest/core/body";
+import { isJsonType, normalizeMediaType } from "@better-rest/core/body";
 import {
 	contentTypesOf,
 	contractRouteEntries,
@@ -17,6 +17,7 @@ import {
 } from "@better-rest/core/standard-schema";
 import type { EmptyObject } from "@better-rest/core/utils";
 import { toToolResult } from "./toolResult.ts";
+import { asRouteError } from "../pipeline/asRouteError.ts";
 import { call } from "../pipeline/call.ts";
 import {
 	InternalServerError,
@@ -177,11 +178,6 @@ const hasRequired = (schema: JsonSchema): boolean =>
 	(Array.isArray(schema.allOf) &&
 		schema.allOf.some((part) => isObject(part) && hasRequired(part)));
 
-const isJsonType = (contentType: string) => {
-	const mediaType = normalizeMediaType(contentType);
-	return mediaType === "application/json" || mediaType.endsWith("+json");
-};
-
 // `structuredContent` must match the output schema in every result, so a
 // route has one only when its body is always JSON. With several defined
 // responses, the body depends on the status.
@@ -194,7 +190,8 @@ const toOutputSchema = (
 	const contentTypes = response.headers
 		? contentTypesOf([response.headers], converter, "output")
 		: ["application/json"];
-	if (!contentTypes.every(isJsonType)) return;
+	if (!contentTypes.every((type) => isJsonType(normalizeMediaType(type))))
+		return;
 	const schema = converter?.(response.body, "output");
 	// An empty schema describes nothing, and would require structured content
 	// from bodies that aren't JSON, such as a `Blob`.
@@ -310,27 +307,21 @@ const createCall =
 		{ params, query, headers, body }: Record<string, unknown>,
 		options: ToolCallOptions<object> = {},
 	) => {
-		const request = {
-			...(params !== undefined && { params }),
-			...(query !== undefined && { query }),
-			headers: {
-				...(isObject(headers) && headers),
-				...(body !== undefined && { "content-type": "application/json" }),
-			},
-			...(body !== undefined && { body }),
-		};
 		try {
 			const result = await call(route, {
-				...request,
+				params,
+				query,
+				headers: {
+					...(isObject(headers) && headers),
+					...(body !== undefined && { "content-type": "application/json" }),
+				},
+				body,
 				context: options.context,
 			} as never);
 			return await toToolResult(result, name);
 		} catch (error) {
 			// As over HTTP, the model doesn't receive what isn't a `RouteError`.
-			const sent =
-				error instanceof RouteError
-					? error
-					: new InternalServerError({ cause: error });
+			const sent = asRouteError(error);
 			onError?.(sent);
 			return toErrorResult(sent);
 		}

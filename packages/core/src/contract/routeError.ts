@@ -158,7 +158,7 @@ type ConstructArgs<TDefinition> = TDefinition extends
 	? [options: ConstructOptions<TDefinition>]
 	: [options?: ConstructOptions<TDefinition>];
 
-export type RouteErrorClass<
+type RouteErrorClass<
 	TCode extends string = string,
 	TDefinition extends { status: number } = { status: number },
 > = {

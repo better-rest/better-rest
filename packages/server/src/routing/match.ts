@@ -4,7 +4,7 @@ import {
 	getPathParamNames,
 	getPathParamSegmentName,
 	isPathParamSegment,
-	isRouteLeaf,
+	type AbsolutePath,
 	type RouteDefinition,
 } from "@better-rest/core/contract";
 import type { RouteError } from "@better-rest/core";
@@ -14,35 +14,17 @@ import { readRequestPathname, stripMountPath } from "./requestUrl.ts";
 
 const splitPath = (path: string) => path.split("/").filter(Boolean);
 
-const compareRouteSpecificity = (
-	left: RouteDefinition & { path: string },
-	right: RouteDefinition & { path: string },
-) => {
-	const leftSegments = splitPath(left.path);
-	const rightSegments = splitPath(right.path);
-	const maxLength = Math.max(leftSegments.length, rightSegments.length);
+// Routers that match in order, such as Express, need `/users/me` before
+// `/users/:id`, so params sort after every static segment.
+const routeOrderKey = (path: string) =>
+	splitPath(path)
+		.map((segment) => (isPathParamSegment(segment) ? "\uffff" : segment))
+		.join("/");
 
-	for (let index = 0; index < maxLength; index += 1) {
-		const leftSegment = leftSegments[index];
-		const rightSegment = rightSegments[index];
-
-		if (leftSegment === rightSegment) continue;
-		if (leftSegment === undefined) return 1;
-		if (rightSegment === undefined) return -1;
-
-		const leftIsParam = isPathParamSegment(leftSegment);
-		const rightIsParam = isPathParamSegment(rightSegment);
-
-		if (leftIsParam !== rightIsParam) {
-			return leftIsParam ? 1 : -1;
-		}
-		// Params match the same segments whatever their names.
-		if (leftIsParam) continue;
-
-		return leftSegment.localeCompare(rightSegment);
-	}
-
-	return left.method.localeCompare(right.method);
+const compareRouteOrder = (left: string, right: string) => {
+	const leftKey = routeOrderKey(left);
+	const rightKey = routeOrderKey(right);
+	return leftKey < rightKey ? -1 : leftKey > rightKey ? 1 : 0;
 };
 
 export type RuntimeImplementation = {
@@ -85,15 +67,6 @@ export type TreeInitialContext<T> =
 			? EmptyObject
 			: Extract<Merge<TContext>, object>
 		: EmptyObject;
-
-export function isImplementedRoute(value: unknown): value is ImplementedRoute {
-	return (
-		isRouteLeaf(value) &&
-		typeof value["~betterrest"] === "object" &&
-		value["~betterrest"] !== null &&
-		"handler" in value["~betterrest"]
-	);
-}
 
 type ErrorClass = new (options?: unknown) => RouteError;
 
@@ -139,7 +112,9 @@ export function flattenRouteImplementations(
 		.map(({ route }) =>
 			toRuntimeImplementation(route as ImplementedRoute["~betterrest"]),
 		)
-		.sort((left, right) => compareRouteSpecificity(left.route, right.route));
+		.sort((left, right) =>
+			compareRouteOrder(left.route.path, right.route.path),
+		);
 }
 
 export function resolveImplementationPath(path: string): string {
@@ -161,8 +136,6 @@ type MatchedRoute<TRoute> = {
 	route: TRoute;
 	params: Record<string, string> | undefined;
 };
-
-type StaticRoutes<TRoute> = Map<string, Map<string, TRoute>>;
 
 type RouteLeaf<TRoute> = { route: TRoute; paramNames: readonly string[] };
 
@@ -191,15 +164,7 @@ const getOrCreate = <TKey, TValue>(
 	return value;
 };
 
-const addStaticRoute = <TRoute extends { method: string; path: string }>(
-	staticRoutes: StaticRoutes<TRoute>,
-	route: TRoute,
-) => {
-	const byMethod = getOrCreate(staticRoutes, route.path, () => new Map());
-	if (!byMethod.has(route.method)) byMethod.set(route.method, route);
-};
-
-const addParamRoute = <TRoute extends { method: string; path: string }>(
+const addRoute = <TRoute extends { method: string; path: string }>(
 	root: RouteNode<TRoute>,
 	route: TRoute,
 ) => {
@@ -226,9 +191,10 @@ const addParamRoute = <TRoute extends { method: string; path: string }>(
 	}
 };
 
-// One trailing slash is ignored, as route paths have none.
+// One trailing slash is ignored, as route paths have none. The root path has no
+// segments, so it becomes empty.
 const trimTrailingSlash = (path: string) =>
-	path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
+	path.endsWith("/") ? path.slice(0, -1) : path;
 
 // Matches the segments of `path` from `start`. Backtracks to the param child
 // when the static branch has no route for the method.
@@ -258,21 +224,6 @@ const findLeaf = <TRoute>(
 	return paramLeaf;
 };
 
-const matchParamRoute = <TRoute>(
-	root: RouteNode<TRoute>,
-	method: string,
-	path: string,
-): MatchedRoute<TRoute> | undefined => {
-	const values: string[] = [];
-	const leaf = findLeaf(root, path, 1, method, values);
-	if (!leaf) return undefined;
-	const params: Record<string, string> = {};
-	leaf.paramNames.forEach((name, index) => {
-		params[name] = decodePathSegment(values[index]!);
-	});
-	return { route: leaf.route, params };
-};
-
 export function createRouteMatcher<
 	TRoute extends { readonly method: string; readonly path: string },
 >(
@@ -280,18 +231,10 @@ export function createRouteMatcher<
 ): (
 	method: string,
 	url: string,
-	mountPath?: string,
+	mountPath?: AbsolutePath,
 ) => MatchedRoute<TRoute> | undefined {
-	// Routes without params are matched by their exact path, without the trie.
-	const staticRoutes: StaticRoutes<TRoute> = new Map();
 	const root = createRouteNode<TRoute>();
-	for (const route of routes) {
-		if (getPathParamNames(route.path).length === 0) {
-			addStaticRoute(staticRoutes, route);
-		} else {
-			addParamRoute(root, route);
-		}
-	}
+	for (const route of routes) addRoute(root, route);
 
 	return (method, url, mountPath) => {
 		const pathname = readRequestPathname(url);
@@ -300,10 +243,22 @@ export function createRouteMatcher<
 			: pathname;
 		if (!routePath) return undefined;
 		const routeMethod = method === "HEAD" ? "GET" : method;
-		const path = trimTrailingSlash(routePath);
-		const staticRoute = staticRoutes.get(path)?.get(routeMethod);
-		if (staticRoute) return { route: staticRoute, params: undefined };
-		return matchParamRoute(root, routeMethod, path);
+		const values: string[] = [];
+		const leaf = findLeaf(
+			root,
+			trimTrailingSlash(routePath),
+			1,
+			routeMethod,
+			values,
+		);
+		if (!leaf) return undefined;
+		const { route, paramNames } = leaf;
+		if (paramNames.length === 0) return { route, params: undefined };
+		const params: Record<string, string> = {};
+		paramNames.forEach((name, index) => {
+			params[name] = decodePathSegment(values[index]!);
+		});
+		return { route, params };
 	};
 }
 

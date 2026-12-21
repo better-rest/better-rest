@@ -1,8 +1,7 @@
 import type { InterceptedRoute } from "@better-rest/core";
 import type { MaybePromise } from "@better-rest/core/utils";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { asRouteError } from "../pipeline/asRouteError.ts";
-import { serializeRouteErrorParts } from "../pipeline/serializeHttpRouteResult.ts";
+import { serializeError } from "../pipeline/serializeResponse.ts";
 import { writeNodeResponse } from "./response.ts";
 
 /**
@@ -55,8 +54,10 @@ export const intercept = (
 ): MaybePromise<void> => {
 	const run = (index: number): MaybePromise<void> => {
 		const interceptor = interceptors[index];
-		if (!interceptor) return handle();
+		// `next()` rejects instead of throwing, so interceptors handle one kind of
+		// error.
 		try {
+			if (!interceptor) return handle();
 			return interceptor({
 				request,
 				response,
@@ -95,10 +96,7 @@ export async function writeErrorResponse(
 	response: ServerResponse,
 	error: unknown,
 ): Promise<void> {
-	await writeNodeResponse(
-		response,
-		serializeRouteErrorParts(asRouteError(error)),
-	);
+	await writeNodeResponse(response, serializeError(error));
 }
 
 /**

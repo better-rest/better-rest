@@ -33,15 +33,6 @@ type TanstackQueryUtilFunctions = {
 	infiniteQueryKey: (request?: unknown) => QueryKey;
 };
 
-type QueryKeyKind = "query" | "infinite";
-
-// Each kind caches different data, so infinite keys add a segment after the
-// route path. Keys still share the route path as a prefix.
-const kindSegments: Record<QueryKeyKind, readonly string[]> = {
-	query: [],
-	infinite: ["~infinite"],
-};
-
 type FetchData = (
 	request: unknown,
 	fetchOptions: FetchOptions | undefined,
@@ -56,12 +47,11 @@ const createUtilsForRoute = ({
 }): TanstackQueryUtilFunctions => {
 	const fetchData: FetchData = (request, fetchOptions) =>
 		call({ ...(request as object | undefined), fetchOptions });
-	const queryKeyFor = (kind: QueryKeyKind, request: unknown): QueryKey => {
-		const key = [...routePath, ...kindSegments[kind]];
-		return request === undefined || request === skipToken
-			? key
-			: [...key, request];
-	};
+	// Infinite queries cache different data, so their keys add a segment. All
+	// keys still share the route path as a prefix.
+	const infinitePath = [...routePath, "~infinite"];
+	const keyFor = (path: QueryKey, request: unknown): QueryKey =>
+		request === undefined || request === skipToken ? path : [...path, request];
 
 	return {
 		fetch: call,
@@ -77,7 +67,7 @@ const createUtilsForRoute = ({
 			const { fetchOptions, request, queryKey, ...tanstackOptions } =
 				options ?? {};
 			return {
-				queryKey: queryKey ?? queryKeyFor("query", request),
+				queryKey: queryKey ?? keyFor(routePath, request),
 				queryFn:
 					request === skipToken
 						? skipToken
@@ -93,8 +83,8 @@ const createUtilsForRoute = ({
 				// queries with different inputs are cached separately.
 				queryKey:
 					queryKey ??
-					queryKeyFor(
-						"infinite",
+					keyFor(
+						infinitePath,
 						typeof request === "function"
 							? request(tanstackOptions.initialPageParam)
 							: undefined,
@@ -120,8 +110,8 @@ const createUtilsForRoute = ({
 		},
 		key: () => routePath,
 		mutationKey: () => routePath,
-		queryKey: (request) => queryKeyFor("query", request),
-		infiniteQueryKey: (request) => queryKeyFor("infinite", request),
+		queryKey: (request) => keyFor(routePath, request),
+		infiniteQueryKey: (request) => keyFor(infinitePath, request),
 	};
 };
 

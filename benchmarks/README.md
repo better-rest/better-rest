@@ -41,9 +41,9 @@ stream behind each interceptor stack in `runtime/interceptors.ts`, such as
 The `context function` case serves a route whose initial context comes from a
 synchronous `context` function. Compare it with `ready / none`.
 
-The `variant` cases each miss an optimization that a plain response or request
-gets, such as a JSON response with a header. Compare them with the plain case,
-such as `ready / none`, to find slow fallbacks.
+The `variant` cases each add something to a plain response or request, such as a
+header, cookies or an encoded query. Compare them with the plain case, such as
+`ready / none`, to find slow paths.
 
 Pass case names, or parts of them, to run only those cases:
 

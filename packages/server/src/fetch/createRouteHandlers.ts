@@ -1,6 +1,6 @@
 import type { HttpMethod } from "@better-rest/core/contract";
 import type { EmptyObject, MaybePromise } from "@better-rest/core/utils";
-import { compileRouteTree, type ResponseWriter } from "../pipeline/dispatch.ts";
+import { compileRouteTree } from "../pipeline/requestHandler.ts";
 import type {
 	CatchAllHandleOptions,
 	CreateRouteHandlersOptions,
@@ -52,10 +52,6 @@ export type FetchRoute<TContext extends object = EmptyObject> = {
 	readonly staticResponse?: Response;
 };
 
-const fetchResponseWriter: ResponseWriter<undefined, Response> = {
-	result: serializeFetchResult,
-};
-
 /**
  * Options of the Fetch `createRouteHandlers()` and `createCatchAllHandler()`.
  *
@@ -67,10 +63,8 @@ export type FetchRouteHandlersOptions = CreateRouteHandlersOptions & {
 };
 
 // Other thrown values reject, for the framework's error handling.
-const toErrorResponse = (error: unknown) => {
-	if (error instanceof RouteError) return errorResponse(error);
-	throw error;
-};
+const sendRouteError = (error: unknown): MaybePromise<Response> =>
+	error instanceof RouteError ? errorResponse(error) : Promise.reject(error);
 
 /**
  * Creates one handler per route, to register on a framework's router.
@@ -92,80 +86,64 @@ export function createRouteHandlers<TRouter extends RuntimeImplementationTree>(
 			staticResponse,
 			handle: (request, ...handleOptions) => {
 				if (staticResponse !== undefined) {
-					return respondTo(request, handle(request, ...handleOptions));
+					// A static route's `handle` only copies the response.
+					return respondTo(request, handle(request) as Response);
 				}
-				const response = interceptors?.length
-					? intercept(interceptors, request, definition, [], (current) =>
-							handle(current, ...handleOptions),
-						)
-					: handle(request, ...handleOptions);
-				// `handle` never throws, so only a promise can carry an error.
-				return respondTo(
-					request,
-					response instanceof Promise
-						? response.catch(toErrorResponse)
-						: response,
-				);
+				let response: MaybePromise<Response>;
+				try {
+					response = interceptors?.length
+						? intercept(interceptors, request, definition, [], (current) =>
+								handle(current, ...handleOptions),
+							)
+						: handle(request, ...handleOptions);
+					if (response instanceof Promise) {
+						response = response.catch(sendRouteError);
+					}
+				} catch (error) {
+					response = sendRouteError(error);
+				}
+				return respondTo(request, response);
 			},
 		}),
 	);
 }
 
-// `handle` never throws: errors reject.
-export type CompiledFetchRoute = FetchRoute<object> & {
+// `handle` throws or rejects with any error, for its caller to send.
+export type CompiledFetchRoute = Omit<FetchRoute<object>, "handle"> & {
+	handle: (
+		request: Request,
+		options?: HandleOptions<object>,
+	) => MaybePromise<Response>;
 	definition: InterceptedRoute;
 };
 
 export const compileFetchRoutes = (
 	router: RuntimeImplementationTree,
 	options: CreateRouteHandlersOptions,
-): CompiledFetchRoute[] => {
-	const { routes, dispatch } = compileRouteTree(
+): CompiledFetchRoute[] =>
+	compileRouteTree(
 		router,
 		options,
 		fetchRequestReader,
-		fetchResponseWriter,
-	);
-
-	return routes.map(
-		({
-			method,
-			path,
-			definition,
-			implementation,
-			pathParams,
-			staticResponse,
-		}): CompiledFetchRoute => {
-			if (staticResponse) {
-				const createResponse = () =>
-					staticResponse instanceof Response
-						? staticResponse.clone()
-						: toFetchResponse(staticResponse);
-				return {
-					method,
-					path,
-					definition,
-					handle: (_request: Request, ..._options: unknown[]) =>
-						createResponse(),
-					staticResponse: createResponse(),
-				};
-			}
+		serializeFetchResult,
+	).map(({ handle, staticResponse, ...route }): CompiledFetchRoute => {
+		if (!staticResponse) {
 			return {
-				method,
-				path,
-				definition,
-				handle: (request, handleOptions?: HandleOptions<object>) =>
-					dispatch(
-						implementation,
-						pathParams,
-						request,
-						undefined,
-						handleOptions,
-					),
+				...route,
+				handle: (request, handleOptions) =>
+					handle(request, undefined, handleOptions),
 			};
-		},
-	);
-};
+		}
+		const createResponse = () =>
+			staticResponse instanceof Response
+				? staticResponse.clone()
+				: toFetchResponse(staticResponse);
+		return {
+			...route,
+			handle: createResponse,
+			staticResponse: createResponse(),
+		};
+	});
 
 /**
  * Creates a handler for every request under one framework route. It passes the

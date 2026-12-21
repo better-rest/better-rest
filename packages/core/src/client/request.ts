@@ -118,23 +118,15 @@ export type ClientRequestRoute = {
 	path: string;
 };
 
-const normalizeHeaders = (
-	headers: Record<string, string> | undefined,
-): Record<string, string> =>
-	Object.fromEntries(
-		Object.entries(headers ?? {}).map(([key, value]) => [
-			key.toLowerCase(),
-			value,
-		]),
-	);
-const stringifyHeaders = (
-	headers: Record<string, unknown> | undefined,
-): Record<string, string> =>
-	Object.fromEntries(
-		Object.entries(headers ?? {}).flatMap(([key, value]) =>
-			value === undefined ? [] : [[key, String(value)]],
-		),
-	);
+// Names are lowercase, so a call's header replaces the client's.
+const setHeaders = (
+	headers: Record<string, string>,
+	values: Record<string, unknown> | undefined,
+) => {
+	for (const [name, value] of Object.entries(values ?? {})) {
+		if (value !== undefined) headers[name.toLowerCase()] = String(value);
+	}
+};
 
 const serializeParams = (
 	route: ClientRequestRoute,
@@ -177,24 +169,13 @@ const serializeQuery = (query: unknown) => {
 	return search ? `?${search}` : "";
 };
 
-export const constructBaseRequest = (
-	origin: string | undefined,
-	mountPath: AbsolutePath | undefined,
+const buildUrl = (
+	{ origin = "", mountPath }: ExecuteRequestOptions,
 	route: ClientRequestRoute,
-	args: GroupedRequestInput | undefined,
+	input: GroupedRequestInput | undefined,
 ) => {
-	const { body, query, params, headers } = args ?? {};
-	const path = joinPrefix(
-		mountPath,
-		serializeParams(route, params) as AbsolutePath,
-	);
-	const url = `${origin ?? ""}${path}${serializeQuery(query)}`;
-	const requestHeaders = normalizeHeaders(stringifyHeaders(headers));
-	return {
-		url,
-		body,
-		headers: requestHeaders,
-	};
+	const path = serializeParams(route, input?.params) as AbsolutePath;
+	return `${origin}${joinPrefix(mountPath, path)}${serializeQuery(input?.query)}`;
 };
 
 export type ExecuteRequestOptions = {
@@ -207,19 +188,15 @@ export type ExecuteRequestOptions = {
 	interceptors?: readonly ClientInterceptor[];
 };
 
-const resolveHeaders = async (
-	headers: ClientHeaders,
-): Promise<Record<string, string>> => {
-	const entries = await Promise.all(
-		Object.entries(headers).map(async ([name, value]) => {
-			const resolved = await (typeof value === "function" ? value() : value);
-			return resolved === undefined
-				? undefined
-				: ([name, String(resolved)] as const);
-		}),
-	);
-	return Object.fromEntries(entries.filter((entry) => entry !== undefined));
-};
+const resolveHeaders = async (headers: ClientHeaders) =>
+	Object.fromEntries(
+		await Promise.all(
+			Object.entries(headers).map(async ([name, value]) => [
+				name,
+				await (typeof value === "function" ? value() : value),
+			]),
+		),
+	) as Record<string, unknown>;
 
 // A stream body needs half duplex to be part of a `Request`. Only browsers
 // resolve a URL without an origin, against the page.
@@ -243,18 +220,12 @@ export const executeRequest = async (
 	input: GroupedRequestInput | undefined,
 	options: ExecuteRequestOptions,
 ): Promise<Response> => {
-	const fetchOptions = input?.fetchOptions;
-	const {
-		url,
-		body,
-		headers: requestHeaders,
-	} = constructBaseRequest(options.origin, options.mountPath, route, input);
+	const url = buildUrl(options, route, input);
+	const headers: Record<string, string> = {};
+	setHeaders(headers, await resolveHeaders(options.headers ?? {}));
+	setHeaders(headers, input?.headers);
 
-	const clientHeaders = await resolveHeaders(options.headers ?? {});
-	const headers: Record<string, string> = {
-		...normalizeHeaders(clientHeaders),
-		...requestHeaders,
-	};
+	const body = input?.body;
 	let encoded: RequestInit["body"];
 	if (body !== undefined) {
 		const contentType = contentTypeFor(body, headers["content-type"]);
@@ -265,7 +236,7 @@ export const executeRequest = async (
 	}
 	// Options a `Request` does not keep, such as a runtime's own, reach fetch
 	// only as its second argument. The signal is already on the `Request`.
-	const { signal, ...callFetchOptions } = fetchOptions ?? {};
+	const { signal, ...callFetchOptions } = input?.fetchOptions ?? {};
 	const sendOptions = { ...options.fetchOptions, ...callFetchOptions };
 	const init: RequestInit = {
 		...sendOptions,

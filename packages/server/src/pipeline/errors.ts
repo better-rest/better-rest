@@ -1,9 +1,10 @@
 import { routeError } from "@better-rest/core";
 import { InternalServerError } from "@better-rest/core/contract";
 
+import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
+
 // Defined in core, since error constructors throw it for invalid data.
 export { InternalServerError };
-import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 
 /** An issue of a request that failed validation. */
 export type ValidationIssue = StandardSchemaV1.Issue;

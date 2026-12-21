@@ -1,10 +1,8 @@
-import type { InterceptedRoute, RouteError } from "@better-rest/core";
+import type { InterceptedRoute } from "@better-rest/core";
 import { normalizeMediaType } from "@better-rest/core/body";
 import type { MaybePromise } from "@better-rest/core/utils";
-import { asRouteError } from "../pipeline/asRouteError.ts";
-import { InternalServerError } from "../pipeline/errors.ts";
-import { errorBody } from "../pipeline/serializeHttpRouteResult.ts";
-import { serializeFetchResult } from "./response.ts";
+import { serializeError } from "../pipeline/serializeResponse.ts";
+import { toFetchResponse } from "./response.ts";
 
 /**
  * A function that runs around every request a Fetch app serves, such as for
@@ -63,8 +61,10 @@ export const intercept = (
 ): MaybePromise<Response> => {
 	const run = (index: number, current: Request): MaybePromise<Response> => {
 		const interceptor = interceptors[index];
-		if (!interceptor) return handle(current);
+		// `next()` rejects instead of throwing, so interceptors handle one kind of
+		// error.
 		try {
+			if (!interceptor) return handle(current);
 			return interceptor({
 				request: current,
 				route,
@@ -105,22 +105,8 @@ export const intercept = (
  * @see {@link https://better-rest.vercel.app/docs/server/interceptors#errors-and-order}
  */
 export function errorResponse(error: unknown): Response {
-	try {
-		return serializeError(asRouteError(error));
-	} catch (cause) {
-		// An error JSON can't encode, such as with a bigint in its data, is a
-		// server bug.
-		return serializeError(new InternalServerError({ cause }));
-	}
+	return toFetchResponse(serializeError(error));
 }
-
-const serializeError = (error: RouteError) =>
-	serializeFetchResult({
-		status: error.status,
-		headers: error.headers as Record<string, unknown>,
-		cookies: error.cookies,
-		body: { value: errorBody(error), contentType: "application/json" },
-	});
 
 // Wrapping a body turns it into a stream the runtime reads chunk by chunk,
 // which costs buffered bodies their fast path, so only SSE streams are wrapped.

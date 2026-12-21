@@ -1,10 +1,9 @@
 import type { SseEvent } from "../contract/sse.ts";
-import { contractError } from "./contractError.ts";
 
 // Events that cannot be decoded are part of the response, while errors of
 // reading the body are transport failures and propagate unchanged.
 const decodeError = (cause: unknown) =>
-	contractError("Event stream could not be decoded.", cause);
+	new Error("Event stream could not be decoded.", { cause });
 
 // Empty data is dispatched as "", which isn't JSON.
 const deserializeJson = (data: string): unknown =>

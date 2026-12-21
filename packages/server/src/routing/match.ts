@@ -14,35 +14,17 @@ import { readRequestPathname, stripMountPath } from "./requestUrl.ts";
 
 const splitPath = (path: string) => path.split("/").filter(Boolean);
 
-const compareRouteSpecificity = (
-	left: RouteDefinition & { path: string },
-	right: RouteDefinition & { path: string },
-) => {
-	const leftSegments = splitPath(left.path);
-	const rightSegments = splitPath(right.path);
-	const maxLength = Math.max(leftSegments.length, rightSegments.length);
+// Routers that match in order, such as Express, need `/users/me` before
+// `/users/:id`, so params sort after every static segment.
+const routeOrderKey = (path: string) =>
+	splitPath(path)
+		.map((segment) => (isPathParamSegment(segment) ? "\uffff" : segment))
+		.join("/");
 
-	for (let index = 0; index < maxLength; index += 1) {
-		const leftSegment = leftSegments[index];
-		const rightSegment = rightSegments[index];
-
-		if (leftSegment === rightSegment) continue;
-		if (leftSegment === undefined) return 1;
-		if (rightSegment === undefined) return -1;
-
-		const leftIsParam = isPathParamSegment(leftSegment);
-		const rightIsParam = isPathParamSegment(rightSegment);
-
-		if (leftIsParam !== rightIsParam) {
-			return leftIsParam ? 1 : -1;
-		}
-		// Params match the same segments whatever their names.
-		if (leftIsParam) continue;
-
-		return leftSegment.localeCompare(rightSegment);
-	}
-
-	return left.method.localeCompare(right.method);
+const compareRouteOrder = (left: string, right: string) => {
+	const leftKey = routeOrderKey(left);
+	const rightKey = routeOrderKey(right);
+	return leftKey < rightKey ? -1 : leftKey > rightKey ? 1 : 0;
 };
 
 export type RuntimeImplementation = {
@@ -139,7 +121,9 @@ export function flattenRouteImplementations(
 		.map(({ route }) =>
 			toRuntimeImplementation(route as ImplementedRoute["~betterrest"]),
 		)
-		.sort((left, right) => compareRouteSpecificity(left.route, right.route));
+		.sort((left, right) =>
+			compareRouteOrder(left.route.path, right.route.path),
+		);
 }
 
 export function resolveImplementationPath(path: string): string {

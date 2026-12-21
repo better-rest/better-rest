@@ -1,5 +1,13 @@
 # @better-rest/core
 
+## 0.6.0
+
+### Minor Changes
+
+- 40c109e: Replace `isDefinedError()` with `isRouteError()`, which takes the codes to match. `isDefinedError(error) && error.code === "POST_NOT_FOUND"` becomes `isRouteError(error, "POST_NOT_FOUND")`. A caught error is `unknown`, so `isRouteError()` narrows its `code` but not its `data`, and there's no form that takes a client to type it. Use `safe()` for typed errors. `RouteError.isDefined` and the `defined` field of MCP tool errors are removed.
+- 279f301: `REQUEST_VALIDATION_FAILED` no longer sends its issues, which are now its `cause` as a `RequestValidationIssues`, and has no `data`. `toSentIssues()` keeps only what can be sent, which MCP tools still send. Validation failures of responses and of error `data` have their issues by `body` and `headers` as the `cause` of `INTERNAL_SERVER_ERROR`, instead of `{ location, issues }`.
+- 40c109e: Extracted contracts hold only each route's method and path. The client no longer rejects a 2xx status, an event stream or an error status that the route doesn't define. The `route` of a client interceptor is typed with only `method` and `path` as required.
+
 ## 0.5.0
 
 ### Patch Changes

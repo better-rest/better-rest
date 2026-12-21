@@ -102,7 +102,7 @@ describe("call", () => {
 		await expect(call(defined, { body: {} })).rejects.toMatchObject({
 			code: "REQUEST_VALIDATION_FAILED",
 			status: 400,
-			data: { body: [{ message: "invalid" }] },
+			cause: { body: [{ message: "invalid" }] },
 		});
 
 		const gone = new RouteError("GONE", { status: 410 });

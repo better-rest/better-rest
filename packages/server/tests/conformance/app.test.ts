@@ -266,7 +266,7 @@ describe.each([
 			failure,
 			expect.objectContaining({
 				code: "INTERNAL_SERVER_ERROR",
-				cause: expect.objectContaining({ location: "body" }),
+				cause: { body: [{ message: "invalid value" }], headers: [] },
 			}),
 			expect.any(Gone),
 			expect.objectContaining({ code: "NOT_FOUND" }),

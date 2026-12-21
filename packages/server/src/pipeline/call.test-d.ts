@@ -5,10 +5,6 @@ import {
 	type InferClientResponse,
 } from "@better-rest/core";
 import { call, type CallInput } from "./call.ts";
-import {
-	RequestValidationFailed,
-	type RequestValidationIssues,
-} from "./errors.ts";
 import type { DefaultContext, ExtendContext } from "../builder/context.ts";
 import { route } from "../builder/routeBuilder.ts";
 
@@ -49,20 +45,6 @@ describe("call types", () => {
 		expectTypeOf(error).toEqualTypeOf<
 			InferClientError<typeof withContext> | Error | undefined
 		>();
-	});
-
-	it("types the data of defined built-in errors", () => {
-		const defined = route
-			.post("/")
-			.body(type<{ name: string }>())
-			.error(RequestValidationFailed)
-			.handler(() => "ok");
-		expectTypeOf<
-			Extract<
-				InferClientError<typeof defined>,
-				{ code: "REQUEST_VALIDATION_FAILED" }
-			>["data"]
-		>().toEqualTypeOf<RequestValidationIssues>();
 	});
 
 	it("requires the request only when the client requires it", () => {

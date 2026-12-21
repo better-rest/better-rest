@@ -41,15 +41,10 @@ describe.each(runtimes)("$name error conformance", ({ serve }) => {
 		await serve(routes, {}, async (url) => {
 			const request = await postJson(`${url}/invalid-request`, {});
 			expect(request.status).toBe(400);
+			// The issues can hold the input, so they aren't sent.
 			expect(await request.json()).toEqual({
 				code: "REQUEST_VALIDATION_FAILED",
 				message: expect.any(String),
-				data: {
-					body: [{ message: "invalid value" }],
-					query: [],
-					params: [],
-					headers: [],
-				},
 			});
 			const malformed = await fetch(`${url}/invalid-request`, {
 				method: "POST",

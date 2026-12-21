@@ -39,8 +39,8 @@ const { body } = await client.list({ query: { page: 1 } });
 The server validates params, query, headers and body before middleware and
 the handler run.
 
-- A failure is answered with `REQUEST_VALIDATION_FAILED` and status `400`, and
-  the handler doesn't run.
+- A failure is answered with `REQUEST_VALIDATION_FAILED` and status `400`,
+  without the issues, and the handler doesn't run.
 - Params, query and headers arrive as strings, so their schemas coerce.
 
 ## Responses

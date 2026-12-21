@@ -121,24 +121,39 @@ describe("createToolsFromRoutes", () => {
 			status: 404,
 			data: type<{ id: string }>(),
 		});
-		const [missing, broken, binary, unencodable] = createToolsFromRoutes(
-			{
-				missing: route
-					.get("/posts/:id")
-					.error(NotFound)
-					.handler(({ params, errors }) => {
-						throw errors.POST_NOT_FOUND({ data: params });
-					}),
-				broken: route.get("/broken").handler(() => {
-					throw failure;
-				}),
-				binary: route.get("/binary").handler(() => new Blob(["data"])),
-				unencodable: route.get("/unencodable").handler((): string => {
-					throw new RouteError("LIMITED", { status: 429, data: { at: 1n } });
+		// Libraries add fields to issues, such as the input, which can be a bigint.
+		const tooBig: StandardSchemaV1 = {
+			"~standard": {
+				version: 1,
+				vendor: "test",
+				validate: () => ({
+					issues: [{ message: "too big", path: [{ key: "id" }], input: 10n }],
 				}),
 			},
-			{ onError },
-		);
+		};
+		const [missing, broken, binary, unencodable, invalid] =
+			createToolsFromRoutes(
+				{
+					missing: route
+						.get("/posts/:id")
+						.error(NotFound)
+						.handler(({ params, errors }) => {
+							throw errors.POST_NOT_FOUND({ data: params });
+						}),
+					broken: route.get("/broken").handler(() => {
+						throw failure;
+					}),
+					binary: route.get("/binary").handler(() => new Blob(["data"])),
+					unencodable: route.get("/unencodable").handler((): string => {
+						throw new RouteError("LIMITED", { status: 429, data: { at: 1n } });
+					}),
+					invalid: route
+						.post("/invalid")
+						.body(tooBig)
+						.handler(() => "ok"),
+				},
+				{ onError },
+			);
 
 		const notFound = await missing!.call({ params: { id: "2" } });
 		expect(notFound.isError).toBe(true);
@@ -167,6 +182,19 @@ describe("createToolsFromRoutes", () => {
 		});
 		expect(errorOf(await unencodable!.call({}))).toMatchObject({
 			code: "INTERNAL_SERVER_ERROR",
+		});
+
+		// The model receives the message and path of each issue, to fix its input.
+		expect(errorOf(await invalid!.call({ body: {} }))).toEqual({
+			code: "REQUEST_VALIDATION_FAILED",
+			status: 400,
+			message: expect.any(String),
+			data: {
+				body: [{ message: "too big", path: ["id"] }],
+				query: [],
+				params: [],
+				headers: [],
+			},
 		});
 	});
 

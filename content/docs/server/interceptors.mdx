@@ -56,7 +56,8 @@ type Interceptor = (args: {
 
 `next()` rejects with any error thrown after the interceptor, including
 `NOT_FOUND` and request validation failures. A response that fails validation
-rejects with `INTERNAL_SERVER_ERROR`, with the issues as its `cause`. What no
+rejects with `INTERNAL_SERVER_ERROR`, with the issues by `body` and `headers`
+as its `cause`. What no
 interceptor catches is sent as an [error response](/docs/errors#whats-sent).
 
 An interceptor's position decides whether it sees an error as a rejection or
@@ -167,6 +168,50 @@ const rateLimit = interceptor(({ request, next }) => {
 
 `x-forwarded-for` holds the client's address when a proxy in front of the
 server sets it. If you run several instances, count in a shared store.
+
+### Send Validation Issues
+
+Request validation issues aren't sent, since they can reveal details. To send
+each issue's message and path, such as for a form to show next to its fields,
+throw an error of your own with them:
+
+```ts
+import {
+	interceptor,
+	RequestValidationFailed,
+	RequestValidationIssues,
+	routeError,
+	toSentIssues,
+	type,
+	type SentRequestValidationIssues,
+} from "@better-rest/server";
+
+const ValidationFailed = routeError("VALIDATION_FAILED", {
+	status: 400,
+	data: type<SentRequestValidationIssues>(),
+});
+
+const sendValidationIssues = interceptor(async ({ next }) => {
+	try {
+		return await next();
+	} catch (error) {
+		if (
+			error instanceof RequestValidationFailed &&
+			error.cause instanceof RequestValidationIssues
+		) {
+			throw new ValidationFailed({
+				message: error.message,
+				data: toSentIssues(error.cause),
+				cause: error.cause,
+			});
+		}
+		throw error;
+	}
+});
+```
+
+Add `ValidationFailed` to a route with `.error()` for the client to type the
+issues. Messages come from the schema library, and some quote the input.
 
 ### Body Size Limit
 

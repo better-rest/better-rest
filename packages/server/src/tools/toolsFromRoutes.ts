@@ -15,7 +15,11 @@ import {
 } from "@better-rest/core/standard-schema";
 import type { EmptyObject } from "@better-rest/core/utils";
 import { call } from "../pipeline/call.ts";
-import { InternalServerError } from "../pipeline/errors.ts";
+import {
+	InternalServerError,
+	RequestValidationIssues,
+	toSentIssues,
+} from "../pipeline/errors.ts";
 import type { ContextOption, OptionsArgs } from "../pipeline/handleOptions.ts";
 import type {
 	ImplementedRoute,
@@ -254,12 +258,16 @@ const isJsonBody = (body: unknown) => {
 };
 
 const toErrorText = (error: RouteError) => {
-	const { code, status, message, data } = error;
+	const { code, status, message, data, cause } = error;
+	// The model fixes its arguments with the issues, which are about its own
+	// input.
+	const sent =
+		cause instanceof RequestValidationIssues ? toSentIssues(cause) : data;
 	return JSON.stringify({
 		code,
 		status,
 		message,
-		...(data !== undefined && { data }),
+		...(sent !== undefined && { data: sent }),
 	});
 };
 

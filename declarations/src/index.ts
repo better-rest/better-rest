@@ -14,8 +14,10 @@ import {
 	mergeTools,
 	raw,
 	route,
+	RequestValidationIssues,
 	routeError,
 	sse,
+	toSentIssues,
 	type,
 } from "@better-rest/server";
 import * as node from "@better-rest/server/node";
@@ -182,3 +184,6 @@ export const usersPage = queryUtils.users.list.infiniteQueryOptions({
 export const passThrough = interceptor(({ next }) => next());
 export const nodePassThrough = node.interceptor(({ next }) => next());
 export const clientPassThrough = clientInterceptor(({ next }) => next());
+export const sentIssues = toSentIssues(
+	new RequestValidationIssues({ body: [], query: [], params: [], headers: [] }),
+);

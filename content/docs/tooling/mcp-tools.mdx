@@ -207,6 +207,8 @@ created post's ID, in the body.
 }
 ```
 
+- A request validation failure has the `message` and `path` of each issue as
+  its `data`.
 - Any other error sets `isError`, with `INTERNAL_SERVER_ERROR` and no details.
   Log it with the `onError` option.
 

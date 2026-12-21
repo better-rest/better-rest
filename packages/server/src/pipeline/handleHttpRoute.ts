@@ -12,8 +12,7 @@ import type { RuntimeImplementation } from "../routing/match.ts";
 import {
 	type RequestSegments,
 	validateRequestSegments,
-	validateResponseValue,
-	validateResponseHeaders,
+	validateResponse,
 	validateResponseStreamChunks,
 } from "./validation.ts";
 import { invokeWithMiddleware } from "../builder/middleware.ts";
@@ -21,7 +20,6 @@ import { isResponseEnvelope, respond, type RespondOptions } from "./respond.ts";
 import { fromRawEnvelope } from "./rawResponse.ts";
 import { sseBody, type SseOptions } from "./sse.ts";
 import type { MaybePromise } from "@better-rest/core/utils";
-import { mapMaybePromise } from "./maybePromise.ts";
 import type { CreateRouteHandlersOptions } from "./handleOptions.ts";
 
 export type RouteRequest = RequestSegments & { context?: object };
@@ -84,44 +82,29 @@ const normalizeResponseResult = (
 ): MaybePromise<RouteResult> => {
 	const schema = getResponseSchema(implementation.route, status);
 	const cookies = envelope?.cookies;
-	const headers = disableValidation
-		? envelope?.headers
-		: validateResponseHeaders(schema.headers, envelope?.headers);
-
-	if (schema.sse) {
-		const stream = {
-			stream: disableValidation
-				? (body as AsyncIterable<unknown>)
-				: validateResponseStreamChunks(
-						body as AsyncIterable<unknown>,
-						schema.sse,
-					),
-			sse: envelope?.sse,
-		};
-		return mapMaybePromise(headers, (validated) => ({
-			status,
-			headers: validated,
-			cookies,
-			body: stream,
-		}));
-	}
-	if (!schema.body) {
-		return mapMaybePromise(headers, (validated) => ({
-			status,
-			headers: validated,
-			cookies,
-		}));
-	}
-
-	const value = disableValidation
-		? body
-		: validateResponseValue(schema.body, body, "body");
-	if (headers instanceof Promise || value instanceof Promise) {
-		return Promise.all([headers, value]).then(([validated, validValue]) =>
-			withBody(status, validated, cookies, validValue),
-		);
-	}
-	return withBody(status, headers, cookies, value);
+	return validateResponse(
+		disableValidation ? undefined : schema.headers,
+		envelope?.headers,
+		// A stream is validated as it's read.
+		disableValidation || schema.sse ? undefined : schema.body,
+		body,
+		(headers, value) => {
+			if (schema.sse) {
+				const stream = {
+					stream: disableValidation
+						? (value as AsyncIterable<unknown>)
+						: validateResponseStreamChunks(
+								value as AsyncIterable<unknown>,
+								schema.sse,
+							),
+					sse: envelope?.sse,
+				};
+				return { status, headers, cookies, body: stream };
+			}
+			if (!schema.body) return { status, headers, cookies };
+			return withBody(status, headers, cookies, value);
+		},
+	);
 };
 
 export type HttpRouteResult = ResponseHeaderFields & {

@@ -11,8 +11,8 @@ import { mapMaybePromise } from "./maybePromise.ts";
 import { isSseServerEvent } from "./sse.ts";
 import {
 	RequestValidationFailed,
+	RequestValidationIssues,
 	responseValidationFailed,
-	type ResponseValidationLocation,
 } from "./errors.ts";
 
 export type RequestSegments = {
@@ -154,12 +154,12 @@ const applyValidated = (
 ): RequestSegments => {
 	if (body.issues || query.issues || params?.issues || headers?.issues) {
 		throw new RequestValidationFailed({
-			data: {
+			cause: new RequestValidationIssues({
 				body: body.issues ?? noIssues,
 				query: query.issues ?? noIssues,
 				params: params?.issues ?? noIssues,
 				headers: headers?.issues ?? noIssues,
-			},
+			}),
 		});
 	}
 	segments.body = body.value;
@@ -179,12 +179,12 @@ export function validateRequestHeaders(
 		(result) => {
 			if (!result.issues) return result.value;
 			throw new RequestValidationFailed({
-				data: {
+				cause: new RequestValidationIssues({
 					body: noIssues,
 					query: noIssues,
 					params: noIssues,
 					headers: result.issues,
-				},
+				}),
 			});
 		},
 	);
@@ -219,40 +219,51 @@ export function validateRequestSegments(
 	return applyValidated(segments, body, query, params, headers);
 }
 
-const checkResponseValue = (
-	result: SegmentValidationResult,
-	location: ResponseValidationLocation,
-) => {
-	if (result.issues) throw responseValidationFailed(location, result.issues);
-	return result.value;
-};
-
-export const validateResponseValue = (
-	schema: StandardSchemaV1 | undefined,
-	value: unknown,
-	location: Exclude<ResponseValidationLocation, "headers">,
-): MaybePromise<unknown> => {
-	if (!schema) return value;
-	const result = validateStandardSchema(schema, value);
-	return result instanceof Promise
-		? result.then((validated) => checkResponseValue(validated, location))
-		: checkResponseValue(result, location);
-};
-
-// A response without a headers schema declares no contract for its headers, so
-// it sends the ones it was given.
-export const validateResponseHeaders = (
-	schema: ResponseHeadersSchema | undefined,
+const checkResponse = <T>(
 	headers: Record<string, unknown> | undefined,
-): MaybePromise<Record<string, unknown> | undefined> => {
-	if (!schema) return headers;
-	const result = validateStandardSchema(schema, headers ?? {});
-	return (
-		result instanceof Promise
-			? result.then((validated) => checkResponseValue(validated, "headers"))
-			: checkResponseValue(result, "headers")
-	) as MaybePromise<Record<string, unknown> | undefined>;
+	headersResult: SegmentValidationResult | undefined,
+	body: unknown,
+	bodyResult: SegmentValidationResult | undefined,
+	send: (headers: Record<string, unknown> | undefined, body: unknown) => T,
+): T => {
+	if (headersResult?.issues || bodyResult?.issues) {
+		throw responseValidationFailed(bodyResult?.issues, headersResult?.issues);
+	}
+	return send(
+		headersResult
+			? (headersResult.value as Record<string, unknown> | undefined)
+			: headers,
+		bodyResult ? bodyResult.value : body,
+	);
 };
+
+// The headers and body are validated together, so a failure reports both. A
+// response without a headers schema declares no contract for its headers, so
+// it sends the ones it was given.
+export const validateResponse = <T>(
+	headersSchema: ResponseHeadersSchema | undefined,
+	headers: Record<string, unknown> | undefined,
+	bodySchema: StandardSchemaV1 | undefined,
+	body: unknown,
+	send: (headers: Record<string, unknown> | undefined, body: unknown) => T,
+): MaybePromise<T> => {
+	const headersResult =
+		headersSchema && validateStandardSchema(headersSchema, headers ?? {});
+	const bodyResult = bodySchema && validateStandardSchema(bodySchema, body);
+	if (headersResult instanceof Promise || bodyResult instanceof Promise) {
+		return Promise.all([headersResult, bodyResult]).then(
+			([validHeaders, validBody]) =>
+				checkResponse(headers, validHeaders, body, validBody, send),
+		);
+	}
+	return checkResponse(headers, headersResult, body, bodyResult, send);
+};
+
+const validateStreamChunk = (schema: StandardSchemaV1, chunk: unknown) =>
+	mapMaybePromise(validateStandardSchema(schema, chunk), (result) => {
+		if (result.issues) throw responseValidationFailed(result.issues);
+		return result.value;
+	});
 
 export async function* validateResponseStreamChunks(
 	body: AsyncIterable<unknown>,
@@ -262,10 +273,10 @@ export async function* validateResponseStreamChunks(
 		if (isSseServerEvent(chunk)) {
 			yield {
 				...chunk,
-				data: await validateResponseValue(schema, chunk.data, "stream"),
+				data: await validateStreamChunk(schema, chunk.data),
 			};
 		} else {
-			yield await validateResponseValue(schema, chunk, "stream");
+			yield await validateStreamChunk(schema, chunk);
 		}
 	}
 }

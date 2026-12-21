@@ -41,7 +41,9 @@ export {
 	NotFound,
 	RequestValidationFailed,
 	UnsupportedMediaType,
-	type RequestValidationIssues,
+	RequestValidationIssues,
+	toSentIssues,
+	type SentRequestValidationIssues,
 	type ValidationIssue,
 } from "./pipeline/errors.ts";
 export {

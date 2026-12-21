@@ -225,24 +225,24 @@ export function routeError<
 	}
 
 	const validate = (
-		schema: StandardSchemaV1 | undefined,
+		schema: StandardSchemaV1,
 		value: unknown,
 		location: "data" | "headers",
-	) => {
-		if (!schema) return value;
+	): StandardSchemaV1.Result<unknown> => {
 		const result = schema["~standard"].validate(value);
 		if (result instanceof Promise) {
 			throw new TypeError(
 				`The ${location} schema of error "${code}" is asynchronous. Error schemas must be synchronous.`,
 			);
 		}
-		if (result.issues) {
-			throw new InternalServerError({
-				cause: { location, issues: result.issues },
-			});
-		}
-		return result.value;
+		return result;
 	};
+
+	// `data` is a field of the body, so its issues' paths start at the body.
+	const inBody = (issue: StandardSchemaV1.Issue): StandardSchemaV1.Issue => ({
+		...issue,
+		path: ["data", ...(issue.path ?? [])],
+	});
 
 	return class extends RouteError {
 		static readonly code = code;
@@ -253,16 +253,27 @@ export function routeError<
 		static readonly description = description;
 
 		constructor(errorOptions: Omit<RouteErrorOptions, "status"> = {}) {
+			const validData = data && validate(data, errorOptions.data, "data");
+			// A headers schema is the contract for the error's headers, so its
+			// output is sent even when no headers are passed.
+			const validHeaders =
+				headers && validate(headers, errorOptions.headers ?? {}, "headers");
+			if (validData?.issues || validHeaders?.issues) {
+				throw new InternalServerError({
+					cause: {
+						body: validData?.issues?.map(inBody) ?? [],
+						headers: validHeaders?.issues ?? [],
+					},
+				});
+			}
 			const validated = {
 				...errorOptions,
 				status,
 				message: errorOptions.message ?? message,
-				data: validate(data, errorOptions.data, "data"),
-				// A headers schema is the contract for the error's headers, so its
-				// output is sent even when no headers are passed.
-				headers: (headers
-					? validate(headers, errorOptions.headers ?? {}, "headers")
-					: errorOptions.headers) as Record<string, unknown> | undefined,
+				data: validData ? validData.value : errorOptions.data,
+				headers: (validHeaders ? validHeaders.value : errorOptions.headers) as
+					| Record<string, unknown>
+					| undefined,
 			};
 			// A 4xx error is an expected outcome, so it skips the stack trace, which is
 			// slow to capture.

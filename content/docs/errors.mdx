@@ -125,8 +125,10 @@ The server sends these errors itself, at the steps shown in the
 [request pipeline](/docs/design/architecture#request-pipeline). They're
 untyped unless a route defines them:
 
-- `REQUEST_VALIDATION_FAILED` (`400`): request validation failed. `data` has
-  the issues by `body`, `query`, `params` and `headers`.
+- `REQUEST_VALIDATION_FAILED` (`400`): request validation failed. Its `cause`
+  has the issues by `body`, `query`, `params` and `headers`. They aren't sent,
+  since they can reveal details, unless an interceptor
+  [sends validation issues](/docs/server/interceptors#send-validation-issues).
 - `MALFORMED_REQUEST_BODY` (`400`): the body can't be decoded.
 - `UNSUPPORTED_MEDIA_TYPE` (`415`): the route doesn't accept the request's
   content type.
@@ -134,7 +136,7 @@ untyped unless a route defines them:
   `createApp` caught a thrown value that isn't a `RouteError`.
 - `NOT_FOUND` (`404`): no route matches, with `createApp`.
 
-Add a built-in error to a route to type its `data`:
+Add a built-in error to a route for the client to type it:
 
 ```ts
 import { RequestValidationFailed, route } from "@better-rest/server";

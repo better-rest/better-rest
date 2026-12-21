@@ -3,8 +3,7 @@ import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import {
 	parseQuery,
 	validateRequestSegments,
-	validateResponseValue,
-	validateResponseHeaders,
+	validateResponse,
 	validateResponseStreamChunks,
 } from "./validation.ts";
 import { sseEvent } from "./sse.ts";
@@ -122,47 +121,42 @@ describe("validation", () => {
 		).rejects.toMatchObject({
 			code: "REQUEST_VALIDATION_FAILED",
 			status: 400,
-			data: { body: issues, query: issues, params: issues, headers: [] },
+			cause: { body: issues, query: issues, params: issues, headers: [] },
 		});
 	});
 
 	it("uses transformed response bodies and headers", async () => {
+		const send = (headers: unknown, body: unknown) => ({ headers, body });
 		expect(
-			await validateResponseValue(
-				schema(() => ({ value: 42 })),
-				"42",
-				"body",
-			),
-		).toBe(42);
-		expect(await validateResponseValue(undefined, "raw", "body")).toBe("raw");
-		expect(
-			await validateResponseHeaders(
+			await validateResponse(
 				schema(() => ({ value: { count: 2, absent: undefined } })),
 				{},
+				schema(() => ({ value: 42 })),
+				"42",
+				send,
 			),
-		).toEqual({ count: 2, absent: undefined });
+		).toEqual({ headers: { count: 2, absent: undefined }, body: 42 });
+		expect(
+			await validateResponse(undefined, { a: "1" }, undefined, "raw", send),
+		).toEqual({ headers: { a: "1" }, body: "raw" });
 	});
 
-	it("keeps response failure issues in the cause instead of the data", async () => {
+	it("keeps response failure issues of every part in the cause instead of the data", async () => {
 		const issues = [{ message: "private detail" }];
 		await expect(async () =>
-			validateResponseValue(
+			validateResponse(
 				schema(() => ({ issues })),
 				{},
-				"body",
+				schema(async () => ({ issues })),
+				{},
+				() => undefined,
 			),
 		).rejects.toMatchObject({
 			code: "INTERNAL_SERVER_ERROR",
 			status: 500,
 			data: undefined,
-			cause: { location: "body", issues },
+			cause: { body: issues, headers: issues },
 		});
-		await expect(async () =>
-			validateResponseHeaders(
-				schema(() => ({ issues })),
-				{},
-			),
-		).rejects.toMatchObject({ cause: { location: "headers", issues } });
 	});
 
 	it("validates stream data while preserving SSE metadata and reports stream failures lazily", async () => {
@@ -183,7 +177,7 @@ describe("validation", () => {
 			id: "event-1",
 		});
 		await expect(chunks.next()).rejects.toMatchObject({
-			cause: { location: "stream" },
+			cause: { body: [{ message: "invalid chunk" }], headers: [] },
 		});
 	});
 });

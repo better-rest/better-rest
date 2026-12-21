@@ -36,7 +36,7 @@ flowchart LR
 pipeline. Only reading the request and writing the response differ per
 runtime. The core of it is
 [`requestHandler.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/requestHandler.ts),
-which reads and decodes the request, and
+which reads the request and decodes its body, and
 [`executeRoute.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/executeRoute.ts),
 which validates it, runs the route and turns the result into a response:
 
@@ -49,8 +49,10 @@ flowchart TD
     WRITE["Write the response"]
   end
   INT --> READ
-  READ --> DECODE["Decode body<br/>by its content type"]
-  DECODE --> VAL["Validate params, query,<br/>headers and body"]
+  READ -- with a body schema --> HEADERS["Validate headers"]
+  HEADERS --> DECODE["Decode body<br/>by its content type"]
+  READ -- without --> VAL["Validate the other parts"]
+  DECODE --> VAL
   VAL --> MW[Middleware]
   MW --> H[Handler]
   H --> NORM["Body or respond() result"]
@@ -59,7 +61,8 @@ flowchart TD
   ENC --> WRITE
   WRITE --> RES([HTTP response])
   INT -. ROUTE_NOT_FOUND without a route .-> ERR[JSON error response]
-  DECODE -. BAD_REQUEST .-> ERR
+  HEADERS -. BAD_REQUEST .-> ERR
+  DECODE -. "UNSUPPORTED_MEDIA_TYPE,<br/>BAD_REQUEST" .-> ERR
   VAL -. BAD_REQUEST .-> ERR
   H -. thrown errors .-> ERR
   RVAL -. INTERNAL_SERVER_ERROR .-> ERR
@@ -67,10 +70,13 @@ flowchart TD
 
 The route is matched before interceptors run. Bun's native `routes` and a
 framework's router match before any app code runs, so `fetch` matches first
-too, and every way of serving behaves the same. Interceptors also run for
-unmatched requests, with `route` as `undefined`. A CORS preflight has no route
-of its own, and logging and rate limits should see requests that match no
-route.
+too, and interceptors always know the route.
+
+In `createApp`, interceptors also run for unmatched requests, with `route` as
+`undefined`. A CORS preflight has no route of its own, and logging and rate
+limits should see requests that match no route. Framework handlers leave
+unmatched requests to the framework, so their interceptors run only for
+matched ones.
 
 ### Less Work per Request
 
@@ -78,10 +84,11 @@ Every route is data that's known before the first request arrives, so the
 pipeline works out ahead of time what each request needs and skips the rest:
 
 - The route tree is compiled once, when the app or handlers are created.
-  Paths are resolved, and routes are sorted so static segments match before
-  params.
+- Routes are matched by walking a tree of path segments, where static segments
+  come before params. Matching takes about as long with thousands of routes as
+  with ten.
 - `.static()` responses are validated and encoded once, at startup, and then
-  sent with no further work.
+  sent without running interceptors or any later step.
 - A route reads only what it declares. The query is parsed only when there's
   a `.query()` schema, and headers are read only when there's a `.headers()`
   schema.
@@ -89,6 +96,9 @@ pipeline works out ahead of time what each request needs and skips the rest:
   ignore the body and its content type.
 - Params are read only for `:name` segments. When a router, such as Bun's,
   has already matched them, they're reused.
+- A step waits only when it returns a promise. A route without a body schema,
+  whose schemas, middleware and handler are all synchronous, runs without
+  waiting at all.
 - On Bun, a JSON body is sent with `Response.json()`, which is faster there than
   `JSON.stringify()`.
 
@@ -114,32 +124,37 @@ type IncomingBody = {
 When a route has a body schema:
 
 1. A headers schema is validated first, since it can declare which content
-   types the route accepts.
-2. A request with another content type gets `UNSUPPORTED_MEDIA_TYPE`.
+   types the route accepts. A request it rejects gets `BAD_REQUEST`, and its
+   body is never read.
+2. Without a declared `content-type`, the route accepts JSON and
+   `multipart/form-data`. Any other type gets `UNSUPPORTED_MEDIA_TYPE`.
 3. The body is decoded by its content type. A body that can't be decoded gets
    `BAD_REQUEST`.
 
 ### Validation
 
-Params, query, headers and body are validated together, so one
-`BAD_REQUEST` error lists the issues in all of them. Stacked
-schemas for the same part run in order, and their outputs merge.
+Params, query and body are validated together, along with the headers when
+there's no body schema. One `BAD_REQUEST` error holds the issues of all of them
+as its `cause`, for interceptors to read. The client doesn't receive them.
+Stacked schemas for the same part run in order, and their outputs merge.
 
 ### Middleware and Handler
 
 Middleware and the handler receive the validated values as
 [handler arguments](/docs/route-builder#handler-arguments). Middleware wraps
-the handler. `next()` resolves with the handler's result, as a response with
-its status set.
+the handler. `next()` returns the handler's result, as a response with its
+status set.
 
 ### The Result
 
 The handler's return value becomes a status, headers and a body, by the
 [response defaults](/docs/route-builder#responses). A returned `Response`
-is sent as it is and skips the steps below.
+is sent as it is and skips the steps below. An async iterable is sent as
+[Server-Sent Events](/docs/server-sent-events).
 
 Defined responses are then validated. The response sends a headers schema's
-output, so the schema decides which headers go out.
+output, so the schema decides which headers go out. The events of a stream are
+validated one at a time, as they're sent.
 
 ### Encoding
 
@@ -153,7 +168,8 @@ The adapter writes the result as a Fetch `Response`, or to Node's
 
 A thrown `RouteError` is sent with its status, headers and a
 `{ code, message, data }` body, from anywhere in the pipeline or an
-interceptor. Any other thrown value is sent by `createApp` as
+interceptor. Errors pass back through the interceptors first, which can report
+or replace them. Any other thrown value is sent by `createApp` as
 `INTERNAL_SERVER_ERROR`, and rejected by framework handlers for the framework
 to handle.
 
@@ -163,13 +179,15 @@ The client runs the same steps in reverse:
 
 - **Request**: params fill the path, the query is serialized, and the body is
   encoded like a response's.
-- **Success**: the body is decoded by its content type.
+- **Success**: the body is decoded by its content type, and an event stream
+  becomes an async iterable.
 - **Error**: a JSON body with a `code` becomes a `RouteError`.
 
 ## Local Calls
 
 [`call()`](/docs/client/local-calls) runs every step from validation to
-response validation, but skips the adapter, encoding and decoding.
+response validation, but skips interceptors, the adapter, encoding and
+decoding.
 
 ## Source Code
 

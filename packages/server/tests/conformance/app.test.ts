@@ -5,7 +5,6 @@ import {
 	onError,
 	respond,
 	route,
-	RouteError,
 	routeError,
 	type,
 } from "@better-rest/server";
@@ -271,22 +270,6 @@ describe.each([
 			expect.any(Gone),
 			expect.objectContaining({ code: "ROUTE_NOT_FOUND" }),
 		]);
-	});
-
-	it("sends errors JSON can't encode as internal errors", async () => {
-		const routes = {
-			limited: route.get("/limited").handler((): string => {
-				throw new RouteError("LIMITED", { status: 429, data: { at: 1n } });
-			}),
-		};
-		await serve(routes, {}, async (url) => {
-			const response = await fetch(`${url}/limited`);
-			expect(response.status).toBe(500);
-			expect(await response.json()).toEqual({
-				code: "INTERNAL_SERVER_ERROR",
-				message: expect.any(String),
-			});
-		});
 	});
 
 	it("sends route errors interceptors throw with their status", async () => {

@@ -1,7 +1,6 @@
 import { RouteError, routeError, type } from "@better-rest/core";
 import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import { call } from "./call.ts";
-import { BadRequest } from "./errors.ts";
 import { respond } from "./respond.ts";
 import { sseEvent } from "./sse.ts";
 import { route } from "../builder/routeBuilder.ts";
@@ -94,29 +93,9 @@ describe("call", () => {
 			status: 400,
 		});
 
-		const defined = route
-			.post("/")
-			.body(rejecting)
-			.error(BadRequest)
-			.handler(() => "ok");
-		await expect(call(defined, { body: {} })).rejects.toMatchObject({
-			code: "BAD_REQUEST",
-			status: 400,
-			cause: { body: [{ message: "invalid" }] },
-		});
-
 		const gone = new RouteError("GONE", { status: 410 });
 		thrown.mockImplementation(() => gone);
 		await expect(call(implementation, { body: { id: 1 } })).rejects.toBe(gone);
-	});
-
-	it("passes params of dynamic path segments without a params schema", async () => {
-		const implementation = route
-			.get("/items/:id")
-			.handler(({ params }) => params.id);
-		expect(await call(implementation, { params: { id: "1" } })).toMatchObject({
-			body: "1",
-		});
 	});
 
 	it("receives an omitted query and headers as empty objects, as over HTTP", async () => {

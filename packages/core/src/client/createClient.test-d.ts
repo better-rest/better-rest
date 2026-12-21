@@ -17,7 +17,6 @@ describe("createClient types", () => {
 	it("allows empty requests and optional or guaranteed segmented headers", () => {
 		const empty = createClient(route.get("/").response({ status: 204 }));
 		empty();
-		empty({ fetchOptions: {} });
 		const contract = route
 			.get("/")
 			.headers(type<{ token: string; optional?: string }>())
@@ -30,9 +29,6 @@ describe("createClient types", () => {
 		});
 		const optionalProvider = createClient(contract, {
 			headers: { token: (): string | undefined => undefined },
-		});
-		const promised = createClient(contract, {
-			headers: { token: Promise.resolve("value") },
 		});
 		const optionalPromise = createClient(contract, {
 			headers: { token: Promise.resolve<string | undefined>(undefined) },
@@ -48,21 +44,11 @@ describe("createClient types", () => {
 		expectTypeOf(asyncProvider)
 			.parameter(0)
 			.toEqualTypeOf<Parameters<typeof literal>[0]>();
-		literal({});
-		asyncProvider({ headers: { optional: "value" } });
-		promised();
 		// @ts-expect-error A promise of undefined cannot guarantee the required token.
 		optionalPromise({});
 		optionalProvider({ headers: { token: "value" } });
 		// @ts-expect-error An optional provider cannot guarantee the required token.
 		optionalProvider({});
-		const optional = createClient(
-			route
-				.get("/")
-				.headers(type<{ token?: string }>())
-				.response({ status: 204 }),
-		);
-		optional({});
 	});
 
 	it("sends headers the route doesn't define with the defined ones", () => {

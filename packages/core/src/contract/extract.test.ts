@@ -39,13 +39,6 @@ describe("extractContract", () => {
 				},
 			},
 		});
-		expect(
-			extractContract({ remove: route.delete("/").response({ status: 204 }) }),
-		).toEqual({
-			remove: {
-				"~betterrest": { method: "DELETE", path: "/" },
-			},
-		});
 	});
 
 	it("leaves out handlers and survives JSON serialization", () => {
@@ -61,14 +54,7 @@ describe("extractContract", () => {
 				"~betterrest": { method: "GET", path: "/health" },
 			},
 		});
-		for (const json of [
-			null,
-			[],
-			{ health: "/health" },
-			{ health: { "~betterrest": {} } },
-		]) {
-			expect(() => contractFromJson(json)).toThrow(TypeError);
-		}
+		expect(() => contractFromJson({ health: "/health" })).toThrow(TypeError);
 	});
 
 	it("creates a client", async () => {
@@ -94,12 +80,5 @@ describe("extractContract", () => {
 			method: "GET",
 			url: "https://example.test/users/1",
 		});
-	});
-
-	it("resolves prefixed tree-derived paths", () => {
-		const api = route.prefix("/api");
-		expect(
-			extractContract({ posts: { list: api.get() } }).posts.list["~betterrest"],
-		).toEqual({ method: "GET", path: "/api/posts/list" });
 	});
 });

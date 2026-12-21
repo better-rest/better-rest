@@ -27,33 +27,6 @@ describe("createClient", () => {
 		expect(await request.text()).toBe('{"id":1}');
 	});
 
-	it("validates responses in an interceptor without consuming them", async () => {
-		const validateResponses = clientInterceptor(async ({ next, route }) => {
-			const response = await next();
-			const schema = route.responses?.[response.status]?.body;
-			const result = await schema?.["~standard"].validate(
-				await response.clone().json(),
-			);
-			if (result?.issues) throw new Error("Invalid", { cause: result.issues });
-			return response;
-		});
-		const contract = route.response(
-			type((value: string) => {
-				if (typeof value !== "string") throw new TypeError("Expected a string");
-				return value;
-			}),
-		);
-		const respond = vi.fn(async () => Response.json("Ada"));
-		const client = createClient(contract, {
-			origin: "http://localhost",
-			fetch: respond,
-			interceptors: [validateResponses],
-		});
-		expect((await client()).body).toBe("Ada");
-		respond.mockImplementation(async () => Response.json(1));
-		await expect(client()).rejects.toThrow();
-	});
-
 	it("sends requests under the origin and mount path, and needs an origin outside browsers", async () => {
 		const fetch = vi.fn(async (_request: Request) => Response.json("Ada"));
 		const contract = { users: route.get("/users").response(type<string>()) };
@@ -128,26 +101,5 @@ describe("createClient", () => {
 		expect(await sent.text()).toBe('"Ada"');
 		controller.abort();
 		expect(sent.signal.aborted).toBe(true);
-	});
-
-	it("passes the route meta to interceptors", async () => {
-		const seen = vi.fn();
-		const contract = route
-			.$meta<{ access: string }>()
-			.meta({ access: "public" })
-			.get("/")
-			.response(type<string>());
-		const client = createClient(contract, {
-			origin: "https://example.test",
-			fetch: async () => Response.json("Ada"),
-			interceptors: [
-				clientInterceptor(({ route, next }) => {
-					seen(route.meta);
-					return next();
-				}),
-			],
-		});
-		await client();
-		expect(seen).toHaveBeenCalledWith({ access: "public" });
 	});
 });

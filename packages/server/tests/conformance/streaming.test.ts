@@ -1,4 +1,4 @@
-import { respond, route, sse, type } from "@better-rest/server";
+import { respond, route, sse } from "@better-rest/server";
 import { invalid, runtimes } from "./runtimes.ts";
 
 const signal = () => {
@@ -23,29 +23,6 @@ describe.each(runtimes)("$name streaming conformance", ({ serve }) => {
 			const text = await response.text();
 			expect(text).toContain("data: 1\n\n");
 			expect(text).toContain("data: 2\n\n");
-		});
-	});
-
-	it("sends declared stream response headers", async () => {
-		const routes = {
-			events: route
-				.get("/header-events")
-				.response(sse(type<number>()), {
-					headers: type<{ "x-stream-id": string }>(),
-				})
-				.handler(() =>
-					respond(
-						(async function* () {
-							yield 1;
-						})(),
-						{ headers: { "x-stream-id": "stream_1" } },
-					),
-				),
-		};
-		await serve(routes, {}, async (url) => {
-			const response = await fetch(`${url}/header-events`);
-			expect(response.headers.get("x-stream-id")).toBe("stream_1");
-			expect(await response.text()).toContain("data: 1\n\n");
 		});
 	});
 

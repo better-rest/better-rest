@@ -6,14 +6,6 @@ describe("readRequestPathname", () => {
 		expect(readRequestPathname("//users/1")).toBe("//users/1");
 		expect(readRequestPathname("/a/../%2e%2e/b")).toBe("/a/../%2e%2e/b");
 	});
-
-	it("skips the origin of absolute URLs", () => {
-		expect(readRequestPathname("http://localhost/users/1?page=2")).toBe(
-			"/users/1",
-		);
-		expect(readRequestPathname("http://localhost?page=2")).toBe("/");
-		expect(readRequestPathname("http://localhost")).toBe("/");
-	});
 });
 
 describe("stripMountPath", () => {

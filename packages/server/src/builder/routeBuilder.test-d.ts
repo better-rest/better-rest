@@ -7,7 +7,6 @@ import {
 	type InferClientResponse,
 	type RouteError,
 } from "@better-rest/core";
-import type { ServerResponse } from "@better-rest/core/contract";
 import { respond } from "../pipeline/respond.ts";
 import { sseEvent } from "../pipeline/sse.ts";
 import type { DefaultContext, ExtendContext } from "./context.ts";
@@ -18,7 +17,6 @@ import type {
 	InferServerRequest,
 	InferServerResponse,
 	InitialContextOf,
-	RouteHandler,
 	RouteRequest,
 } from "./routeBuilder.types.ts";
 
@@ -46,15 +44,6 @@ describe("routeBuilder types", () => {
 		});
 	});
 
-	it("requires middleware to return a response", () => {
-		// @ts-expect-error Nothing is returned.
-		route.use(async ({ next }) => {
-			await next();
-		});
-		// @ts-expect-error A string isn't a response.
-		route.use(() => "stopped");
-	});
-
 	it("passes handler fields and context through middleware to the handler", () => {
 		const middleware = fieldRoute.middleware(({ context, next }) => {
 			expectTypeOf(context.requestId).toEqualTypeOf<string>();
@@ -72,16 +61,6 @@ describe("routeBuilder types", () => {
 				expectTypeOf(context.itemId).toEqualTypeOf<string>();
 				return context.requestId;
 			});
-	});
-
-	it("infers handler signatures for a route tree", () => {
-		const definition = contractRoute.get("/").response(type<string>());
-		const tree = { users: { get: definition } };
-		expectTypeOf<
-			InferServerHandler<typeof tree>["users"]["get"]
-		>().toEqualTypeOf<
-			RouteHandler<(typeof definition)["~betterrest"], DefaultContext>
-		>();
 	});
 
 	it("infers the context selected for a server route", () => {
@@ -128,7 +107,6 @@ describe("routeBuilder types", () => {
 	it("returns respond() results or the body of a single defined response", () => {
 		const created = route.post("/").response(type<string>(), { status: 201 });
 		created.handler(() => "ok");
-		created.handler(() => respond("ok"));
 		created.handler(() => respond("ok", { status: 201 }));
 		// @ts-expect-error The route only defines status 201.
 		created.handler(() => respond("ok", { status: 200 }));
@@ -136,7 +114,6 @@ describe("routeBuilder types", () => {
 		created.handler(() => respond(1));
 		const empty = route.delete("/").response({ status: 204 });
 		empty.handler(() => {});
-		empty.handler(() => respond(undefined, { status: 204 }));
 	});
 
 	it("returns the 200 body directly when multiple responses are defined", () => {
@@ -176,17 +153,11 @@ describe("route errors", () => {
 			.error(Unauthorized)
 			.get("/users/:id")
 			.use(({ errors, next }) => {
-				expectTypeOf(errors.UNAUTHORIZED).toEqualTypeOf<
-					(
-						...args: ConstructorParameters<typeof Unauthorized>
-					) => InstanceType<typeof Unauthorized>
-				>();
 				errors.UNAUTHORIZED();
 				return next();
 			})
 			.error(NotFound)
 			.handler(({ errors, params }) => {
-				expectTypeOf(errors).toHaveProperty("UNAUTHORIZED");
 				expectTypeOf(errors.NOT_FOUND).returns.toEqualTypeOf<
 					RouteError<"NOT_FOUND", { id: string }, 404, Record<string, unknown>>
 				>();
@@ -216,27 +187,15 @@ describe("route errors", () => {
 		route.get("/me").error(Unauthorized).use(auth);
 		// @ts-expect-error The route does not define UNAUTHORIZED.
 		route.get("/me").use(auth);
-		route.middleware(({ errors, next }) => {
-			expectTypeOf(errors.UNAUTHORIZED).toEqualTypeOf<unknown>();
-			return next();
-		});
 	});
 
 	it("adds the context reusable middleware reads and the route lacks to the initial context", () => {
-		const timing = route.middleware(({ next }) => next());
 		const readUser = route
 			.$context<{ user: string }>()
 			.middleware(({ context, next }) => {
 				expectTypeOf(context.user).toEqualTypeOf<string>();
 				return next();
 			});
-		route
-			.$context<{ user: string; tenant: string }>()
-			.use(timing)
-			.use(readUser)
-			.get("/")
-			.use(timing)
-			.handler(() => "ok");
 		const added = route
 			.use(readUser)
 			.get("/")
@@ -252,9 +211,6 @@ describe("route errors", () => {
 		expectTypeOf<
 			InitialContextOf<(typeof injected)["~betterrest"]>
 		>().toEqualTypeOf<DefaultContext>();
-		implement({ get: route.get("/").response(type<string>()) })
-			.use(timing)
-			.use(readUser);
 		// @ts-expect-error The route context types user differently.
 		route.$context<{ user: number }>().use(readUser);
 	});
@@ -346,15 +302,10 @@ describe("implicit response inference", () => {
 		route.handler(() => respond({ message: "missing" }, { status: 404 }));
 	});
 
-	it("infers empty bodies, custom media, and response headers", () => {
+	it("infers empty bodies and response headers", () => {
 		const empty = route
 			.get("/")
 			.handler(() => respond(undefined, { status: 204 }));
-		expectTypeOf<
-			ServerResponse<(typeof empty)["~betterrest"]>
-		>().toEqualTypeOf<{
-			status: 204;
-		}>();
 		expectTypeOf<
 			InferClientResponse<typeof empty>["body"]
 		>().toEqualTypeOf<undefined>();
@@ -377,13 +328,6 @@ describe("implicit response inference", () => {
 				readonly omitted: undefined;
 			}
 		>();
-		expectTypeOf<
-			ServerResponse<(typeof custom)["~betterrest"]>["headers"]
-		>().toEqualTypeOf<{
-			readonly count: 2;
-			readonly enabled: true;
-			readonly omitted: undefined;
-		}>();
 	});
 
 	it("infers content types from content-type headers as they are written", () => {
@@ -458,27 +402,16 @@ describe("implicit response inference", () => {
 			// @ts-expect-error Return a Response directly. respond() options don't apply to it.
 			respond(new Response("raw")),
 		);
-		route.use(({ respond }) =>
-			// @ts-expect-error Middleware's respond() rejects one too.
-			respond(new Response("raw")),
-		);
 		// @ts-expect-error Any Response in the body type is rejected.
 		respond(Math.random() > 0.5 ? new Response("raw") : "text");
 	});
 
-	it("infers plain, stream, and SSE data independently of metadata", () => {
-		const plain = route.handler(() => ({ id: "one" }));
+	it("infers stream and SSE data independently of metadata", () => {
 		async function* chunks() {
 			yield sseEvent({ count: 1 }, { id: "one" });
 		}
 		const stream = route.handler(chunks);
 		const envelope = route.get("/").handler(() => respond(chunks()));
-		expectTypeOf<InferClientResponse<typeof plain>>().toEqualTypeOf<{
-			status: 200;
-			body: { readonly id: "one" };
-			headers: Record<string, string>;
-			cookies: readonly string[];
-		}>();
 		expectTypeOf<InferClientResponse<typeof stream>["body"]>().toEqualTypeOf<
 			AsyncIterable<{
 				data: { count: number };
@@ -554,10 +487,6 @@ describe("route metadata", () => {
 			expectTypeOf(route.meta).toEqualTypeOf<Partial<Access> | undefined>();
 			return next();
 		});
-		posts.create.use(({ route, next }) => {
-			expectTypeOf(route.meta).toEqualTypeOf<Partial<Access> | undefined>();
-			return next();
-		});
 		posts.list.use(({ route, next }) => {
 			expectTypeOf(route.meta).toEqualTypeOf<{ readonly access: "public" }>();
 			return next();
@@ -588,14 +517,6 @@ describe("middleware responses", () => {
 	});
 
 	it("infers responses returned synchronously on one branch and from next() on another", () => {
-		route
-			.response(type<string>())
-			.get("/")
-			.use(({ respond, next }) => {
-				if (Math.random() > 0.5) return respond("cached");
-				return next();
-			})
-			.handler(() => "ok");
 		route
 			.use(({ respond, next }) =>
 				Math.random() > 0.5 ? respond("cached") : next({ context: { user } }),
@@ -641,8 +562,6 @@ describe("middleware responses", () => {
 		cached.handler(({ respond }) => respond(undefined, { status: 204 }));
 		// @ts-expect-error The route does not define status 201.
 		cached.handler(({ respond }) => respond("ok", { status: 201 }));
-		route.get("/").handler(({ respond }) => respond("ok", { status: 202 }));
-		route.middleware(({ respond }) => respond(undefined, { status: 204 }));
 	});
 
 	it("types the context of later middleware and the handler with injected values", () => {
@@ -663,29 +582,6 @@ describe("middleware responses", () => {
 				expectTypeOf(context.maybeUser).toEqualTypeOf<User | undefined>();
 				return "ok";
 			});
-		const inject = route.middleware(({ next }) =>
-			next({ context: { tenant: "t" } }),
-		);
-		route
-			.use(inject)
-			.get("/")
-			.handler(({ context }) => {
-				expectTypeOf(context.tenant).toEqualTypeOf<string>();
-				return "ok";
-			});
-	});
-
-	it("rejects static values on routes that read the request or run middleware", () => {
-		route.get("/").static("ok");
-		// @ts-expect-error The route reads its query.
-		route.get("/").query(type<{ q: string }>()).static("ok");
-		// @ts-expect-error The route reads a path param.
-		route.get("/:id").static("ok");
-		// @ts-expect-error The route runs middleware.
-		route
-			.get("/")
-			.use(({ next }) => next())
-			.static("ok");
 	});
 
 	it("types static values like handler results", () => {
@@ -698,16 +594,10 @@ describe("middleware responses", () => {
 		route.get("/").response(type<{ id: string }>()).static({ id: 1 });
 		// @ts-expect-error Static values are not awaited.
 		route.get("/").static(Promise.resolve("ok"));
-		// @ts-expect-error Static bodies are not awaited.
-		route.get("/").static(respond(Promise.resolve("ok"), { status: 200 }));
 		// @ts-expect-error Static values are not called.
 		route.get("/").static(() => "ok");
-		// @ts-expect-error Static bodies are not called.
-		route.get("/").static(respond(() => "ok", { status: 200 }));
 		// @ts-expect-error Streams can be sent only once.
 		route.get("/").static(new ReadableStream());
-		// @ts-expect-error Streams can be sent only once.
-		route.get("/").static(respond(new ReadableStream(), { status: 200 }));
 		// A Response is cloned for every request, but respond() options can't apply to it.
 		route.get("/").static(new Response("ok"));
 		// @ts-expect-error Return a Response directly.

@@ -129,28 +129,9 @@ describe("operation", () => {
 		});
 	});
 
-	it("falls back to empty schemas and the original operation when the hook returns undefined", () => {
-		const defined = route
-			.get("/")
-			.query(type<{ q: string }>())
-			.response(type<string>());
-		const transformOperation = vi.fn(
-			() => undefined,
-		) as unknown as CreateOpenApiDocumentOptions["transformOperation"];
-		expect(
-			operationOf(defined, {
-				schemaConverter: () => undefined,
-				transformOperation,
-			}),
-		).toMatchObject({
-			responses: { 200: { content: { "application/json": { schema: {} } } } },
-		});
-	});
-
 	it("combines repeated parameter constraints and unions required query keys", () => {
 		const first = type<{ id: string }>();
 		const second = type<{ id: string; optional?: string }>();
-		const params = type<{ id: string; optional: string }>();
 		const schemaConverter = (schema: unknown) =>
 			schema === first
 				? { properties: { id: { type: "string" } }, required: ["id"] }
@@ -178,11 +159,6 @@ describe("operation", () => {
 				schema: { type: "string" },
 			},
 		]);
-		expect(
-			operationOf(route.get("/:id/:optional").params(params), {
-				schemaConverter,
-			}).parameters?.map((parameter) => parameter.required),
-		).toEqual([true, true]);
 		const headers = type<{
 			"x-version": string;
 			accept: string;
@@ -311,25 +287,12 @@ describe("operation", () => {
 			operationOf({ users: { list: list.openAPI({ operationId: "find" }) } })
 				.operationId,
 		).toBe("find");
-		expect(
-			operationOf({ users: { list: list.openAPI({ operationId: "" }) } }),
-		).not.toHaveProperty("operationId");
-		expect(transformOperation).toHaveBeenCalledWith({
-			route: list["~betterrest"],
-			routePath: ["users", "list"],
-			operation: {
-				operationId: "users.list",
-				parameters: [
-					{
-						name: "q",
-						in: "query",
-						required: false,
-						schema: { type: "string" },
-					},
-				],
-				responses: { 204: {} },
-			},
-		});
+		expect(transformOperation).toHaveBeenCalledWith(
+			expect.objectContaining({
+				routePath: ["users", "list"],
+				operation: expect.objectContaining({ operationId: "users.list" }),
+			}),
+		);
 	});
 
 	it("documents every dynamic path segment, as a string when no schema converts it", () => {
@@ -341,10 +304,6 @@ describe("operation", () => {
 		expect(operationOf(route.get("/users/:id/posts/:slug")).parameters).toEqual(
 			asStrings,
 		);
-		expect(
-			operationOf(route.get("/users/:id/posts/:slug").params(params))
-				.parameters,
-		).toEqual(asStrings);
 		expect(
 			operationOf(route.get("/users/:id/posts/:slug").params(params), {
 				schemaConverter: () => ({

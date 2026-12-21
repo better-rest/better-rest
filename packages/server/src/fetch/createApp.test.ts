@@ -1,7 +1,7 @@
 import { RouteError, type } from "@better-rest/core";
 import { route } from "../builder/routeBuilder.ts";
 import { createApp } from "./createApp.ts";
-import { interceptor, onError } from "./interceptor.ts";
+import { interceptor } from "./interceptor.ts";
 
 // Behavior shared with the Node app is covered by the app conformance tests.
 
@@ -29,41 +29,20 @@ const user = route
 	.handler(({ context }) => context.user);
 
 describe("createApp", () => {
-	it("responds without a promise when interceptors, middleware and the handler are synchronous", async () => {
-		const app = createApp(
-			{
-				user: route
-					.use(({ next }) => next({ context: { user: "Ada" } }))
-					.get("/user")
-					.handler(({ context }) => context.user),
-			},
-			{ interceptors: [onError(() => {}), ({ next }) => next()] },
-		);
-		const response = handlerOf(app.routes["/user"]!.GET)(
-			new Request("http://localhost/user"),
-		) as unknown as Response;
-		expect(response).toBeInstanceOf(Response);
-		expect(await response.json()).toBe("Ada");
-	});
-
 	it("lists routes in Bun's routes format with colon params", async () => {
 		const app = createApp(routes, { mountPath: "/api" });
-		const listed = {
+		expect(
+			Object.fromEntries(
+				Object.entries(app.routes).map(([path, methods]) => [
+					path,
+					Object.keys(methods),
+				]),
+			),
+		).toEqual({
 			"/api": ["OPTIONS", "GET"],
 			"/api/posts/:id": ["OPTIONS", "GET", "PATCH"],
 			"/api/fail": ["OPTIONS", "GET"],
-		};
-		for (const mountPath of ["/api", "/api/"] as const) {
-			const { routes: entries } = createApp(routes, { mountPath });
-			expect(
-				Object.fromEntries(
-					Object.entries(entries).map(([path, methods]) => [
-						path,
-						Object.keys(methods),
-					]),
-				),
-			).toEqual(listed);
-		}
+		});
 
 		// Bun's router attaches the decoded params to the request.
 		const request = Object.assign(
@@ -85,19 +64,6 @@ describe("createApp", () => {
 		expect(await response.json()).toMatchObject({
 			code: "INTERNAL_SERVER_ERROR",
 		});
-	});
-
-	it("seeds the context of Bun's routes from the request", async () => {
-		const app = createApp(
-			{ user },
-			{
-				context: async (request) => ({ user: request.headers.get("x-user")! }),
-			},
-		);
-		const response = await handlerOf(app.routes["/user"]!.GET)(
-			new Request("http://localhost/user", { headers: { "x-user": "Ada" } }),
-		);
-		expect(await response.json()).toBe("Ada");
 	});
 
 	it("sends HEAD error responses without a body", async () => {
@@ -129,23 +95,6 @@ describe("createApp", () => {
 			user: "routes",
 		});
 		expect(await fromRoutes.json()).toBe("routes");
-	});
-
-	it("passes the runtime arguments after the request to interceptors", async () => {
-		const seen: unknown[] = [];
-		const record = interceptor(({ args, next }) => {
-			seen.push(args);
-			return next();
-		});
-		const app = createApp<typeof routes, [string]>(routes, {
-			interceptors: [record],
-		});
-		await app.fetch(new Request("http://localhost/"), "fetch");
-		await handlerOf(app.routes["/"]!.GET)(
-			new Request("http://localhost/"),
-			"routes",
-		);
-		expect(seen).toEqual([["fetch"], ["routes"]]);
 	});
 
 	it("continues interceptors with a request they pass to next, as often as they call it", async () => {

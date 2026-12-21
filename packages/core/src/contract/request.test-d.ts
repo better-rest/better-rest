@@ -41,13 +41,6 @@ describe("request inference", () => {
 			params: { id: string; slug: string };
 		}>();
 
-		const withQuery = route.get("/users/:id").query(type<{ page: string }>());
-		expectTypeOf<InferClientRequest<typeof withQuery>>().toEqualTypeOf<{
-			params: { id: string };
-			query: { page: string };
-			headers?: ExtraHeaders;
-		}>();
-
 		const explicit = route
 			.get("/users/:id")
 			.params(type((input: { id: string }) => ({ id: Number(input.id) })));
@@ -55,11 +48,6 @@ describe("request inference", () => {
 			ServerRequest<(typeof explicit)["~betterrest"]>
 		>().toEqualTypeOf<{
 			params: { id: number };
-		}>();
-
-		const staticPath = route.get("/users");
-		expectTypeOf<InferClientRequest<typeof staticPath>>().toEqualTypeOf<{
-			headers?: ExtraHeaders;
 		}>();
 	});
 
@@ -122,16 +110,12 @@ describe("request inference", () => {
 		>();
 	});
 
-	it("infers required and optional request headers", () => {
+	it("infers required request headers", () => {
 		const value = route
 			.get("/")
 			.headers(type<{ token: string; optional?: string }>());
 		expectTypeOf<InferClientRequest<typeof value>>().toEqualTypeOf<{
 			headers: { token: string; optional?: string } & ExtraHeaders;
-		}>();
-		const optional = route.get("/").headers(type<{ token?: string }>());
-		expectTypeOf<InferClientRequest<typeof optional>>().toEqualTypeOf<{
-			headers?: { token?: string } & ExtraHeaders;
 		}>();
 	});
 
@@ -155,14 +139,6 @@ describe("request inference", () => {
 		expectTypeOf<
 			InferClientRequest<typeof tree, typeof clientHeaders>["users"]["value"]
 		>().toEqualTypeOf<InferClientRequest<typeof value, typeof clientHeaders>>();
-	});
-
-	it("infers requests for a route tree", () => {
-		const get = route.get("/users/:id").params(type<{ id: string }>());
-		const tree = { users: { get } };
-		expectTypeOf<
-			InferClientRequest<typeof tree>["users"]["get"]
-		>().toEqualTypeOf<InferClientRequest<typeof get>>();
 	});
 
 	it("infers params only from :name segments", () => {

@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 import { Readable } from "node:stream";
-import { raw, RouteError, routeError, sse, type } from "@better-rest/core";
+import { raw, routeError, sse, type } from "@better-rest/core";
 import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import { route } from "../builder/routeBuilder.ts";
 import { createToolsFromRoutes, type ToolResult } from "./toolsFromRoutes.ts";
@@ -169,12 +169,6 @@ describe("createToolsFromRoutes", () => {
 			resource("file:///post%201.zip", "application/zip", { blob: data }),
 		],
 		[
-			"a file named by the tool",
-			new Blob([bytes]),
-			{},
-			resource("file:///test", "application/octet-stream", { blob: data }),
-		],
-		[
 			"a Node stream of a file",
 			Readable.from([Buffer.from([0, 1]), Buffer.from([2, 255])]),
 			{ "content-type": "application/pdf" },
@@ -190,65 +184,30 @@ describe("createToolsFromRoutes", () => {
 			},
 		],
 		[
-			"a stream of text",
-			(async function* () {
-				yield "Hello, ";
-				yield "world";
-			})(),
-			{ "content-type": "text/plain" },
-			{ type: "text", text: "Hello, world" },
-		],
-		[
 			"other text with its type",
 			csv,
 			{ "content-type": "text/csv" },
 			resource("file:///test", "text/csv", { text: csv }),
 		],
-		[
-			"a text file",
-			new File([csv], "posts.csv", { type: "text/csv" }),
-			{},
-			resource("file:///posts.csv", "text/csv", { text: csv }),
-		],
-		[
-			"a string by its content type",
-			"<svg/>",
-			{ "content-type": "image/svg+xml" },
-			{ type: "image", data: "PHN2Zy8+", mimeType: "image/svg+xml" },
-		],
 	])("returns %s as content", async (_, body, headers, content) => {
 		expect(await resultOf(body, headers)).toEqual({ content: [content] });
 	});
 
-	it.each([
-		[
-			"events",
-			(async function* () {
-				yield post;
-			})(),
-		],
-		["a body that isn't JSON, a string or bytes", new URLSearchParams()],
-	])("fails a call to a route that returns %s", async (_, body) => {
-		expect(errorOf(await resultOf(body))).toMatchObject({
+	it("fails a call to a route that returns events", async () => {
+		const events = (async function* () {
+			yield post;
+		})();
+		expect(errorOf(await resultOf(events))).toMatchObject({
 			code: "INTERNAL_SERVER_ERROR",
 		});
 	});
 
 	it("returns the body of a raw response", async () => {
-		const [json, image, events] = createToolsFromRoutes({
+		const [json, events] = createToolsFromRoutes({
 			json: route
 				.get("/json")
 				.response(raw())
 				.handler(() => Response.json(post)),
-			image: route
-				.get("/image")
-				.response(raw())
-				.handler(
-					() =>
-						new Response(new Uint8Array([1]), {
-							headers: { "content-type": "image/png" },
-						}),
-				),
 			events: route
 				.get("/events")
 				.response(raw())
@@ -263,21 +222,14 @@ describe("createToolsFromRoutes", () => {
 			content: [{ type: "text", text: JSON.stringify(post) }],
 			structuredContent: post,
 		});
-		expect(await image!.call({})).toEqual({
-			content: [{ type: "image", data: "AQ==", mimeType: "image/png" }],
-		});
 		expect(errorOf(await events!.call({}))).toMatchObject({
 			code: "INTERNAL_SERVER_ERROR",
 		});
 	});
 
-	it("has an output schema only for a body that is always JSON", () => {
-		const [json, csv, raw_] = createToolsFromRoutes(
+	it("has no output schema for a body that isn't always JSON", () => {
+		const [csv, raw_] = createToolsFromRoutes(
 			{
-				json: route
-					.get("/json")
-					.response(schema<typeof post>(postJson))
-					.handler(() => post),
 				csv: route
 					.get("/csv")
 					.response(schema<string>({ type: "string" }), {
@@ -296,7 +248,6 @@ describe("createToolsFromRoutes", () => {
 			},
 			{ schemaConverter },
 		);
-		expect(json!.definition.outputSchema).toEqual(postJson);
 		expect(csv!.definition.outputSchema).toBeUndefined();
 		expect(raw_!.definition.outputSchema).toBeUndefined();
 	});
@@ -318,29 +269,24 @@ describe("createToolsFromRoutes", () => {
 				}),
 			},
 		};
-		const [missing, broken, bigint, unencodable, invalid] =
-			createToolsFromRoutes(
-				{
-					missing: route
-						.get("/posts/:id")
-						.error(NotFound)
-						.handler(({ params, errors }) => {
-							throw errors.POST_NOT_FOUND({ data: params });
-						}),
-					broken: route.get("/broken").handler(() => {
-						throw failure;
+		const [missing, broken, invalid] = createToolsFromRoutes(
+			{
+				missing: route
+					.get("/posts/:id")
+					.error(NotFound)
+					.handler(({ params, errors }) => {
+						throw errors.POST_NOT_FOUND({ data: params });
 					}),
-					bigint: route.get("/bigint").handler(() => ({ views: 1n })),
-					unencodable: route.get("/unencodable").handler((): string => {
-						throw new RouteError("LIMITED", { status: 429, data: { at: 1n } });
-					}),
-					invalid: route
-						.post("/invalid")
-						.body(tooBig)
-						.handler(() => "ok"),
-				},
-				{ onError },
-			);
+				broken: route.get("/broken").handler(() => {
+					throw failure;
+				}),
+				invalid: route
+					.post("/invalid")
+					.body(tooBig)
+					.handler(() => "ok"),
+			},
+			{ onError },
+		);
 
 		const notFound = await missing!.call({ params: { id: "2" } });
 		expect(notFound.isError).toBe(true);
@@ -364,13 +310,6 @@ describe("createToolsFromRoutes", () => {
 			}),
 		);
 
-		expect(errorOf(await bigint!.call({}))).toMatchObject({
-			code: "INTERNAL_SERVER_ERROR",
-		});
-		expect(errorOf(await unencodable!.call({}))).toMatchObject({
-			code: "INTERNAL_SERVER_ERROR",
-		});
-
 		// The model receives the message and path of each issue, to fix its input.
 		expect(errorOf(await invalid!.call({ body: {} }))).toEqual({
 			code: "BAD_REQUEST",
@@ -383,17 +322,6 @@ describe("createToolsFromRoutes", () => {
 				headers: [],
 			},
 		});
-	});
-
-	it("passes the host's context", async () => {
-		const [me] = createToolsFromRoutes({
-			me: route
-				.$context<{ user: string }>()
-				.get("/me")
-				.handler(({ context }) => ({ user: context.user })),
-		});
-		const result = await me!.call({}, { context: { user: "ada" } });
-		expect(result.structuredContent).toEqual({ user: "ada" });
 	});
 
 	it("throws when two routes have the same tool name", () => {

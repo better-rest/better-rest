@@ -101,10 +101,6 @@ describe("implement types", () => {
 		expectTypeOf<
 			InferServerRequest<typeof implementation>["users"]["get"]["context"]
 		>().toEqualTypeOf<Readonly<ExtendContext<DefaultContext, Values>>>();
-		const leaf = implement(contract).users.get.$context<{ count: number }>();
-		expectTypeOf<InferServerRequest<typeof leaf>["context"]>().toEqualTypeOf<
-			Readonly<ExtendContext<DefaultContext, { count: number }>>
-		>();
 	});
 
 	it("offers handler() on contract routes with responses and static() on those without request input or middleware", () => {

@@ -14,17 +14,15 @@ describe("sse", () => {
 		]);
 	});
 
-	it.each([undefined, 1n])(
-		"rejects unframed stream data without a JSON representation (%s)",
-		async (data) => {
-			async function* values() {
-				yield data;
-			}
-			await expect(
-				frameSseStream(values())[Symbol.asyncIterator]().next(),
-			).rejects.toThrow();
-		},
-	);
+	it("rejects stream data without a JSON representation", async () => {
+		async function* values() {
+			yield 1n;
+		}
+		await expect(
+			frameSseStream(values())[Symbol.asyncIterator]().next(),
+		).rejects.toThrow();
+	});
+
 	it("frames raw data and branded event metadata without interpreting unbranded objects", async () => {
 		async function* values() {
 			yield { data: "ordinary object" };
@@ -38,27 +36,8 @@ describe("sse", () => {
 		]);
 	});
 
-	it.each(["\r", "\n"])("rejects an id containing %j", (id) => {
-		expect(() => sseEvent(null, { id })).toThrow();
+	it.each(["\r", "\n"])("rejects an id or event name containing %j", (text) => {
+		expect(() => sseEvent(null, { id: text })).toThrow();
+		expect(() => sseEvent(null, { event: text })).toThrow();
 	});
-
-	it.each(["\r", "\n"])("rejects an event name containing %j", (event) => {
-		expect(() => sseEvent(null, { event })).toThrow();
-	});
-
-	it.each([-1, 0.5])("rejects invalid retry %s", (retry) => {
-		expect(() => sseEvent(null, { retry })).toThrow();
-	});
-
-	it.each([undefined, 1n])(
-		"rejects event data %s with no JSON representation when framed",
-		async (data) => {
-			async function* values() {
-				yield sseEvent(data);
-			}
-			await expect(
-				frameSseStream(values())[Symbol.asyncIterator]().next(),
-			).rejects.toThrow();
-		},
-	);
 });

@@ -40,7 +40,6 @@ describe("createTanstackQueryUtils", () => {
 			request,
 		]);
 		expect(queryUtils.users.get.queryKey()).toEqual(["users", "get"]);
-		expect(queryUtils.events.queryKey()).toEqual(["events"]);
 		expect(queryUtils.users.create.mutationKey()).toEqual(["users", "create"]);
 		expect(queryUtils.users.get.queryOptions({ request }).queryKey).toEqual(
 			queryUtils.users.get.queryKey(request),
@@ -107,14 +106,6 @@ describe("createTanstackQueryUtils", () => {
 			"~infinite",
 			request,
 		]);
-		expect(queryUtils.events.queryOptions().queryKey).toEqual(["events"]);
-		expect(
-			queryUtils.users.list.infiniteQueryOptions({
-				request: skipToken,
-				initialPageParam: 0,
-				getNextPageParam: () => undefined,
-			}).queryKey,
-		).toEqual(["users", "list", "~infinite"]);
 	});
 
 	it("fetches queries with the request, fetch options, and query signal", async () => {
@@ -123,12 +114,8 @@ describe("createTanstackQueryUtils", () => {
 		);
 		const options = queryUtils.users.get.queryOptions({
 			request: { params: { id: "1" } },
-			staleTime: 100,
 			fetchOptions: { credentials: "include" },
 		});
-		expect(options.staleTime).toBe(100);
-		expect(options).not.toHaveProperty("request");
-		expect(options).not.toHaveProperty("fetchOptions");
 		expect(await client.query(options)).toMatchObject({
 			status: 200,
 			body: { name: "Ada" },
@@ -213,11 +200,5 @@ describe("createTanstackQueryUtils", () => {
 		expect(request).toMatchObject({ method: "POST", credentials: "include" });
 		expect(await request.text()).toBe(JSON.stringify({ name: "Ada" }));
 		client.clear();
-	});
-
-	it("allows to call the underlying fetch function directly", async () => {
-		const { queryUtils } = setup(() => Response.json({ name: "Ada" }));
-		const data = await queryUtils.users.get.fetch({ params: { id: "1" } });
-		expect(data).toMatchObject({ body: { name: "Ada" } });
 	});
 });

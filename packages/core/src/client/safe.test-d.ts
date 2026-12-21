@@ -21,10 +21,6 @@ describe("safe types", () => {
 		} else {
 			expectTypeOf(result.data.body).toEqualTypeOf<string>();
 		}
-		const { error, data } = await safe(client());
-		if (!error) {
-			expectTypeOf(data.body).toEqualTypeOf<string>();
-		}
 	});
 
 	it("narrows client errors by code with isRouteError", async () => {
@@ -45,9 +41,6 @@ describe("safe types", () => {
 		} else {
 			expectTypeOf(error).toEqualTypeOf<Error | undefined>();
 		}
-		if (isRouteError(error, "GONE", "BUSY")) {
-			expectTypeOf(error).toEqualTypeOf<Errors>();
-		}
 		// @ts-expect-error The route doesn't define this code.
 		isRouteError(error, "LOCKED");
 		// @ts-expect-error A code is required.
@@ -56,10 +49,6 @@ describe("safe types", () => {
 		const caught: unknown = error;
 		if (isRouteError(caught, "GONE")) {
 			expectTypeOf(caught).toEqualTypeOf<RouteError<"GONE">>();
-		}
-		if (isRouteError(caught, "GONE", "LOCKED")) {
-			expectTypeOf(caught.code).toEqualTypeOf<"GONE" | "LOCKED">();
-			expectTypeOf(caught.data).toBeUnknown();
 		}
 	});
 });

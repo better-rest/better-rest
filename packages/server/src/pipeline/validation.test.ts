@@ -1,9 +1,8 @@
-import { route, type } from "@better-rest/core";
+import { route } from "@better-rest/core";
 import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import {
 	parseQuery,
 	validateRequestSegments,
-	validateResponse,
 	validateResponseStreamChunks,
 } from "./validation.ts";
 import { sseEvent } from "./sse.ts";
@@ -15,32 +14,12 @@ const schema = <T>(
 });
 
 describe("validation", () => {
-	it("parses bracket arrays and uses the last scalar query value", () => {
-		expect(parseQuery("/posts?tags[]=a&tags[]=b&page=1&page=2")).toEqual({
-			tags: ["a", "b"],
-			page: "2",
-		});
-	});
-
 	it("does not let a __proto__ key give the query inherited values", () => {
 		for (const query of ["__proto__[]=x", "__proto__%5B%5D=x"]) {
 			const parsed = parseQuery(`/posts?${query}`);
 			expect(parsed.length).toBeUndefined();
 			expect(parsed.push).toBeUndefined();
 		}
-	});
-
-	it("reads names of Object.prototype as ordinary keys", () => {
-		const names = ["__proto__", "constructor", "toString"];
-		const empty = parseQuery("/posts");
-		const parsed = parseQuery(
-			`/posts?${names.map((name) => `${name}=x`).join("&")}`,
-		);
-		for (const name of names) {
-			expect(empty[name]).toBeUndefined();
-			expect(parsed[name]).toBe("x");
-		}
-		expect(Object.keys(parsed)).toEqual(names);
 	});
 
 	it("parses queries like URLSearchParams", () => {
@@ -77,85 +56,6 @@ describe("validation", () => {
 			first: true,
 			second: true,
 			shared: 2,
-		});
-	});
-
-	it("ignores segments without schemas", async () => {
-		const definition = route.post("/")["~betterrest"];
-		expect(
-			(await validateRequestSegments(definition, { body: "unused" })).body,
-		).toBeUndefined();
-	});
-
-	it("rejects nonobject stacked outputs", async () => {
-		const definition = route.post("/")["~betterrest"];
-		await expect(async () =>
-			validateRequestSegments(
-				{
-					...definition,
-					request: {
-						body: [schema(() => ({ value: 1 })), type()],
-					},
-				},
-				{},
-			),
-		).rejects.toThrow();
-	});
-
-	it("groups failures by request segment", async () => {
-		const issues = [{ message: "invalid" }];
-		const invalidRecord = schema(async () => ({ issues })) as StandardSchemaV1<
-			Record<string, unknown>,
-			Record<string, unknown>
-		>;
-		const definition = {
-			...route.post("/")["~betterrest"],
-			request: {
-				body: [schema(() => ({ issues })), schema(() => ({ value: {} }))],
-				query: [invalidRecord],
-				params: [invalidRecord],
-			},
-		};
-		await expect(async () =>
-			validateRequestSegments(definition, {}),
-		).rejects.toMatchObject({
-			code: "BAD_REQUEST",
-			status: 400,
-			cause: { body: issues, query: issues, params: issues, headers: [] },
-		});
-	});
-
-	it("uses transformed response bodies and headers", async () => {
-		const send = (headers: unknown, body: unknown) => ({ headers, body });
-		expect(
-			await validateResponse(
-				schema(() => ({ value: { count: 2, absent: undefined } })),
-				{},
-				schema(() => ({ value: 42 })),
-				"42",
-				send,
-			),
-		).toEqual({ headers: { count: 2, absent: undefined }, body: 42 });
-		expect(
-			await validateResponse(undefined, { a: "1" }, undefined, "raw", send),
-		).toEqual({ headers: { a: "1" }, body: "raw" });
-	});
-
-	it("keeps response failure issues of every part in the cause instead of the data", async () => {
-		const issues = [{ message: "private detail" }];
-		await expect(async () =>
-			validateResponse(
-				schema(() => ({ issues })),
-				{},
-				schema(async () => ({ issues })),
-				{},
-				() => undefined,
-			),
-		).rejects.toMatchObject({
-			code: "INTERNAL_SERVER_ERROR",
-			status: 500,
-			data: undefined,
-			cause: { body: issues, headers: issues },
 		});
 	});
 

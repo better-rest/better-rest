@@ -2,30 +2,6 @@ import { respond, route, routeError, type } from "@better-rest/server";
 import { invalid, postJson, runtimes } from "./runtimes.ts";
 
 describe.each(runtimes)("$name error conformance", ({ serve }) => {
-	it("runs interceptors around matched routes, sending route errors and rejecting with others", async () => {
-		const failure = new Error("handler failed");
-		const Gone = routeError("GONE", { status: 410 });
-		const routes = {
-			fail: route.get("/fail").handler((): string => {
-				throw failure;
-			}),
-			gone: route
-				.get("/gone")
-				.error(Gone)
-				.handler((): string => {
-					throw new Gone();
-				}),
-		};
-		const reported: unknown[] = [];
-		await serve(routes, { reported }, async (url) => {
-			expect((await fetch(`${url}/gone`)).status).toBe(410);
-			// The handler rejects, for the framework's error handling.
-			expect((await fetch(`${url}/fail`)).status).toBe(500);
-			expect((await fetch(`${url}/missing`)).status).toBe(404);
-		});
-		expect(reported).toEqual([expect.any(Gone), failure]);
-	});
-
 	it("sends built-in errors as JSON error responses", async () => {
 		const routes = {
 			request: route

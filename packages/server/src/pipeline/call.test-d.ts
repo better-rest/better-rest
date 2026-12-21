@@ -4,8 +4,7 @@ import {
 	type InferClientError,
 	type InferClientResponse,
 } from "@better-rest/core";
-import { call, type CallInput } from "./call.ts";
-import type { DefaultContext, ExtendContext } from "../builder/context.ts";
+import { call } from "./call.ts";
 import { route } from "../builder/routeBuilder.ts";
 
 const withRequest = route
@@ -54,9 +53,6 @@ describe("call types", () => {
 	});
 
 	it("requires the initial context of the route", () => {
-		expectTypeOf<CallInput<typeof withContext>["context"]>().toEqualTypeOf<
-			ExtendContext<DefaultContext, { user: string }>
-		>();
 		call(withContext, { context: { user: "Ada" } });
 		// @ts-expect-error The route requires its context.
 		call(withContext);

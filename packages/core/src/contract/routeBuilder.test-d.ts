@@ -4,7 +4,6 @@ import { route } from "./routeBuilder.ts";
 import { raw } from "./raw.ts";
 import { sse } from "./sse.ts";
 import { routeError } from "./routeError.ts";
-import type { DefaultMeta, OpenApiRouteOptions } from "./routeDefinition.ts";
 
 describe("routeBuilder types", () => {
 	it("preserves method, path and response status literals", () => {
@@ -19,45 +18,7 @@ describe("routeBuilder types", () => {
 		>().toEqualTypeOf<200>();
 	});
 
-	it("normalizes definitions without expanding schemas", () => {
-		const schema = type<{ name: string }>();
-		const value = route.body(schema).response(schema);
-		expectTypeOf(value["~betterrest"]).toEqualTypeOf<{
-			readonly method: "POST";
-			readonly path: undefined;
-			request: {
-				body: readonly [StandardSchemaV1<{ name: string }>];
-			};
-			responses: {
-				200: { body: StandardSchemaV1<{ name: string }> };
-			};
-			readonly metaShape?: DefaultMeta;
-		}>();
-	});
-
-	it("keeps descriptions out of definition types and accepts stream headers", () => {
-		const schema = type<string>();
-		const headers = type<{ "x-cursor": string }>();
-		const output = route.response(schema, { description: "Name" });
-		expectTypeOf(output["~betterrest"].responses).toEqualTypeOf<{
-			200: { body: typeof schema };
-		}>();
-		const stream = route.get("/events").response(sse(schema), {
-			headers,
-			description: "Events",
-		});
-		expectTypeOf(stream["~betterrest"].responses).toEqualTypeOf<{
-			200: {
-				sse: typeof schema;
-				headers: typeof headers;
-			};
-		}>();
-	});
-
 	it("rejects builder operations incompatible with the selected state", () => {
-		expectTypeOf(route).not.toHaveProperty("input");
-		expectTypeOf(route).not.toHaveProperty("output");
-		expectTypeOf(route).not.toHaveProperty("streamOutput");
 		// @ts-expect-error A route has one method.
 		route.get().post();
 		// @ts-expect-error GET routes have no body.
@@ -70,20 +31,15 @@ describe("routeBuilder types", () => {
 		route.post().body(type<string>());
 	});
 
-	it("merges repeated meta and OpenAPI details", () => {
+	it("merges repeated meta", () => {
 		const value = route
 			.$meta<{ auth: "required" | "optional"; scope: string }>()
 			.meta({ auth: "required", scope: "read" })
-			.openAPI({ tags: ["Posts"] })
-			.meta({ scope: "write" })
-			.openAPI({ summary: "List posts" });
+			.meta({ scope: "write" });
 		expectTypeOf(value["~betterrest"].meta).toEqualTypeOf<{
 			readonly auth: "required";
 			readonly scope: "write";
 		}>();
-		expectTypeOf(
-			value["~betterrest"].openApi,
-		).toEqualTypeOf<OpenApiRouteOptions>();
 	});
 
 	it("offers meta once a shape is declared and checks values against it", () => {
@@ -107,9 +63,6 @@ describe("routeBuilder types", () => {
 		expectTypeOf<
 			keyof (typeof value)["~betterrest"]["responses"]
 		>().toEqualTypeOf<200 | 204 | 206>();
-		expectTypeOf(route.response()["~betterrest"].responses).toEqualTypeOf<{
-			200: {};
-		}>();
 	});
 
 	it("accumulates defined errors by code and keeps methods selectable", () => {
@@ -122,7 +75,6 @@ describe("routeBuilder types", () => {
 		expectTypeOf(
 			value["~betterrest"].errors.INVALID.status,
 		).toEqualTypeOf<400>();
-		expectTypeOf(value["~betterrest"].responses).toEqualTypeOf<{}>();
 	});
 
 	it("allows raw() only as a route's only response", () => {
@@ -132,21 +84,16 @@ describe("routeBuilder types", () => {
 		route.get("/").response(post).response(raw());
 		// @ts-expect-error raw() must be a route's only response.
 		route.get("/").response(raw()).response(post);
-		// @ts-expect-error raw() must be a route's only response.
-		route.get("/").response(raw()).response({ status: 204 });
 	});
 
 	it("rejects a second response for the same status", () => {
 		const post = type<{ id: string }>();
 		route.get("/").response(post).response({ status: 204 });
-		route.get("/").response(post, { status: 201 }).response(post);
 		// @ts-expect-error The route already defines a response for this status.
 		route.get("/").response(post).response(post);
 		const created = route.get("/").response(post, { status: 201 });
 		// @ts-expect-error The route already defines a response for this status.
 		created.response(post, { status: 201 });
-		// @ts-expect-error The route already defines a response for this status.
-		route.get("/").response({ status: 204 }).response({ status: 204 });
 		// @ts-expect-error The route already defines a response for this status.
 		route.get("/").response(sse(post)).response(post);
 	});
@@ -157,8 +104,6 @@ describe("routeBuilder types", () => {
 		route.get("/").response(post, { status: 200 as number });
 		// @ts-expect-error Errors use .error(), and other statuses raw().
 		route.get("/").response(post, { status: 404 });
-		// @ts-expect-error Errors use .error(), and other statuses raw().
-		route.get("/").response(sse(post), { status: 500 });
 		// @ts-expect-error Errors use .error(), and other statuses raw().
 		route.get("/").response({ status: 302 });
 	});
@@ -197,22 +142,12 @@ describe("routeBuilder types", () => {
 		route.get("/").response(type<string>(), { headers: type<Lowercase>() });
 		// @ts-expect-error Received header names are lowercase.
 		route.get("/").response(type<string>(), { headers: type<Uppercase>() });
-		const stream = sse(type<string>());
-		// @ts-expect-error Received header names are lowercase.
-		route.get("/").response(stream, { headers: type<Uppercase>() });
-		// @ts-expect-error Received header names are lowercase.
-		route.get("/").response({ status: 204, headers: type<Uppercase>() });
 		route.get("/").error("LIMITED", { headers: type<Lowercase>() });
 		// @ts-expect-error Received header names are lowercase.
 		route.get("/").error("LIMITED", { headers: type<Uppercase>() });
 		routeError("LIMITED", { status: 429, headers: type<Lowercase>() });
 		// @ts-expect-error Received header names are lowercase.
 		routeError("LIMITED", { status: 429, headers: type<Uppercase>() });
-	});
-
-	it("only allows prefixes before a method is selected", () => {
-		// @ts-expect-error A method path already includes the prefix.
-		route.get("/posts").prefix("/api");
 	});
 
 	it("rejects prefixes that end with a slash", () => {

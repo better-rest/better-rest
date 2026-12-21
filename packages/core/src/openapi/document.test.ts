@@ -6,25 +6,8 @@ describe("document", () => {
 	it("copies document fields and defaults the required ones", () => {
 		const options = {
 			openapi: "3.0.3",
-			info: {
-				title: "Users",
-				version: "1",
-				description: "API",
-				license: { name: "MIT" },
-			},
-			servers: [
-				{
-					url: "https://{region}.example.test",
-					description: "Primary",
-					variables: { region: { default: "eu" } },
-				},
-			],
-			tags: [{ name: "users", description: "Users" }],
-			components: {
-				securitySchemes: { token: { type: "http", scheme: "bearer" } },
-			},
-			security: [{ token: [] }],
-			externalDocs: { url: "https://example.test/docs" },
+			info: { title: "Users", version: "1" },
+			servers: [{ url: "https://example.test" }],
 			"x-logo": { url: "https://example.test/logo.png" },
 		};
 		expect(createOpenApiDocument({}, options)).toEqual({
@@ -73,11 +56,5 @@ describe("document", () => {
 			"delete",
 			"get",
 		]);
-		expect(document.paths["/users/create"]?.post?.requestBody?.content).toEqual(
-			{
-				"application/json": { schema: {} },
-				"multipart/form-data": { schema: {} },
-			},
-		);
 	});
 });

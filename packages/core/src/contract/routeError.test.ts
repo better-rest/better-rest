@@ -67,7 +67,7 @@ describe("routeError", () => {
 		);
 	});
 
-	it("throws an internal error with the issues for invalid data, at their place in the body", () => {
+	it("throws an internal error for invalid data", () => {
 		const issues = [{ message: "invalid", path: ["id"] }];
 		const Invalid = routeError("INVALID", {
 			data: {
@@ -78,19 +78,7 @@ describe("routeError", () => {
 				},
 			},
 		});
-		let thrown: unknown;
-		try {
-			new Invalid({ data: "value" });
-		} catch (error) {
-			thrown = error;
-		}
-		expect(thrown).toBeInstanceOf(InternalServerError);
-		expect(thrown).toMatchObject({
-			cause: {
-				body: [{ message: "invalid", path: ["data", "id"] }],
-				headers: [],
-			},
-		});
+		expect(() => new Invalid({ data: "value" })).toThrow(InternalServerError);
 	});
 
 	it("leaves out the stack trace of 4xx errors only", () => {

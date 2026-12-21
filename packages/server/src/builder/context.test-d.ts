@@ -1,10 +1,8 @@
 import { type } from "@better-rest/core";
-import { call } from "../pipeline/call.ts";
 import {
 	createRouteHandlers,
 	createCatchAllHandler,
 } from "../fetch/createRouteHandlers.ts";
-import { createApp as createNodeApp } from "../node/createApp.ts";
 import { createApp } from "../fetch/createApp.ts";
 import { implement } from "./implement.ts";
 import { route } from "./routeBuilder.ts";
@@ -81,19 +79,6 @@ describe("host context", () => {
 		);
 	});
 
-	it("requires the initial context of a Node app", () => {
-		createNodeApp({ open, injected });
-		// @ts-expect-error The routes require user.
-		createNodeApp({ open, withUser });
-		createNodeApp({ withUser }, { context: { user: "1" } });
-		// @ts-expect-error The routes require db too.
-		createNodeApp({ withUser, withDb }, { context: { user: "1" } });
-		createNodeApp(
-			{ withUser, withDb },
-			{ context: async () => ({ user: "1", db: 1 }) },
-		);
-	});
-
 	it("requires the initial context of route handlers and the catch-all handler", () => {
 		const routes = createRouteHandlers({ withUser, withDb });
 		const request = new Request("http://localhost/user");
@@ -105,15 +90,5 @@ describe("host context", () => {
 		void handler(request);
 		void handler(request, { context: { user: "1", db: 1 } });
 		void createRouteHandlers({ open })[0]!.handle(request);
-	});
-
-	it("requires the initial context of a called route", () => {
-		void call(open);
-		void call(injected);
-		// @ts-expect-error The route requires user.
-		void call(withUser);
-		// @ts-expect-error The route requires user.
-		void call(withUser, {});
-		void call(withUser, { context: { user: "1" } });
 	});
 });

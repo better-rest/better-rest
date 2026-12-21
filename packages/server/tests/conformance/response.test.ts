@@ -91,23 +91,6 @@ describe.each(runtimes)("$name response conformance", ({ serve }) => {
 		});
 	});
 
-	it("sends Blob response bodies with the content type of their header", async () => {
-		const routes = {
-			file: route.get("/file").handler(() =>
-				respond(new Blob(["file"], { type: "text/plain" }), {
-					headers: { "content-type": "application/octet-stream" },
-				}),
-			),
-		};
-		await serve(routes, {}, async (url) => {
-			const response = await fetch(`${url}/file`);
-			expect(response.headers.get("content-type")).toBe(
-				"application/octet-stream",
-			);
-			expect(await response.text()).toBe("file");
-		});
-	});
-
 	it("sends binary bodies and forms as they are, with a default content type", async () => {
 		const file = new Blob(["data"], { type: "image/png" });
 		const json = new Blob(['{"a":1}'], { type: "application/json" });

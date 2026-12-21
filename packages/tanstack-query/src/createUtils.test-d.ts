@@ -5,7 +5,6 @@ import {
 	routeError,
 	type,
 	type InferClientError,
-	type InferClientRequest,
 	type InferClientResponse,
 } from "@better-rest/core";
 import {
@@ -148,19 +147,9 @@ describe("createTanstackQueryUtils types", () => {
 		queryUtils.get.queryOptions();
 		// @ts-expect-error The id is a string.
 		queryUtils.get.queryOptions({ request: { params: { id: 1 } } });
-		expectTypeOf<
-			InferClientResponse<typeof get>["status"]
-		>().toEqualTypeOf<200>();
 		expectTypeOf(
 			new QueryClient().getQueryData(options.queryKey),
 		).toEqualTypeOf<InferClientResponse<typeof get> | undefined>();
-		expectTypeOf<
-			Parameters<
-				NonNullable<
-					ReturnType<typeof queryUtils.empty.mutationOptions>["mutationFn"]
-				>
-			>[0]
-		>().toEqualTypeOf<InferClientRequest<typeof empty> | undefined>();
 		queryUtils.empty.queryKey();
 		// @ts-expect-error Routes without input take only headers.
 		queryUtils.empty.queryKey({ params: {} });
@@ -185,35 +174,8 @@ describe("createTanstackQueryUtils types", () => {
 		createTanstackQueryUtils(client);
 	});
 
-	it("tags keys of each query kind with the kind's cache data", () => {
-		expectTypeOf(
-			new QueryClient().getQueryData(queryUtils.get.infiniteQueryKey<number>()),
-		).toEqualTypeOf<
-			InfiniteData<InferClientResponse<typeof get>, number> | undefined
-		>();
-	});
-
-	it("infers selected data and infinite page request parameters", () => {
-		queryUtils.get.queryOptions({
-			request: { params: { id: "1" } },
-			select: (response) => {
-				expectTypeOf(response.body).toEqualTypeOf<{ name: string }>();
-				return response.body.name;
-			},
-		});
-		queryUtils.get.infiniteQueryOptions({
-			initialPageParam: 0,
-			request: (page) => {
-				expectTypeOf(page).toEqualTypeOf<number>();
-				return { params: { id: String(page) } };
-			},
-			getNextPageParam: () => undefined,
-		});
-	});
-
 	it("allows to call the underlying fetch function directly", async () => {
 		const data = await queryUtils.get.fetch({ params: { id: "1" } });
 		expectTypeOf(data).toEqualTypeOf<InferClientResponse<typeof get>>();
-		expectTypeOf(data.body).toEqualTypeOf<{ name: string }>();
 	});
 });

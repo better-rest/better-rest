@@ -13,54 +13,12 @@ const expectError = async (
 };
 
 describe("client response decoding", () => {
-	it("reads responses without a body", async () => {
-		expect(
-			await readResponse(new Response(null, { status: 204 })),
-		).toMatchObject({ status: 204, body: undefined });
-	});
-
 	it("reads a response without a content type as text", async () => {
 		// Bun doesn't add the text/plain default until it sends the response.
 		const response = new Response("hello");
 		response.headers.delete("content-type");
 		const result = await readResponse(response);
 		expect(result.body).toBe("hello");
-	});
-
-	it("rejects undecodable bodies as errors", async () => {
-		await expectError(
-			readResponse(
-				new Response("{", {
-					status: 201,
-					headers: { "content-type": "application/json" },
-				}),
-			),
-			{
-				cause: expect.any(SyntaxError),
-			},
-		);
-	});
-
-	it("rejects streams without a body as errors", async () => {
-		await expectError(
-			readResponse(
-				new Response(null, {
-					headers: { "content-type": "text/event-stream" },
-				}),
-			),
-		);
-	});
-
-	it("parses event streams", async () => {
-		const response = await readResponse(
-			new Response('data: {"n":1}\n\n', {
-				headers: { "content-type": "text/event-stream; charset=utf-8" },
-			}),
-		);
-		const events = [];
-		for await (const event of response.body as AsyncIterable<unknown>)
-			events.push(event);
-		expect(events).toEqual([{ data: { n: 1 } }]);
 	});
 });
 

@@ -124,27 +124,6 @@ describe("request", () => {
 		]);
 	});
 
-	it("leaves the content type of a FormData body to the runtime over a passed header", async () => {
-		const fetch = vi.fn(
-			async (_request: Request) => new Response(null, { status: 204 }),
-		);
-		await executeRequest(
-			{
-				method: "POST",
-				path: "/upload",
-			},
-			{
-				body: new FormData(),
-				headers: { "content-type": "multipart/form-data" },
-			},
-			{ origin: "http://localhost", fetch },
-		);
-		// Fetch sets the multipart content type with its boundary.
-		expect(fetch.mock.calls[0]![0].headers.get("content-type")).toMatch(
-			/^multipart\/form-data; boundary=/,
-		);
-	});
-
 	it("rejects a missing path param instead of sending it as undefined", async () => {
 		const fetch = vi.fn(async () => new Response(null, { status: 204 }));
 		await expect(

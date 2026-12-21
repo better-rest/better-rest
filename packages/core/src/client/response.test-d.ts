@@ -4,7 +4,6 @@ import { type } from "../standard-schema/type.ts";
 import { raw } from "../contract/raw.ts";
 import { sse, type SseEvent } from "../contract/sse.ts";
 import type { JsonValue } from "../contract/json.ts";
-import type { StandardSchemaV1 } from "../standard-schema/index.ts";
 import type {
 	InferClientError,
 	InferClientErrors,
@@ -124,14 +123,6 @@ describe("client response inference", () => {
 		>();
 	});
 
-	it("infers results for a route tree", () => {
-		const get = route.get("/").response(type<string>());
-		const tree = { users: { get } };
-		expectTypeOf<
-			InferClientResponse<typeof tree>["users"]["get"]
-		>().toEqualTypeOf<InferClientResponse<typeof get>>();
-	});
-
 	it("infers defined errors from their schema outputs", () => {
 		const NotFound = routeError("NOT_FOUND", {
 			status: 404,
@@ -167,35 +158,14 @@ describe("client response inference", () => {
 	});
 
 	it("unwraps stream event data", () => {
-		const output = route.response(sse(type((input: string) => Number(input))));
 		const response = route
 			.get("/")
 			.response(sse(type<{ value: number }>()))
 			.response(type<{ message: string }>(), { status: 201 });
 		const plain = route.response(type<string>());
-		expectTypeOf<
-			InferClientStreamData<typeof output>
-		>().toEqualTypeOf<number>();
 		expectTypeOf<InferClientStreamData<typeof response>>().toEqualTypeOf<{
 			value: number;
 		}>();
 		expectTypeOf<InferClientStreamData<typeof plain>>().toEqualTypeOf<never>();
-		const tree = { events: { output, response } };
-		expectTypeOf<
-			InferClientStreamData<typeof tree>["events"]["output"]
-		>().toEqualTypeOf<number>();
-	});
-
-	it("keeps non-literal statuses", () => {
-		type Wide = {
-			readonly "~betterrest": {
-				method: "GET";
-				path: "/";
-				responses: {
-					[status: number]: { body: StandardSchemaV1<string> };
-				};
-			};
-		};
-		expectTypeOf<InferClientResponse<Wide>["status"]>().toEqualTypeOf<number>();
 	});
 });

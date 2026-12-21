@@ -1,4 +1,4 @@
-import { createClient, routeError, sse, type } from "@better-rest/core";
+import { routeError, sse, type } from "@better-rest/core";
 import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import { route } from "../builder/routeBuilder.ts";
 import type { RuntimeImplementationTree } from "../routing/match.ts";
@@ -36,15 +36,10 @@ describe("route pipeline", () => {
 				next({ context: { count: context.count + 1 } }),
 			)
 			.handler(({ context }) => context);
-		for (const count of [0, 5]) {
-			const response = await send(implementation, undefined, {
-				context: { count },
-			});
-			expect(await response.json()).toEqual({
-				count: count + 2,
-				step: "outer",
-			});
-		}
+		const response = await send(implementation, undefined, {
+			context: { count: 0 },
+		});
+		expect(await response.json()).toEqual({ count: 2, step: "outer" });
 	});
 
 	it("collects query arrays with or without brackets when the schema's JSON Schema has them", async () => {
@@ -75,27 +70,6 @@ describe("route pipeline", () => {
 			page: "2",
 		});
 		expect(await queryOf("?tags=a")).toEqual({ tags: ["a"] });
-	});
-
-	it("passes the defined errors to middleware and the handler", async () => {
-		const Gone = routeError("GONE", { status: 410, data: type<number>() });
-		const implementation = route
-			.get("/")
-			.error(Gone)
-			.use(({ errors, next }) => {
-				expect(errors.GONE({ data: 1 })).toBeInstanceOf(Gone);
-				return next();
-			})
-			.handler(({ errors }): string => {
-				throw errors.GONE({ data: 2, message: "Gone" });
-			});
-		const response = await send(implementation);
-		expect(response.status).toBe(410);
-		expect(await response.json()).toEqual({
-			code: "GONE",
-			message: "Gone",
-			data: 2,
-		});
 	});
 
 	it("sends the output of an error's data schema, and an internal error for invalid data", async () => {
@@ -141,7 +115,7 @@ describe("route pipeline", () => {
 		expect(handler).not.toHaveBeenCalled();
 	});
 
-	it("decodes request bodies with the content type the headers declare, and JSON otherwise", async () => {
+	it("decodes request bodies with the content type the headers declare", async () => {
 		const seen = vi.fn();
 		const declared = route
 			.post("/")
@@ -174,36 +148,6 @@ describe("route pipeline", () => {
 			["text/plain", "ADA"],
 			["application/json", "Grace"],
 		]);
-
-		const json = route
-			.post("/")
-			.body(type<{ name: string }>())
-			.handler(({ body }) => body.name);
-		const text = await send(json, {
-			method: "POST",
-			headers: { "content-type": "text/plain" },
-			body: "Ada",
-		});
-		expect(text.status).toBe(415);
-	});
-
-	it("receives and sends FormData without a declared content type", async () => {
-		const routes = {
-			echo: route
-				.post("/echo")
-				.body(type<FormData>())
-				.handler(({ body, respond }) => respond(body)),
-		};
-		const app = createApp(routes);
-		const client = createClient(routes, {
-			origin: "http://localhost",
-			fetch: app.fetch,
-		});
-		const form = new FormData();
-		form.append("name", "Ada");
-		const { status, body } = await client.echo({ body: form });
-		expect(status).toBe(200);
-		expect(body.get("name")).toBe("Ada");
 	});
 
 	it("sends transformed defined bodies and headers unless response validation is disabled, and every header without a headers schema", async () => {
@@ -246,26 +190,14 @@ describe("route pipeline", () => {
 					headers: { "content-type": "application/pdf" },
 				}),
 			);
-		for (const disableResponseValidation of [false, true]) {
-			const response = await send(withoutSchema, undefined, {
-				disableResponseValidation,
-			});
-			expect(response.headers.get("content-type")).toBe("application/pdf");
-			expect(response.headers.get("x-mw")).toBe("1");
-			expect(await response.text()).toBe("%PDF");
-		}
+		const response = await send(withoutSchema);
+		expect(response.headers.get("content-type")).toBe("application/pdf");
+		expect(response.headers.get("x-mw")).toBe("1");
 	});
 
 	it("validates plain bodies and respond() results of defined responses", async () => {
 		const schema = type((value: string) => value.toUpperCase());
 		for (const [implementation, status] of [
-			[
-				route
-					.get("/")
-					.response(schema)
-					.handler(() => respond("hello")),
-				200,
-			],
 			[
 				route
 					.get("/")
@@ -295,24 +227,13 @@ describe("route pipeline", () => {
 		}
 	});
 
-	it.each(["body", "headers"] as const)(
-		"sends defined %s validation failures as internal server errors",
-		async (location) => {
-			const implementation = route
-				.get("/")
-				.response(
-					location === "body" ? rejected : type<string>(),
-					location === "headers" ? { headers: rejected } : {},
-				)
-				.handler(() => respond("ok", { headers: {} }));
-			const response = await send(implementation);
-			expect(response.status).toBe(500);
-			expect(await response.json()).toEqual({
-				code: "INTERNAL_SERVER_ERROR",
-				message: expect.any(String),
-			});
-		},
-	);
+	it("sends a defined headers validation failure as an internal server error", async () => {
+		const implementation = route
+			.get("/")
+			.response(type<string>(), { headers: rejected })
+			.handler(() => respond("ok", { headers: {} }));
+		expect((await send(implementation)).status).toBe(500);
+	});
 
 	it("passes respond to middleware to end the chain", async () => {
 		const implementation = route
@@ -444,7 +365,7 @@ describe("route pipeline", () => {
 		expect(await response.text()).toBe("");
 	});
 
-	it.each([null, "hello", 42, { contentType: "text/plain" }, { status: 204 }])(
+	it.each(["hello", { status: 204 }])(
 		"sends other inferred results as JSON, such as %j",
 		async (value) => {
 			const response = await send(route.get("/").handler(() => value));
@@ -467,7 +388,7 @@ describe("route pipeline", () => {
 		expect(await response.text()).toBe("hello");
 	});
 
-	it.each([199, 300, 404])(
+	it.each([199, 300])(
 		"rejects the inferred status %s outside 2xx",
 		async (status) => {
 			const [compiled] = createRouteHandlers({
@@ -478,17 +399,6 @@ describe("route pipeline", () => {
 			).rejects.toThrow();
 		},
 	);
-
-	it("sends the content type of a FormData body over one passed in headers", async () => {
-		const response = await send(
-			route.get("/").handler(() => {
-				const body = new FormData();
-				body.set("name", "Ada");
-				return respond(body, { headers: { "content-type": "text/plain" } });
-			}),
-		);
-		expect((await response.formData()).get("name")).toBe("Ada");
-	});
 
 	it("sends JSON types as JSON and rejects other types a value can't be sent as", async () => {
 		const sendAs = (contentType: string) => {

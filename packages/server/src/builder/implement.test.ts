@@ -39,19 +39,11 @@ describe("implement", () => {
 		expect(calls).toEqual(["first", "second"]);
 	});
 
-	it("should reject contracts that already contain a handler", () => {
-		const implementedRoute = implement(contract.users.get).handler(() =>
-			respond({ name: "Ada" }),
-		);
-
-		expect(() => implement(implementedRoute)).toThrow();
-	});
-
-	it("should reject contracts that already contain middleware", () => {
-		const implementedRoute = implement(contract.users.get).use(({ next }) =>
-			next(),
-		);
-
-		expect(() => implement(implementedRoute)).toThrow();
+	it("rejects contracts that already have a handler or middleware", () => {
+		const get = implement(contract.users.get);
+		expect(() =>
+			implement(get.handler(() => respond({ name: "Ada" }))),
+		).toThrow();
+		expect(() => implement(get.use(({ next }) => next()))).toThrow();
 	});
 });

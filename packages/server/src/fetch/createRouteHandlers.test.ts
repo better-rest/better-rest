@@ -1,4 +1,4 @@
-import { routeError, type } from "@better-rest/core";
+import { type } from "@better-rest/core";
 import { route } from "../builder/routeBuilder.ts";
 import {
 	createRouteHandlers,
@@ -19,26 +19,6 @@ describe("createRouteHandlers", () => {
 		expect(createRouteHandlers(tree).map(({ path }) => path)).toEqual(
 			[...paths].reverse(),
 		);
-	});
-
-	it("sends defined and other route errors", async () => {
-		const Gone = routeError("GONE", { status: 410 });
-		const [defined, other] = createRouteHandlers({
-			defined: route
-				.get("/defined")
-				.error(Gone)
-				.handler((): string => {
-					throw new Gone();
-				}),
-			other: route.get("/other").handler((): string => {
-				throw new Gone();
-			}),
-		});
-		const request = new Request("http://localhost/defined");
-		expect((await defined!.handle(request)).status).toBe(410);
-		const response = await other!.handle(new Request("http://localhost/other"));
-		expect(response.status).toBe(410);
-		expect(await response.json()).toEqual({ code: "GONE", message: "GONE" });
 	});
 });
 

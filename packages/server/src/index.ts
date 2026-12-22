@@ -86,6 +86,7 @@ export {
 	createOpenApiDocument,
 	extractContract,
 	isRouteError,
+	noBody,
 	raw,
 	RouteError,
 	routeError,

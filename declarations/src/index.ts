@@ -12,6 +12,7 @@ import {
 	implement,
 	interceptor,
 	mergeTools,
+	noBody,
 	raw,
 	route,
 	RequestValidationIssues,
@@ -46,7 +47,7 @@ export const withStatusResponse = route.get().response(schema, { status: 201 });
 export const withContentTypeResponse = route.get().response(type<string>(), {
 	headers: type<{ "content-type": "text/csv" }>(),
 });
-export const withEmptyResponse = route.get().response({ status: 204 });
+export const withEmptyResponse = route.get().response(noBody());
 export const withStreamResponse = route.get().response(sse(schema));
 export const withRawResponse = route.get().response(raw());
 export const contractRaw = contractRoute.get("/raw").response(raw());
@@ -55,7 +56,7 @@ export const withErrorCode = route.error("NOT_FOUND", { status: 404 });
 export const withMiddleware = route.use(({ next }) => next());
 export const respondingMiddleware = route
 	.response(schema)
-	.response({ status: 204 })
+	.response(noBody())
 	.use(async ({ respond, next }) =>
 		Math.random() > 0.5 ? respond(undefined, { status: 204 }) : next(),
 	);

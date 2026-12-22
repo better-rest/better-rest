@@ -1,4 +1,5 @@
 import { route } from "../contract/routeBuilder.ts";
+import { noBody } from "../contract/noBody.ts";
 import { type } from "../standard-schema/type.ts";
 import { createOpenApiDocument } from "./document.ts";
 
@@ -27,7 +28,7 @@ describe("document", () => {
 	it("documents routes without defined responses with a default placeholder", () => {
 		const inferred = {
 			"~betterrest": {
-				...route.get("/").response({ status: 204 })["~betterrest"],
+				...route.get("/").response(noBody())["~betterrest"],
 				responses: {},
 			},
 		};
@@ -45,7 +46,7 @@ describe("document", () => {
 		const contract = {
 			users: {
 				get: route.get("/users/:id").response(type<string>()),
-				remove: route.delete("/users/:id").response({ status: 204 }),
+				remove: route.delete("/users/:id").response(noBody()),
 				create: route.body(type<string>()).response(type<string>()),
 			},
 		};

@@ -121,7 +121,7 @@ type EnvelopeOf<TResult> =
 	TResult extends ResponseEnvelope<unknown, object>
 		? ResponseEnvelopeFields<TResult>
 		: TResult extends undefined | void
-			? { status: 200 }
+			? { status: 200; body: undefined }
 			: { status: 200; body: TResult };
 
 // better-rest frames SSE itself, so `text/event-stream` bodies must be streams.
@@ -141,6 +141,15 @@ type NonSuccessStatus<TEnvelope> = TEnvelope extends {
 		: never
 	: never;
 
+type NoContentWithBody<TEnvelope> = TEnvelope extends {
+	status: 204 | 205;
+	body: infer TBody;
+}
+	? [TBody] extends [undefined]
+		? never
+		: TEnvelope
+	: never;
+
 // A handler that only throws returns `never`: a route without a successful
 // response.
 type ValidImplicitResult<TResult> =
@@ -152,7 +161,9 @@ type ValidImplicitResult<TResult> =
 
 // Errors are thrown, so returned statuses are successful.
 type ValidEnvelopes<TEnvelope> = [
-	InvalidStreamEnvelope<TEnvelope> | NonSuccessStatus<TEnvelope>,
+	| InvalidStreamEnvelope<TEnvelope>
+	| NonSuccessStatus<TEnvelope>
+	| NoContentWithBody<TEnvelope>,
 ] extends [never]
 	? unknown
 	: never;

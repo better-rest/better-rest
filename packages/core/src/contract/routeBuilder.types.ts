@@ -236,6 +236,11 @@ type StatusFor<TOptions> = TOptions extends {
 	? TStatus
 	: 200;
 
+// `noBody()` responses default to 204.
+export type NoBodyOptions<TOptions> = TOptions extends { status: number }
+	? TOptions
+	: TOptions & { status: 204 };
+
 type ResponseHeadersOption<TOptions> = TOptions extends {
 	headers: infer THeaders;
 }
@@ -281,6 +286,11 @@ export type NewStatusCheck<TState extends BuilderState, TOptions> =
 					"~error": "Response statuses are from 200 to 299. Define errors with .error(), and redirects and other statuses with .response(raw()).";
 				}
 			: unknown;
+
+export type BodyStatusCheck<TOptions> =
+	StatusFor<TOptions> extends 204 | 205
+		? { "~error": "Statuses 204 and 205 have no body. Use noBody()." }
+		: unknown;
 
 type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
 

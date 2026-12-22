@@ -1,10 +1,12 @@
 import {
+	noBody,
 	raw,
 	route as contractRoute,
 	routeError,
 	type,
 	type InferClientError,
 	type InferClientResponse,
+	type InferClientStreamData,
 	type RouteError,
 } from "@better-rest/core";
 import { respond } from "../pipeline/respond.ts";
@@ -112,7 +114,7 @@ describe("routeBuilder types", () => {
 		created.handler(() => respond("ok", { status: 200 }));
 		// @ts-expect-error The defined body is a string.
 		created.handler(() => respond(1));
-		const empty = route.delete("/").response({ status: 204 });
+		const empty = route.delete("/").response(noBody());
 		empty.handler(() => {});
 	});
 
@@ -302,6 +304,11 @@ describe("implicit response inference", () => {
 		route.handler(() => respond({ message: "missing" }, { status: 404 }));
 	});
 
+	it("rejects a body on an inferred 204", () => {
+		// @ts-expect-error A 204 response has no body.
+		route.handler(() => respond({ id: "1" }, { status: 204 }));
+	});
+
 	it("infers empty bodies and response headers", () => {
 		const empty = route
 			.get("/")
@@ -328,6 +335,29 @@ describe("implicit response inference", () => {
 				readonly omitted: undefined;
 			}
 		>();
+	});
+
+	it("infers bodies that may be undefined", () => {
+		const plain = route.handler(() => (Math.random() > 0.5 ? 1 : undefined));
+		const responded = route.handler(() =>
+			Math.random() > 0.5 ? respond(1) : respond(undefined),
+		);
+		type Plain = InferClientResponse<typeof plain>["body"];
+		type Responded = InferClientResponse<typeof responded>["body"];
+		expectTypeOf<Plain>().toEqualTypeOf<1 | undefined>();
+		expectTypeOf<Responded>().toEqualTypeOf<1 | undefined>();
+		const nothing = route.response(type<void>()).handler(() => {});
+		type Nothing = InferClientResponse<typeof nothing>["body"];
+		expectTypeOf<Nothing>().toEqualTypeOf<undefined>();
+		const events = async function* () {
+			yield 1;
+		};
+		const stream = route.handler(() =>
+			Math.random() > 0.5 ? events() : undefined,
+		);
+		expectTypeOf<
+			InferClientStreamData<typeof stream>
+		>().toEqualTypeOf<number>();
 	});
 
 	it("infers content types from content-type headers as they are written", () => {
@@ -551,7 +581,7 @@ describe("middleware responses", () => {
 	it("receives respond limited to the statuses the route defines", () => {
 		const cached = route
 			.response(type<string>())
-			.response({ status: 204 })
+			.response(noBody())
 			.use(({ respond }) => {
 				if (Math.random() > 0.5) return respond(undefined, { status: 204 });
 				// @ts-expect-error The route does not define status 404.

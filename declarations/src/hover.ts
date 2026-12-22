@@ -11,6 +11,7 @@ import {
 	type InferClientResponse,
 } from "@better-rest/core";
 import {
+	noBody,
 	route,
 	routeError,
 	sse,
@@ -51,7 +52,7 @@ const router = {
 			.post("/posts")
 			.body(type<{ title: string }>())
 			.response(type<Post>(), { status: 201 })
-			.response({ status: 204 })
+			.response(noBody())
 			.handler(({ body, respond }) =>
 				respond(
 					{ id: "1", title: body.title, published: false },

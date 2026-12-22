@@ -117,7 +117,7 @@ route
 		status: 201,
 		headers: z.object({ location: z.string() }),
 	})
-	.response({ status: 202 }) // no body
+	.response(noBody(), { status: 202 })
 	.handler(({ body, respond }) => {
 		if (needsReview(body)) return respond(undefined, { status: 202 });
 		const post = createPost(body);
@@ -129,13 +129,31 @@ route
 ```
 
 - `status` defaults to `200`.
-- A response without a body takes only options: `.response()` or
-  `.response({ status: 204 })`.
 - With one defined response, the handler can return the body directly. With
   several, it can return the `200` body directly, and returns `respond()` with
   the status for the others.
 - The response sends the headers that its `headers` schema outputs, so
   `z.object()` sends only the ones it declares.
+
+### No Content Responses
+
+`.response(noBody())` defines a response without a body, such as for a delete.
+Its status defaults to `204 No Content`:
+
+```ts
+route
+	.delete("/posts/:id")
+	.response(noBody())
+	.handler(async ({ params }) => {
+		await deletePost(params.id);
+	});
+```
+
+- The handler returns nothing, and the client's `body` is `undefined`.
+- Set another status with `.response(noBody(), { status: 202 })`.
+- Next to other responses, return it with
+  `respond(undefined, { status: 204 })`.
+- Without `.response()`, a handler that returns nothing sends an empty `200`.
 
 ### Raw Responses
 
@@ -154,8 +172,8 @@ route
 - The response is sent as it is, without validation.
 - If the handler can return a `Response`, the client types the route's
   response as `status: number` and `body: unknown`. Defined errors stay typed.
-- Declare the response with `.response(raw({ description }))` to describe it in
-  [OpenAPI](/docs/openapi). A [contract](/docs/contract-first) route
+- Declare the response with `.response(raw(), { description })` to describe it
+  in [OpenAPI](/docs/openapi). A [contract](/docs/contract-first) route
   must declare it.
 
 ### Static Responses

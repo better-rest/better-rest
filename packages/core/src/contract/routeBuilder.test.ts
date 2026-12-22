@@ -1,5 +1,6 @@
 import { type } from "../standard-schema/type.ts";
 import { extractContract } from "./extract.ts";
+import { noBody } from "./noBody.ts";
 import { RouteBuilder, route } from "./routeBuilder.ts";
 import { routeError } from "./routeError.ts";
 import { sse } from "./sse.ts";
@@ -29,9 +30,14 @@ describe("routeBuilder", () => {
 	it.each([199, 300])(
 		"rejects the response status %s outside 2xx",
 		(status) => {
-			expect(() => new RouteBuilder().response({ status })).toThrow();
+			expect(() => new RouteBuilder().response(noBody(), { status })).toThrow();
 		},
 	);
+
+	it("rejects a body for a 204 response", () => {
+		const status: number = 204;
+		expect(() => new RouteBuilder().response(schema, { status })).toThrow();
+	});
 
 	it("defines errors by definition or inline and rejects conflicting codes", () => {
 		const Unauthorized = routeError("UNAUTHORIZED", { status: 401 });

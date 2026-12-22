@@ -105,10 +105,10 @@ export type InferClientStreamData<T extends ClientTypeSource> =
 						: never;
 				};
 
-type StreamDataOf<TResponse> = TResponse extends {
-	body: AsyncIterable<SseEvent<infer TData>>;
-}
-	? TData
+type StreamDataOf<TResponse> = TResponse extends { body: infer TBody }
+	? TBody extends AsyncIterable<SseEvent<infer TData>>
+		? TData
+		: never
 	: never;
 
 const STREAM_CONTENT_TYPE = "text/event-stream";

@@ -83,7 +83,9 @@ const normalizeDefinedResponse = (
 				},
 			};
 		}
-		if (!schema.body) return { status, headers, cookies };
+		if (!schema.body || value === undefined) {
+			return { status, headers, cookies };
+		}
 		// The validated headers, which are also the ones sent, select the format.
 		const contentType = contentTypeFor(value, contentTypeOf(headers));
 		return { status, headers, cookies, body: { value, contentType } };
@@ -126,6 +128,10 @@ const normalizeImplicitResponse = (
 	const cookies = envelope?.cookies;
 	// `undefined` has no JSON representation, so it is sent without a body.
 	if (body === undefined) return { status, headers, cookies };
+	// Node would send it as an empty response, and Fetch fails.
+	if (status === 204 || status === 205) {
+		throw new Error(`Inferred response status "${status}" can't have a body.`);
+	}
 	const declared = contentTypeOf(headers);
 	return {
 		status,

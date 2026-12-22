@@ -1,4 +1,4 @@
-import { respond, route, routeError, type } from "@better-rest/server";
+import { noBody, respond, route, routeError, type } from "@better-rest/server";
 import { runtimes } from "./runtimes.ts";
 
 describe.each(runtimes)("$name response conformance", ({ serve }) => {
@@ -9,8 +9,8 @@ describe.each(runtimes)("$name response conformance", ({ serve }) => {
 				.handler(() => respond(undefined, { status: 204 })),
 			declared: route
 				.delete("/declared")
-				.response({ status: 204 })
-				.handler(() => respond(undefined, { status: 204 })),
+				.response(noBody())
+				.handler(() => {}),
 		};
 		await serve(routes, {}, async (url) => {
 			for (const path of ["inferred", "declared"]) {
@@ -20,6 +20,16 @@ describe.each(runtimes)("$name response conformance", ({ serve }) => {
 				expect(response.status).toBe(204);
 				expect(await response.text()).toBe("");
 			}
+		});
+	});
+
+	it("fails instead of sending a 204 with a body", async () => {
+		const status: number = 204;
+		const invalid = route
+			.get("/invalid")
+			.handler(() => respond({ id: "1" }, { status }));
+		await serve({ invalid }, {}, async (url) => {
+			expect((await fetch(`${url}/invalid`)).status).toBe(500);
 		});
 	});
 

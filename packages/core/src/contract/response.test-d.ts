@@ -1,4 +1,5 @@
 import { route } from "./routeBuilder.ts";
+import { noBody } from "./noBody.ts";
 import { sse } from "./sse.ts";
 import { type } from "../standard-schema/type.ts";
 import type { ServerResponse } from "./response.ts";
@@ -18,7 +19,7 @@ describe("response inference", () => {
 					),
 				},
 			)
-			.response({ status: 204 })
+			.response(noBody())
 			.response(type<{ id: string }>(), { status: 201 });
 		type Server = ServerResponse<(typeof value)["~betterrest"]>;
 		expectTypeOf<Server["status"]>().toEqualTypeOf<200 | 201 | 204>();

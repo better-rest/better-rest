@@ -33,11 +33,7 @@ export interface ResponseEnvelopeBase<TBody> {
 export type ResponseEnvelopeFields<T> = Merge<
 	Omit<T, typeof respondBrand | "status" | "body"> & {
 		status: T extends { status: infer TStatus extends number } ? TStatus : 200;
-	} & (T extends { body: infer TBody }
-			? [TBody] extends [undefined]
-				? unknown
-				: { body: TBody }
-			: unknown)
+	} & (T extends { body: infer TBody } ? { body: TBody } : unknown)
 >;
 
 // A `Response` is sent as it is, so options can't apply to it.

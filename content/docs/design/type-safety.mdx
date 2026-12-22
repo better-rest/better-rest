@@ -156,7 +156,7 @@ the source, which Vitest type-checks with `vitest --typecheck`:
 
 ```ts
 it("rejects a second response for the same status", () => {
-	route.get("/").response(post).response({ status: 204 });
+	route.get("/").response(post).response(noBody());
 	// @ts-expect-error The route already defines a response for this status.
 	route.get("/").response(post).response(post);
 });

@@ -31,4 +31,6 @@ export type Json<T> = unknown extends T
 										: TKey
 								]: Json<T[TKey]>;
 							}
-						: never;
+						: T extends void
+							? undefined
+							: never;

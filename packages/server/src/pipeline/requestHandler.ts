@@ -100,11 +100,12 @@ const createRequestHandler = <TRequest extends object, TTarget, TOut>(
 	reader: RequestReader<TRequest>,
 	write: ResponseWriter<TTarget, TOut>,
 ): RequestHandler<TRequest, TTarget, TOut> => {
-	const { route, queryArrayKeys } = implementation;
+	const { route, queryArrayKeys, requestSchemas } = implementation;
 	const hasBody = route.request?.body !== undefined;
 	const hasQuery = Boolean(route.request?.query?.length);
 	const hasHeaders = Boolean(route.request?.headers?.length);
-	const validatesHeaders = hasHeaders && !options.disableRequestValidation;
+	const validatesHeaders =
+		requestSchemas?.headers !== undefined && !options.disableRequestValidation;
 
 	const handleWithBody = async (
 		request: TRequest,
@@ -116,7 +117,7 @@ const createRequestHandler = <TRequest extends object, TTarget, TOut>(
 		// are validated before the body is decoded.
 		if (validatesHeaders) {
 			routeRequest.headers = await validateRequestHeaders(
-				route,
+				requestSchemas.headers,
 				routeRequest.headers!,
 			);
 		}

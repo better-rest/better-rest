@@ -1,4 +1,3 @@
-import { route } from "@better-rest/core";
 import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import {
 	parseQuery,
@@ -42,17 +41,16 @@ describe("validation", () => {
 	});
 
 	it("merges stacked schema outputs with later keys taking precedence", async () => {
-		const definition = route.post("/")["~betterrest"];
-		const stacked = {
-			...definition,
-			request: {
+		const { body } = await validateRequestSegments(
+			{
 				body: [
 					schema(() => ({ value: { first: true, shared: 1 } })),
 					schema(async () => ({ value: { second: true, shared: 2 } })),
 				],
 			},
-		};
-		expect((await validateRequestSegments(stacked, {})).body).toEqual({
+			{},
+		);
+		expect(body).toEqual({
 			first: true,
 			second: true,
 			shared: 2,

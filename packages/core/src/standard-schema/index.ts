@@ -3,6 +3,7 @@ export type {
 	StandardSchemaV1,
 	StandardTypedV1,
 } from "./standardSchema.ts";
+export { isUncheckedSchema } from "./type.ts";
 export { validateStandardSchema } from "./standardSchemaValidator.ts";
 export {
 	queryArrayKeys,

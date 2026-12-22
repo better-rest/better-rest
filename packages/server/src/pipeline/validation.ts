@@ -1,12 +1,11 @@
-import type {
-	ResponseDefinition,
-	RouteDefinition,
-} from "@better-rest/core/contract";
+import type { ResponseDefinition } from "@better-rest/core/contract";
 import {
+	isUncheckedSchema,
 	type StandardSchemaV1,
 	validateStandardSchema,
 } from "@better-rest/core/standard-schema";
 import type { MaybePromise } from "@better-rest/core/utils";
+import type { RequestSchemas } from "../routing/match.ts";
 import { isSseServerEvent } from "./sse.ts";
 import {
 	BadRequest,
@@ -26,8 +25,6 @@ export type RequestSegments = {
 type SegmentValidationResult = StandardSchemaV1.Result<unknown>;
 
 const noIssues: readonly StandardSchemaV1.Issue[] = [];
-
-const skippedSegment: SegmentValidationResult = { value: undefined };
 
 const noArrayKeys: ReadonlySet<string> = new Set();
 
@@ -107,11 +104,6 @@ export function parseQuery(
 	return data;
 }
 
-const hasSchemas = (
-	schemas: readonly StandardSchemaV1[] | undefined,
-): schemas is readonly StandardSchemaV1[] =>
-	schemas !== undefined && schemas.length > 0;
-
 const validateStackedRequestSegment = (
 	schemas: readonly StandardSchemaV1[],
 	input: unknown,
@@ -137,36 +129,36 @@ const validateStackedRequestSegment = (
 };
 
 const validateRequestSegment = (
-	schemas: readonly StandardSchemaV1[] | undefined,
+	schemas: RequestSchemas[keyof RequestSchemas],
 	input: unknown,
-): MaybePromise<SegmentValidationResult> => {
-	if (!hasSchemas(schemas)) return skippedSegment;
+): MaybePromise<SegmentValidationResult> | undefined => {
+	if (!schemas) return undefined;
 	return schemas.length > 1
 		? validateStackedRequestSegment(schemas, input)
-		: validateStandardSchema(schemas[0]!, input);
+		: validateStandardSchema(schemas[0], input);
 };
 
 // A segment without a result keeps its value.
 const applyValidated = (
 	segments: RequestSegments,
-	body: SegmentValidationResult,
-	query: SegmentValidationResult,
+	body: SegmentValidationResult | undefined,
+	query: SegmentValidationResult | undefined,
 	params: SegmentValidationResult | undefined,
 	headers: SegmentValidationResult | undefined,
 ): RequestSegments => {
-	if (body.issues || query.issues || params?.issues || headers?.issues) {
+	if (body?.issues || query?.issues || params?.issues || headers?.issues) {
 		throw new BadRequest({
 			message: validationFailed,
 			cause: new RequestValidationIssues({
-				body: body.issues ?? noIssues,
-				query: query.issues ?? noIssues,
+				body: body?.issues ?? noIssues,
+				query: query?.issues ?? noIssues,
 				params: params?.issues ?? noIssues,
 				headers: headers?.issues ?? noIssues,
 			}),
 		});
 	}
-	segments.body = body.value;
-	segments.query = query.value as RequestSegments["query"];
+	if (body) segments.body = body.value;
+	if (query) segments.query = query.value as RequestSegments["query"];
 	if (params) segments.params = params.value;
 	if (headers) segments.headers = headers.value as RequestSegments["headers"];
 	return segments;
@@ -174,10 +166,11 @@ const applyValidated = (
 
 // Runs before the body is decoded, since the headers declare its content type.
 export async function validateRequestHeaders(
-	route: RouteDefinition,
+	schemas: RequestSchemas["headers"],
 	headers: Record<string, string | undefined>,
 ): Promise<RequestSegments["headers"]> {
-	const result = await validateRequestSegment(route.request?.headers, headers);
+	const result = await validateRequestSegment(schemas, headers);
+	if (!result) return headers;
 	if (!result.issues) return result.value as RequestSegments["headers"];
 	throw new BadRequest({
 		message: validationFailed,
@@ -192,20 +185,16 @@ export async function validateRequestHeaders(
 
 // Replaces the segments with their validated values, in the object it's given.
 export function validateRequestSegments(
-	route: RouteDefinition,
+	schemas: RequestSchemas,
 	segments: RequestSegments,
 	headersValidated = false,
 ): MaybePromise<RequestSegments> {
-	const schemas = route.request;
-	const body = validateRequestSegment(schemas?.body, segments.body);
-	const query = validateRequestSegment(schemas?.query, segments.query);
-	// Params of dynamic path segments without a schema are passed as strings.
-	const params = hasSchemas(schemas?.params)
-		? validateRequestSegment(schemas.params, segments.params)
-		: undefined;
+	const body = validateRequestSegment(schemas.body, segments.body);
+	const query = validateRequestSegment(schemas.query, segments.query);
+	const params = validateRequestSegment(schemas.params, segments.params);
 	const headers = headersValidated
 		? undefined
-		: validateRequestSegment(schemas?.headers, segments.headers);
+		: validateRequestSegment(schemas.headers, segments.headers);
 	if (
 		body instanceof Promise ||
 		query instanceof Promise ||
@@ -249,9 +238,11 @@ export const validateResponse = (
 	body: unknown,
 ): MaybePromise<ResponseParts> => {
 	const headersResult =
-		schema.headers && validateStandardSchema(schema.headers, headers ?? {});
+		schema.headers && !isUncheckedSchema(schema.headers)
+			? validateStandardSchema(schema.headers, headers ?? {})
+			: undefined;
 	const bodyResult =
-		schema.body && !schema.sse
+		schema.body && !schema.sse && !isUncheckedSchema(schema.body)
 			? validateStandardSchema(schema.body, body)
 			: undefined;
 	if (headersResult instanceof Promise || bodyResult instanceof Promise) {

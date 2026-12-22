@@ -67,17 +67,16 @@ const callRoute = async (
 	input: { context?: object } | undefined,
 ) => {
 	const implementation = toRuntimeImplementation(route["~betterrest"]);
-	// Over HTTP, a defined query and headers are at least `{}`.
-	const {
-		context,
-		query = {},
-		headers = {},
-		...segments
-	} = (input ?? {}) as RequestSegments & { context?: object };
+	const { request } = implementation.route;
+	const { context, params, body, query, headers } = (input ??
+		{}) as RequestSegments & { context?: object };
 	const result = await executeRoute(implementation, {
-		...segments,
-		query,
-		headers,
+		params,
+		// As over HTTP, the handler receives only what the route defines, and a
+		// defined query and headers are at least `{}`.
+		body: request?.body && body,
+		query: request?.query && (query ?? {}),
+		headers: request?.headers && (headers ?? {}),
 		context,
 	});
 	// A returned `Response` is received as the fetch client receives it.

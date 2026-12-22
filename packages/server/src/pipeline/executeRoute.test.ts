@@ -72,6 +72,27 @@ describe("route pipeline", () => {
 		expect(await queryOf("?tags=a")).toEqual({ tags: ["a"] });
 	});
 
+	it("keeps the fields only type() declares when it is stacked with a schema", async () => {
+		const page: StandardSchemaV1<{ page: string }, { page: number }> = {
+			"~standard": {
+				version: 1,
+				vendor: "test",
+				validate: (value) => ({
+					value: { page: Number((value as { page: string }).page) },
+				}),
+			},
+		};
+		const implementation = route
+			.query(type<{ tag: string }>())
+			.get("/")
+			.query(page)
+			.handler(({ query }) => query);
+		const response = await createApp({ route: implementation }).fetch(
+			new Request("http://localhost/?tag=a&page=2"),
+		);
+		expect(await response.json()).toEqual({ tag: "a", page: 2 });
+	});
+
 	it("sends the output of an error's data schema, and an internal error for invalid data", async () => {
 		const Gone = routeError("GONE", {
 			status: 410,

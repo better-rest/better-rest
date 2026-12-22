@@ -7,6 +7,7 @@ import type {
 	ResponseDefinition,
 	RouteDefinition,
 } from "@better-rest/core/contract";
+import { isUncheckedSchema } from "@better-rest/core/standard-schema";
 import type { RuntimeRouteHandler } from "../builder/routeBuilder.types.ts";
 import type { RuntimeImplementation } from "../routing/match.ts";
 import {
@@ -74,9 +75,10 @@ const normalizeDefinedResponse = (
 				cookies,
 				body: {
 					// A stream is validated as it's read.
-					stream: disableResponseValidation
-						? stream
-						: validateResponseStreamChunks(stream, schema.sse),
+					stream:
+						disableResponseValidation || isUncheckedSchema(schema.sse)
+							? stream
+							: validateResponseStreamChunks(stream, schema.sse),
 					sse: { ...sse, ...envelope?.sse },
 				},
 			};
@@ -214,12 +216,13 @@ export const executeRoute = (
 	options: CreateRouteHandlersOptions = {},
 	headersValidated = false,
 ): MaybePromise<RouteResult | Response> => {
-	if (options.disableRequestValidation) {
+	const { requestSchemas } = implementation;
+	if (!requestSchemas || options.disableRequestValidation) {
 		return runHandler(implementation, request, options);
 	}
 	// Replaces the segments in `request` with their validated values.
 	const validated = validateRequestSegments(
-		implementation.route,
+		requestSchemas,
 		request,
 		headersValidated,
 	);

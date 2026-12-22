@@ -89,4 +89,6 @@ const get = route.get("/posts/:id").response(type<Post>());
 ```
 
 - The handler is still type-checked against `Post`.
+- The server skips a `type<T>()` without a function, so it costs nothing per
+  request or stream event.
 - OpenAPI documents the response as `{}`, since `type<T>()` has no JSON Schema.

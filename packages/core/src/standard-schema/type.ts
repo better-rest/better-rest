@@ -3,6 +3,14 @@ import type { StandardSchemaV1 } from "./standardSchema.ts";
 
 const UNCHECKED_SCHEMA_VENDOR = "better-rest";
 
+// Shared by every `type<T>()`, so servers can recognize it and skip it.
+const accept = <T>(value: unknown): StandardSchemaV1.Result<T> => ({
+	value: value as T,
+});
+
+export const isUncheckedSchema = (schema: StandardSchemaV1): boolean =>
+	schema["~standard"].validate === accept;
+
 type TypeMapper = (input: never) => unknown;
 
 /**
@@ -29,7 +37,7 @@ export function type<TInput, TOutput = TInput>(
 			// schema, which must be synchronous.
 			validate:
 				map === undefined
-					? (value) => ({ value: value as TOutput })
+					? accept
 					: (value) => {
 							const mapped = map(value as TInput);
 							return mapped instanceof Promise

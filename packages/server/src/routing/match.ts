@@ -8,7 +8,11 @@ import {
 	type RouteDefinition,
 } from "@better-rest/core/contract";
 import type { RouteError } from "@better-rest/core";
-import { queryArrayKeys } from "@better-rest/core/standard-schema";
+import {
+	isUncheckedSchema,
+	queryArrayKeys,
+	type StandardSchemaV1,
+} from "@better-rest/core/standard-schema";
 import type { RuntimeRouteHandler } from "../builder/routeBuilder.types.ts";
 import { readRequestPathname, stripMountPath } from "./requestUrl.ts";
 
@@ -27,6 +31,13 @@ const compareRouteOrder = (left: string, right: string) => {
 	return leftKey < rightKey ? -1 : leftKey > rightKey ? 1 : 0;
 };
 
+export type RequestSchemas = Partial<
+	Record<
+		"body" | "query" | "params" | "headers",
+		readonly [StandardSchemaV1, ...StandardSchemaV1[]]
+	>
+>;
+
 export type RuntimeImplementation = {
 	route: RouteDefinition & { path: string };
 	handler: (...args: never[]) => unknown;
@@ -35,6 +46,8 @@ export type RuntimeImplementation = {
 	defaultStatus: number | undefined;
 	errorFactories: Readonly<Record<string, (options?: unknown) => RouteError>>;
 	queryArrayKeys: ReadonlySet<string>;
+	// Only the segments to validate, or `undefined` when there are none.
+	requestSchemas: RequestSchemas | undefined;
 };
 
 // By default, the routes may require any initial context.
@@ -80,6 +93,17 @@ const createErrorFactories = (
 		]),
 	);
 
+// Leaves out the segments that only `type<T>()` describes. One stacked with other
+// schemas stays, since it adds the whole input to the merged output.
+const requestSchemasOf = (
+	request: RouteDefinition["request"] = {},
+): RequestSchemas | undefined => {
+	const checked = Object.entries(request).filter(
+		([, schemas]) => !schemas.every(isUncheckedSchema),
+	);
+	return checked.length > 0 ? Object.fromEntries(checked) : undefined;
+};
+
 export function toRuntimeImplementation(
 	definition: ImplementedRoute["~betterrest"],
 ): RuntimeImplementation {
@@ -102,6 +126,7 @@ export function toRuntimeImplementation(
 		defaultStatus: firstStatus === undefined ? undefined : Number(firstStatus),
 		errorFactories: createErrorFactories(route.errors),
 		queryArrayKeys: queryArrayKeys(route.request?.query),
+		requestSchemas: requestSchemasOf(route.request),
 	};
 }
 

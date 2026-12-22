@@ -150,12 +150,14 @@ describe("routeBuilder types", () => {
 		routeError("LIMITED", { status: 429, headers: type<Uppercase>() });
 	});
 
-	it("rejects prefixes that end with a slash", () => {
+	it("rejects prefixes and paths that end with a slash", () => {
 		route.prefix("/api");
 		route.prefix("/tenants/:tenant");
 		// @ts-expect-error The slash would double where the prefix is joined.
 		route.prefix("/api/");
 		// @ts-expect-error The slash would double where the prefix is joined.
 		route.prefix("/");
+		// @ts-expect-error The client would request the slash, which no route has.
+		route.get("/posts/");
 	});
 });

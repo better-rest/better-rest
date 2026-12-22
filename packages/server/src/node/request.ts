@@ -23,6 +23,11 @@ const emptyBuffer = Buffer.alloc(0);
 
 const readBuffer = (request: IncomingMessage) =>
 	new Promise<Buffer>((resolve, reject) => {
+		// A client that has left ended the request, which emits nothing more.
+		if (request.destroyed) {
+			reject(request.errored ?? new Error("The client disconnected."));
+			return;
+		}
 		const chunks: Buffer[] = [];
 		request.on("data", (chunk: Buffer) => chunks.push(chunk));
 		request.once("end", () =>

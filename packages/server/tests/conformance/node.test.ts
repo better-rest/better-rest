@@ -1,6 +1,6 @@
 import { route, type } from "@better-rest/server";
 import * as node from "@better-rest/server/node";
-import { withHttpServer } from "./runtimes.ts";
+import { postJson, withHttpServer } from "./runtimes.ts";
 
 describe("node routes", () => {
 	it("matches the full request target when a router strips the mount path", async () => {
@@ -39,5 +39,24 @@ describe("node routes", () => {
 		// Params of another route, such as a wildcard mount, are not used.
 		await attached({}, "raw");
 		await attached(undefined, "raw");
+	});
+
+	it("settles when the client left before the body is read", async () => {
+		const [create] = node.createRouteHandlers({
+			create: route
+				.post("/")
+				.body(type<unknown>())
+				.handler(() => "ok"),
+		});
+		let handled: Promise<void> | undefined;
+		await withHttpServer(
+			(req, res) => {
+				handled = new Promise((resolve) =>
+					req.destroy().once("close", resolve),
+				).then(() => create!.handle(req, res));
+			},
+			(url) => expect(postJson(url, {})).rejects.toThrow(),
+		);
+		await handled;
 	});
 });

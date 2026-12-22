@@ -330,6 +330,17 @@ describe("implicit response inference", () => {
 		>();
 	});
 
+	it("infers bodies that may be undefined", () => {
+		const plain = route.handler(() => (Math.random() > 0.5 ? 1 : undefined));
+		const responded = route.handler(() =>
+			Math.random() > 0.5 ? respond(1) : respond(undefined),
+		);
+		type Plain = InferClientResponse<typeof plain>["body"];
+		type Responded = InferClientResponse<typeof responded>["body"];
+		expectTypeOf<Plain>().toEqualTypeOf<1 | undefined>();
+		expectTypeOf<Responded>().toEqualTypeOf<1 | undefined>();
+	});
+
 	it("infers content types from content-type headers as they are written", () => {
 		const csv = route.get("/").handler(() =>
 			respond("a", {

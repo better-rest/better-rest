@@ -121,7 +121,7 @@ type EnvelopeOf<TResult> =
 	TResult extends ResponseEnvelope<unknown, object>
 		? ResponseEnvelopeFields<TResult>
 		: TResult extends undefined | void
-			? { status: 200 }
+			? { status: 200; body: undefined }
 			: { status: 200; body: TResult };
 
 // better-rest frames SSE itself, so `text/event-stream` bodies must be streams.

@@ -16,7 +16,7 @@ type OpenApiPathItem = Partial<
 /** An OpenAPI document. */
 export type OpenApiDocument = {
 	/** The OpenAPI version. */
-	openapi: string;
+	openapi: `3.${0 | 1 | 2}.${number}`;
 	/** The URI of the document itself. */
 	$self?: string;
 	/** The default JSON Schema dialect of the document's schemas. */
@@ -95,6 +95,7 @@ export function createOpenApiDocument(
 
 	// OpenAPI 3.1 and later use JSON Schema 2020-12.
 	const operationOptions = {
+		openapi,
 		schemaConverter: withStandardJsonSchema(
 			schemaConverter,
 			openapi.startsWith("3.0") ? "openapi-3.0" : "draft-2020-12",

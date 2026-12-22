@@ -18,8 +18,8 @@ const document = createOpenApiDocument(router, {
 contract.
 
 :::warning
-The document is a best-effort conversion, written for OpenAPI 3.2. Check it
-with the tools you use it with.
+The document is a best-effort conversion. Check it with the tools you use it
+with.
 :::
 
 ## What's Documented
@@ -163,8 +163,8 @@ type CreateOpenApiDocumentOptions = {
 		routePath: readonly string[];
 		operation: OpenApiOperation;
 	}) => OpenApiOperation;
-	/** Defaults to `3.2.1`. */
-	openapi?: string;
+	/** Defaults to `3.2.1`. Before 3.2, a stream's events aren't described. */
+	openapi?: `3.${0 | 1 | 2}.${number}`;
 	/** `title` defaults to `"API"` and `version` to `"0.0.0"`. */
 	info?: { title?: string; version?: string; description?: string };
 	servers?: Array<{ url: string; description?: string }>;

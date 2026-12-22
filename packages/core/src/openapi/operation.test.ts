@@ -88,7 +88,7 @@ describe("operation", () => {
 		const body = (code: string, extra = {}) => ({
 			type: "object",
 			properties: {
-				code: { const: code },
+				code: { type: "string", enum: [code] },
 				message: { type: "string" },
 				...extra,
 			},
@@ -265,6 +265,20 @@ describe("operation", () => {
 			},
 		});
 	});
+
+	it.each(["3.0.4", "3.1.2"] as const)(
+		"documents responses and streams with what OpenAPI %s supports",
+		(openapi) => {
+			const events = route
+				.get("/")
+				.response(sse(type<string>()))
+				.response({ status: 204 });
+			expect(operationOf(events, { openapi }).responses).toEqual({
+				200: { description: "", content: { "text/event-stream": {} } },
+				204: { description: "" },
+			});
+		},
+	);
 
 	it("defaults the operation id to the key path and passes the operation and path into the hook", () => {
 		const list = route

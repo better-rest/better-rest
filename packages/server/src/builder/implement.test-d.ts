@@ -1,4 +1,4 @@
-import { raw, route, type } from "@better-rest/core";
+import { noBody, raw, route, type } from "@better-rest/core";
 import type { DefaultContext, ExtendContext } from "./context.ts";
 import { implement } from "./implement.ts";
 import { respond } from "../pipeline/respond.ts";
@@ -106,7 +106,7 @@ describe("implement types", () => {
 	it("offers handler() on contract routes with responses and static() on those without request input or middleware", () => {
 		const api = {
 			health: route.get("/health").response(type<{ ok: boolean }>()),
-			empty: route.delete("/session").response({ status: 204 }),
+			empty: route.delete("/session").response(noBody()),
 			file: route.get("/file").response(raw()),
 			inferred: route.get("/inferred"),
 			users: contract.users,

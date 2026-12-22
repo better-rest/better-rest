@@ -87,7 +87,7 @@ const remove = route
 	.delete("/posts/:id")
 	.params(z.object({ id: z.string() }))
 	.openAPI({ summary: "Delete a post", tags: ["Posts"] })
-	.response({ status: 204, description: "Post deleted." })
+	.response(noBody(), { description: "Post deleted." })
 	.error("POST_NOT_FOUND", { status: 404, description: "No post has this id." })
 	.handler(({ params }) => deletePost(params.id));
 ```

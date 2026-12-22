@@ -1,4 +1,4 @@
-import { respond, route, routeError, type } from "@better-rest/server";
+import { noBody, respond, route, routeError, type } from "@better-rest/server";
 import { runtimes } from "./runtimes.ts";
 
 describe.each(runtimes)("$name response conformance", ({ serve }) => {
@@ -9,8 +9,8 @@ describe.each(runtimes)("$name response conformance", ({ serve }) => {
 				.handler(() => respond(undefined, { status: 204 })),
 			declared: route
 				.delete("/declared")
-				.response({ status: 204 })
-				.handler(() => respond(undefined, { status: 204 })),
+				.response(noBody())
+				.handler(() => {}),
 		};
 		await serve(routes, {}, async (url) => {
 			for (const path of ["inferred", "declared"]) {

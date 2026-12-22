@@ -1,4 +1,5 @@
 import { route } from "../contract/routeBuilder.ts";
+import { noBody } from "../contract/noBody.ts";
 import { type RouteError, routeError } from "../contract/routeError.ts";
 import { type } from "../standard-schema/type.ts";
 import { raw } from "../contract/raw.ts";
@@ -39,7 +40,7 @@ describe("client response inference", () => {
 					})),
 				},
 			)
-			.response({ status: 204 });
+			.response(noBody());
 		type Client = InferClientResponse<typeof value>;
 		expectTypeOf<Client["status"]>().toEqualTypeOf<200 | 204>();
 		expectTypeOf<Extract<Client, { status: 200 }>["body"]>().toEqualTypeOf<

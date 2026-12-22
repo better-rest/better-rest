@@ -236,6 +236,11 @@ type StatusFor<TOptions> = TOptions extends {
 	? TStatus
 	: 200;
 
+// `noBody()` responses default to 204.
+export type NoBodyOptions<TOptions> = TOptions extends { status: number }
+	? TOptions
+	: TOptions & { status: 204 };
+
 type ResponseHeadersOption<TOptions> = TOptions extends {
 	headers: infer THeaders;
 }

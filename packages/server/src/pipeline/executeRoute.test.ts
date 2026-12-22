@@ -1,4 +1,4 @@
-import { routeError, sse, type } from "@better-rest/core";
+import { noBody, routeError, sse, type } from "@better-rest/core";
 import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import { route } from "../builder/routeBuilder.ts";
 import type { RuntimeImplementationTree } from "../routing/match.ts";
@@ -261,7 +261,7 @@ describe("route pipeline", () => {
 			.get("/")
 			.headers(type<{ "if-none-match"?: string }>())
 			.response(type<string>())
-			.response({ status: 204 })
+			.response(noBody())
 			.use(async ({ headers, respond, next }) =>
 				headers["if-none-match"] === "v1"
 					? respond(undefined, { status: 204 })

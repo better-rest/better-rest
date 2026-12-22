@@ -1,5 +1,6 @@
 import type { Contract } from "../contract/contract.ts";
 import { route } from "../contract/routeBuilder.ts";
+import { noBody } from "../contract/noBody.ts";
 import { raw } from "../contract/raw.ts";
 import { sse } from "../contract/sse.ts";
 import { type } from "../standard-schema/type.ts";
@@ -231,9 +232,9 @@ describe("operation", () => {
 	});
 
 	it("omits content and descriptions a response doesn't have, and documents each event of a stream", () => {
-		expect(
-			operationOf(route.get("/").response({ status: 204 })).responses,
-		).toEqual({ 204: {} });
+		expect(operationOf(route.get("/").response(noBody())).responses).toEqual({
+			204: {},
+		});
 		expect(
 			operationOf(
 				route
@@ -272,7 +273,7 @@ describe("operation", () => {
 			const events = route
 				.get("/")
 				.response(sse(type<string>()))
-				.response({ status: 204 });
+				.response(noBody());
 			expect(operationOf(events, { openapi }).responses).toEqual({
 				200: { description: "", content: { "text/event-stream": {} } },
 				204: { description: "" },
@@ -284,7 +285,7 @@ describe("operation", () => {
 		const list = route
 			.get("/users")
 			.query(type<{ q: string }>())
-			.response({ status: 204 });
+			.response(noBody());
 		const transformOperation = vi.fn(({ operation }) => ({
 			...operation,
 			operationId: "listUsers",
@@ -378,7 +379,7 @@ describe("operation", () => {
 		const search = route
 			.get("/")
 			.query(withJsonSchema<{ q: string }>(convert))
-			.response({ status: 204 });
+			.response(noBody());
 		const expected = [
 			{ name: "q", in: "query", required: true, schema: { type: "string" } },
 		];
@@ -399,7 +400,7 @@ describe("operation", () => {
 					throw new Error("Transforms cannot be represented in JSON Schema");
 				}),
 			)
-			.response({ status: 204 });
+			.response(noBody());
 		expect(operationOf(create).requestBody?.content).toEqual({
 			"application/json": { schema: {} },
 			"multipart/form-data": { schema: {} },

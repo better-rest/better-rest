@@ -1,4 +1,5 @@
 import { route } from "../contract/routeBuilder.ts";
+import { noBody } from "../contract/noBody.ts";
 import { type } from "../standard-schema/type.ts";
 import { routeError } from "../contract/routeError.ts";
 import { sse } from "../contract/sse.ts";
@@ -15,12 +16,12 @@ import type { ExtraHeaders } from "../contract/request.ts";
 
 describe("createClient types", () => {
 	it("allows empty requests and optional or guaranteed segmented headers", () => {
-		const empty = createClient(route.get("/").response({ status: 204 }));
+		const empty = createClient(route.get("/").response(noBody()));
 		empty();
 		const contract = route
 			.get("/")
 			.headers(type<{ token: string; optional?: string }>())
-			.response({ status: 204 });
+			.response(noBody());
 		const literal = createClient(contract, {
 			headers: { token: "value" },
 		});
@@ -55,7 +56,7 @@ describe("createClient types", () => {
 		const get = route
 			.get("/")
 			.headers(type<{ authorization: string; "x-tenant"?: string }>())
-			.response({ status: 204 });
+			.response(noBody());
 		const client = createClient({ get, health: route.get("/health") });
 		client.get({ headers: { authorization: "token", "x-trace-id": 1 } });
 		client.health({ headers: { "x-trace-id": "trace" } });

@@ -1,6 +1,7 @@
 import {
 	createClient,
 	isRouteError,
+	noBody,
 	route,
 	routeError,
 	type,
@@ -24,7 +25,7 @@ const get = route
 	.error(
 		routeError("NOT_FOUND", { status: 404, data: type<{ id: string }>() }),
 	);
-const empty = route.get("/health").response({ status: 204 });
+const empty = route.get("/health").response(noBody());
 type GetResponse = InferClientResponse<typeof get>;
 const queryUtils = createTanstackQueryUtils(
 	createClient({ get, empty }, { origin: "https://example.test" }),

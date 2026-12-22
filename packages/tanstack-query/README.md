@@ -21,6 +21,7 @@ and [llms.txt](https://better-rest.vercel.app/llms.txt) lists it for agents.
 - [Request Validation](#request-validation)
 - [Status, Headers and Cookies](#status-headers-and-cookies)
 - [Defined Responses](#defined-responses)
+  - [No Content Responses](#no-content-responses)
 - [Raw and Static Responses](#raw-and-static-responses)
 - [HTTP Behavior](#http-behavior)
 - [Errors](#errors)
@@ -181,6 +182,21 @@ const create = route
 	.handler(({ body, respond }) =>
 		respond({ id: crypto.randomUUID(), ...body }, { status: 201 }),
 	);
+```
+
+### No Content Responses
+
+Define a response without a body with `noBody()`. The status defaults to `204`.
+
+[No Content Responses](https://better-rest.vercel.app/docs/route-builder#no-content-responses)
+
+```ts
+import { noBody, route } from "@better-rest/server";
+
+const remove = route
+	.delete("/posts/:id")
+	.response(noBody())
+	.handler(({ params }) => console.log(`Deleted ${params.id}`));
 ```
 
 ## Raw and Static Responses

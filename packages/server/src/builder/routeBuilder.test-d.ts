@@ -1,4 +1,5 @@
 import {
+	noBody,
 	raw,
 	route as contractRoute,
 	routeError,
@@ -113,7 +114,7 @@ describe("routeBuilder types", () => {
 		created.handler(() => respond("ok", { status: 200 }));
 		// @ts-expect-error The defined body is a string.
 		created.handler(() => respond(1));
-		const empty = route.delete("/").response({ status: 204 });
+		const empty = route.delete("/").response(noBody());
 		empty.handler(() => {});
 	});
 
@@ -572,7 +573,7 @@ describe("middleware responses", () => {
 	it("receives respond limited to the statuses the route defines", () => {
 		const cached = route
 			.response(type<string>())
-			.response({ status: 204 })
+			.response(noBody())
 			.use(({ respond }) => {
 				if (Math.random() > 0.5) return respond(undefined, { status: 204 });
 				// @ts-expect-error The route does not define status 404.

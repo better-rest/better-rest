@@ -16,6 +16,7 @@ import type {
 	RouteDefinition,
 } from "./routeDefinition.ts";
 import type { RecordSchema } from "./request.ts";
+import { isNoBodyResponse, type NoBodyResponse } from "./noBody.ts";
 import { isRawResponse, type RawResponse } from "./raw.ts";
 import type { ResponseDefinition, ResponseOptions } from "./response.ts";
 import { isSseResponse, sseSchema, type SseResponse } from "./sse.ts";
@@ -35,6 +36,7 @@ import type {
 	DefaultMethod,
 	ErrorStatusCheck,
 	NextState,
+	NoBodyOptions,
 	RawResponseCheck,
 	RootBuilderState,
 	WithBody,
@@ -50,11 +52,6 @@ import type {
 } from "./routeBuilder.types.ts";
 
 type RouteBuilderState = Partial<RouteDefinition>;
-
-const isStandardSchema = (value: unknown): value is StandardSchemaV1 =>
-	(typeof value === "object" || typeof value === "function") &&
-	value !== null &&
-	"~standard" in value;
 
 const appendSchema = <TSchema extends StandardSchemaV1>(
 	schemas: readonly TSchema[] | undefined,
@@ -345,39 +342,39 @@ export class RouteBuilder<
 	): [TSchema] extends [unknown]
 		? BuilderFor<TKind, WithResponse<TState, { sse: TSchema }, TOptions>>
 		: never;
-	/** Defines a successful response without a body. The status defaults to 200. @see {@link https://better-rest.vercel.app/docs/route-builder#defined-responses} */
-	response<const TOptions extends ResponseOptions | undefined = undefined>(
-		options?: TOptions &
-			LowercaseHeadersOptionCheck<TOptions> &
+	/** Defines a successful response without a body with `noBody()`. The status defaults to 204. @see {@link https://better-rest.vercel.app/docs/route-builder#no-content-responses} */
+	response<const TOptions extends ResponseOptions = EmptyObject>(
+		noBody: NoBodyResponse &
 			AfterRawResponseCheck<TState> &
-			NewStatusCheck<TState, TOptions>,
+			NewStatusCheck<TState, NoBodyOptions<TOptions>>,
+		options?: TOptions & LowercaseHeadersOptionCheck<TOptions>,
 	): [TOptions] extends [unknown]
-		? BuilderFor<TKind, WithResponse<TState, EmptyObject, TOptions>>
+		? BuilderFor<
+				TKind,
+				WithResponse<TState, EmptyObject, NoBodyOptions<TOptions>>
+			>
 		: never;
 	/** Declares that the handler returns a Fetch `Response`, which is sent as it is. @see {@link https://better-rest.vercel.app/docs/route-builder#raw-responses} */
 	response(
 		raw: RawResponse & RawResponseCheck<TState>,
 	): BuilderFor<TKind, WithRawResponse<TState>>;
 	response(
-		bodyOrOptions?:
-			| StandardSchemaV1
-			| SseResponse
-			| ResponseOptions
-			| RawResponse,
-		options?: ResponseOptions,
+		body: StandardSchemaV1 | SseResponse | NoBodyResponse | RawResponse,
+		options: ResponseOptions = {},
 	): never {
 		const state = defaultRouteState(this["~betterrest"]);
-		if (isRawResponse(bodyOrOptions)) {
-			return this.clone({ ...state, raw: bodyOrOptions });
+		if (isRawResponse(body)) return this.clone({ ...state, raw: body });
+		if (isNoBodyResponse(body)) {
+			const { status = 204, ...definition } = options;
+			return this.clone(addResponse(state, status, definition));
 		}
-		const body = isSseResponse(bodyOrOptions)
-			? { sse: sseSchema(bodyOrOptions) }
-			: isStandardSchema(bodyOrOptions)
-				? { body: bodyOrOptions }
-				: undefined;
-		const { status = 200, ...definition } =
-			(body ? options : (bodyOrOptions as ResponseOptions | undefined)) ?? {};
-		return this.clone(addResponse(state, status, { ...definition, ...body }));
+		const { status = 200, ...definition } = options;
+		return this.clone(
+			addResponse(state, status, {
+				...definition,
+				...(isSseResponse(body) ? { sse: sseSchema(body) } : { body }),
+			}),
+		);
 	}
 
 	/** Adds an error defined with `routeError`. @see {@link https://better-rest.vercel.app/docs/errors#define-and-throw} */

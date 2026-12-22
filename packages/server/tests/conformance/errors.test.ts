@@ -1,4 +1,5 @@
 import {
+	noBody,
 	respond,
 	route,
 	RouteError,
@@ -14,7 +15,7 @@ describe.each(runtimes)("$name error conformance", ({ serve }) => {
 			request: route
 				.post("/invalid-request")
 				.body(invalid)
-				.response({ status: 204 })
+				.response(noBody())
 				.handler(() => respond(undefined, { status: 204 })),
 			response: route
 				.get("/invalid-response")

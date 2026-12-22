@@ -1,6 +1,7 @@
 import type { StandardSchemaV1 } from "../standard-schema/index.ts";
 import { type } from "../standard-schema/type.ts";
 import { route } from "./routeBuilder.ts";
+import { noBody } from "./noBody.ts";
 import { raw } from "./raw.ts";
 import { sse } from "./sse.ts";
 import { routeError } from "./routeError.ts";
@@ -54,15 +55,16 @@ describe("routeBuilder types", () => {
 		value.meta({ scope: "read" });
 	});
 
-	it("defaults response statuses to 200 and reads them from options", () => {
+	it("defaults response statuses to 200, or 204 without a body, and reads them from options", () => {
 		const value = route
 			.get("/")
 			.response(type<string>())
-			.response({ status: 204 })
+			.response(noBody(), { status: 202 })
+			.response(noBody(), { description: "Empty" })
 			.response(sse(type<number>()), { status: 206 });
 		expectTypeOf<
 			keyof (typeof value)["~betterrest"]["responses"]
-		>().toEqualTypeOf<200 | 204 | 206>();
+		>().toEqualTypeOf<200 | 202 | 204 | 206>();
 	});
 
 	it("accumulates defined errors by code and keeps methods selectable", () => {
@@ -88,7 +90,7 @@ describe("routeBuilder types", () => {
 
 	it("rejects a second response for the same status", () => {
 		const post = type<{ id: string }>();
-		route.get("/").response(post).response({ status: 204 });
+		route.get("/").response(post).response(noBody());
 		// @ts-expect-error The route already defines a response for this status.
 		route.get("/").response(post).response(post);
 		const created = route.get("/").response(post, { status: 201 });
@@ -105,7 +107,7 @@ describe("routeBuilder types", () => {
 		// @ts-expect-error Errors use .error(), and other statuses raw().
 		route.get("/").response(post, { status: 404 });
 		// @ts-expect-error Errors use .error(), and other statuses raw().
-		route.get("/").response({ status: 302 });
+		route.get("/").response(noBody(), { status: 302 });
 	});
 
 	it("accepts params, query and headers schemas with any object input", () => {

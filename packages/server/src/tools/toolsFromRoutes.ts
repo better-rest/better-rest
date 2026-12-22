@@ -150,8 +150,9 @@ export type AgentTool<TContext extends object = EmptyObject> = {
  */
 export type CreateToolsFromRoutesOptions = {
 	/**
-	 * Converts schemas that don't implement Standard JSON Schema. An argument
-	 * that neither this nor the schema's library converts accepts any value.
+	 * Converts schemas that don't implement Standard JSON Schema, or that their
+	 * library fails to convert, such as Zod with dates. An argument that neither
+	 * this nor the schema's library converts accepts any value.
 	 */
 	schemaConverter?: CreateOpenApiDocumentOptions["schemaConverter"];
 	/**

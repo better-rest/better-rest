@@ -61,8 +61,9 @@ export type CreateOpenApiDocumentOptions = Partial<
 	/** `title` defaults to `"API"` and `version` to `"0.0.0"`. */
 	info?: Partial<OpenApiDocument["info"]>;
 	/**
-	 * Converts schemas that don't implement Standard JSON Schema. A schema that
-	 * neither this nor its library converts is documented as `{}`.
+	 * Converts schemas that don't implement Standard JSON Schema, or that their
+	 * library fails to convert, such as Zod with dates. A schema that neither this
+	 * nor its library converts is documented as `{}`.
 	 */
 	schemaConverter?: SchemaConverter;
 	/** Changes each generated operation. */

@@ -23,6 +23,12 @@ describe("createRouteHandlers", () => {
 });
 
 describe("createCatchAllHandler", () => {
+	it("rejects routes with the same method and path, whatever their param names", () => {
+		const get = route.get("/posts/:id").handler(() => "get");
+		const find = route.get("/posts/:slug").handler(() => "find");
+		expect(() => createRouteHandlers({ get, find })).toThrow();
+	});
+
 	it("passes its decoded matched params instead of params attached by another router", async () => {
 		const handler = createCatchAllHandler({
 			user: route

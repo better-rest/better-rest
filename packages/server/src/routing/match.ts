@@ -105,16 +105,34 @@ export function toRuntimeImplementation(
 	};
 }
 
+// Routers disagree on which of two duplicates wins. The order key ignores param
+// names, as matching does.
+const assertUniqueRoutes = (routes: readonly RuntimeImplementation[]) => {
+	const paths = new Map<string, string>();
+	for (const { route } of routes) {
+		const key = `${route.method} ${routeOrderKey(route.path)}`;
+		const existing = paths.get(key);
+		if (existing !== undefined) {
+			throw new Error(
+				`Routes "${route.method} ${existing}" and "${route.method} ${route.path}" match the same requests.`,
+			);
+		}
+		paths.set(key, route.path);
+	}
+};
+
 export function flattenRouteImplementations(
 	implementation: RuntimeImplementationTree,
 ): RuntimeImplementation[] {
-	return [...contractRouteEntries(implementation)]
+	const routes = [...contractRouteEntries(implementation)]
 		.map(({ route }) =>
 			toRuntimeImplementation(route as ImplementedRoute["~betterrest"]),
 		)
 		.sort((left, right) =>
 			compareRouteOrder(left.route.path, right.route.path),
 		);
+	assertUniqueRoutes(routes);
+	return routes;
 }
 
 export function resolveImplementationPath(path: string): string {
@@ -186,9 +204,7 @@ const addRoute = <TRoute extends { method: string; path: string }>(
 		paramNames.push(name);
 		node = node.paramChild ??= createRouteNode();
 	}
-	if (!node.leaves.has(route.method)) {
-		node.leaves.set(route.method, { route, paramNames });
-	}
+	node.leaves.set(route.method, { route, paramNames });
 };
 
 // One trailing slash is ignored, as route paths have none. The root path has no

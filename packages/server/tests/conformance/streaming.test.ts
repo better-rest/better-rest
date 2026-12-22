@@ -92,6 +92,20 @@ describe.each(runtimes)("$name streaming conformance", ({ serve }) => {
 		});
 	});
 
+	it("cancels an idle body stream when the client disconnects", async () => {
+		const { promise: cancelled, resolve: cancel } = signal();
+		const body = new ReadableStream({
+			start: (controller) => controller.enqueue(new Uint8Array(1)),
+			cancel,
+		});
+		const routes = { idle: route.get("/idle").handler(() => body) };
+		await serve(routes, {}, async (url) => {
+			const response = await fetch(`${url}/idle`);
+			await response.body!.cancel();
+			await cancelled;
+		});
+	});
+
 	it("closes the connection when a stream fails after the response started", async () => {
 		const routes = {
 			events: route.get("/failing-events").handler(async function* () {

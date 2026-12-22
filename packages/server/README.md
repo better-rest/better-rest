@@ -212,7 +212,7 @@ import { raw, route } from "@better-rest/server";
 
 const download = route
 	.get("/images/:id")
-	.response(raw({ description: "Redirects to the image on the CDN" }))
+	.response(raw(), { description: "Redirects to the image on the CDN" })
 	.handler(({ params }) =>
 		Response.redirect(`https://cdn.example.com/${params.id}`, 302),
 	);

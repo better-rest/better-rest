@@ -124,7 +124,7 @@ describe("operation", () => {
 	it("documents a raw response as the default response with its description", () => {
 		const legacy = route
 			.get("/legacy")
-			.response(raw({ description: "Legacy export" }));
+			.response(raw(), { description: "Legacy export" });
 		expect(operationOf(legacy).responses).toEqual({
 			default: { description: "Legacy export" },
 		});

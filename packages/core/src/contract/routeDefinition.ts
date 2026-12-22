@@ -1,7 +1,6 @@
 import type { StandardSchemaV1 } from "../standard-schema/index.ts";
 import type { RecordSchema } from "./request.ts";
-import type { RawResponse } from "./raw.ts";
-import type { RouteResponses } from "./response.ts";
+import type { ResponseOptions, RouteResponses } from "./response.ts";
 import type { RouteErrorDefinition } from "./routeError.ts";
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
@@ -71,7 +70,7 @@ export type RouteDefinition = {
 	request?: RouteRequestDefinition;
 	responses: RouteResponses;
 	/** Set by `.response(raw())`: the handler returns a Fetch `Response`. */
-	raw?: RawResponse;
+	raw?: Pick<ResponseOptions, "description">;
 	errors?: RouteErrors;
 	meta?: RouteMeta;
 	/** Type-only: the shape declared with `$meta()` and `DefaultMeta`. */

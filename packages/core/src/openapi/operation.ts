@@ -11,7 +11,6 @@ import type { RouteErrorDefinition } from "../contract/routeError.ts";
 import type { StandardSchemaV1 } from "../standard-schema/index.ts";
 import { contentTypesOf } from "../contract/headers.ts";
 import { getPathParamNames } from "../contract/path.ts";
-import { rawDescription } from "../contract/raw.ts";
 import { queryArrayKeys } from "../standard-schema/jsonSchema.ts";
 
 type OpenApiSchema = Record<string, unknown>;
@@ -338,11 +337,7 @@ const createResponses = (
 	if (defined.length === 0) {
 		return {
 			default: route.raw
-				? {
-						...(rawDescription(route.raw) && {
-							description: rawDescription(route.raw),
-						}),
-					}
+				? { ...route.raw }
 				: {
 						description:
 							"Response inferred from the route handler; not documented.",

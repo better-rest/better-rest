@@ -357,13 +357,14 @@ export class RouteBuilder<
 	/** Declares that the handler returns a Fetch `Response`, which is sent as it is. @see {@link https://better-rest.vercel.app/docs/route-builder#raw-responses} */
 	response(
 		raw: RawResponse & RawResponseCheck<TState>,
+		options?: Pick<ResponseOptions, "description">,
 	): BuilderFor<TKind, WithRawResponse<TState>>;
 	response(
 		body: StandardSchemaV1 | SseResponse | NoBodyResponse | RawResponse,
 		options: ResponseOptions = {},
 	): never {
 		const state = defaultRouteState(this["~betterrest"]);
-		if (isRawResponse(body)) return this.clone({ ...state, raw: body });
+		if (isRawResponse(body)) return this.clone({ ...state, raw: options });
 		if (isNoBodyResponse(body)) {
 			const { status = 204, ...definition } = options;
 			return this.clone(addResponse(state, status, definition));

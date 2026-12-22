@@ -124,7 +124,8 @@ export default createApp(router, {
   `/posts/:id`.
 - Two routes can't have the same method and path, even with different param
   names, such as `/posts/:id` and `/posts/:slug`.
-- One trailing slash is ignored.
+- Matching is case-sensitive, and a trailing slash isn't ignored: `/posts/`
+  doesn't match `/posts`.
 - A request whose method has no route at its path gets `ROUTE_NOT_FOUND`, not
   `405 Method Not Allowed`.
 - A `HEAD` request is answered by the `GET` route, without the body.

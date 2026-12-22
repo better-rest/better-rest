@@ -44,7 +44,7 @@ describe("match", () => {
 		expect(match("POST", "/users/me/edit")).toBeUndefined();
 	});
 
-	it("matches complete paths and allows a trailing slash", () => {
+	it("matches complete paths only", () => {
 		const match = createRouteMatcher(
 			compile({
 				file: route.get("/files/:name/v1.0").handler(() => "file"),
@@ -52,13 +52,14 @@ describe("match", () => {
 			}),
 		);
 		const matchPath = (path: string) => match("GET", path);
-		expect(matchPath("/files/a%20b/v1.0/")).toMatchObject({
+		expect(matchPath("/files/a%20b/v1.0")).toMatchObject({
 			route: { path: "/files/:name/v1.0" },
 			params: { name: "a b" },
 		});
 		expect(matchPath("/files/a/v1x0")).toBeUndefined();
 		expect(matchPath("/files/a/v1.0/extra")).toBeUndefined();
 		expect(matchPath("/files//v1.0")).toBeUndefined();
+		expect(matchPath("/files/a/v1.0/")).toBeUndefined();
 		expect(matchPath("/")).toMatchObject({
 			route: { path: "/" },
 			params: undefined,

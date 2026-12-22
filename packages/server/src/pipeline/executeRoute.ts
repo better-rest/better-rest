@@ -83,7 +83,9 @@ const normalizeDefinedResponse = (
 				},
 			};
 		}
-		if (!schema.body) return { status, headers, cookies };
+		if (!schema.body || value === undefined) {
+			return { status, headers, cookies };
+		}
 		// The validated headers, which are also the ones sent, select the format.
 		const contentType = contentTypeFor(value, contentTypeOf(headers));
 		return { status, headers, cookies, body: { value, contentType } };

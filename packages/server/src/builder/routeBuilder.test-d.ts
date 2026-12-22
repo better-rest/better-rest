@@ -341,6 +341,9 @@ describe("implicit response inference", () => {
 		type Responded = InferClientResponse<typeof responded>["body"];
 		expectTypeOf<Plain>().toEqualTypeOf<1 | undefined>();
 		expectTypeOf<Responded>().toEqualTypeOf<1 | undefined>();
+		const nothing = route.response(type<void>()).handler(() => {});
+		type Nothing = InferClientResponse<typeof nothing>["body"];
+		expectTypeOf<Nothing>().toEqualTypeOf<undefined>();
 		const events = async function* () {
 			yield 1;
 		};

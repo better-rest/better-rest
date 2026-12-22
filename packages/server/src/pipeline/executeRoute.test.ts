@@ -380,8 +380,14 @@ describe("route pipeline", () => {
 		expect(await overridden.text()).toBe("data: 1\n\n");
 	});
 
-	it("sends an undefined result without a body", async () => {
-		const response = await send(route.get("/").handler(() => undefined));
+	it.each([
+		route.get("/").handler(() => undefined),
+		route
+			.get("/")
+			.response(type((input: string | undefined) => input))
+			.handler(() => undefined),
+	])("sends an undefined result without a body", async (implementation) => {
+		const response = await send(implementation);
 		expect(response.status).toBe(200);
 		expect(await response.text()).toBe("");
 	});

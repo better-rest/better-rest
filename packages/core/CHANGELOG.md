@@ -1,5 +1,19 @@
 # @better-rest/core
 
+## 0.7.0
+
+### Minor Changes
+
+- 7fe1c00: `InferClientError` now includes `Error`, so it matches the error type of `safe()` and TanStack Query. For a tree it returns one union of the errors of all its routes. `InferClientErrors` returns them as a tree of types.
+- f3b869b: An error status outside 400 to 599, such as `new RouteError("FAILED", { status: 200 })`, is now a type error in `RouteError`, `routeError()` and `.error()`.
+- 9b736c8: Add `noBody()` to define a response without a body: `.response(noBody())`. It replaces `.response()` and `.response({ status })`, and its status defaults to 204 instead of 200, so replace `.response()` with `.response(noBody(), { status: 200 })` to keep the status.
+
+`undefined` now means no body everywhere. The client and `call()` type an inferred body as possibly `undefined` when the handler returns `undefined` only sometimes, such as `posts.find(...)`. A response schema that accepts `undefined`, such as `z.void()` or an `.optional()` one, sends no body instead of failing with a 500. A body on a 204 or 205 response is a type error, and fails on every runtime. `InferClientStreamData` includes the events of a handler that returns a stream only sometimes.
+
+- f3b869b: `createOpenApiDocument()` supports OpenAPI 3.0, 3.1 and 3.2, and other `openapi` versions are a type error. Before, 3.0 and 3.1 documents were invalid without a description on every response, with a stream, and in 3.0 with a defined error.
+- 9b736c8: `raw()` takes its description as a response option, like every other response: replace `.response(raw({ description }))` with `.response(raw(), { description })`.
+- fa1c1cc: Routing is stricter, so a route matches the same requests on every runtime. `createApp()` and `createCatchAllHandler()` no longer ignore a trailing slash, and a route path that ends with one is a type error. Creating an app or handlers throws when two routes have the same method and path, such as `GET /posts/:id` and `GET /posts/:slug`, or when a path has unsupported syntax, such as `/files/*`, `/posts/:id?` or `/café`.
+
 ## 0.6.0
 
 ### Minor Changes

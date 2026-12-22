@@ -1,5 +1,28 @@
 # @better-rest/server
 
+## 0.7.0
+
+### Minor Changes
+
+- 7fe1c00: `InferClientError` now includes `Error`, so it matches the error type of `safe()` and TanStack Query. For a tree it returns one union of the errors of all its routes. `InferClientErrors` returns them as a tree of types.
+- f3b869b: An error status outside 400 to 599, such as `new RouteError("FAILED", { status: 200 })`, is now a type error in `RouteError`, `routeError()` and `.error()`.
+- 9b736c8: Add `noBody()` to define a response without a body: `.response(noBody())`. It replaces `.response()` and `.response({ status })`, and its status defaults to 204 instead of 200, so replace `.response()` with `.response(noBody(), { status: 200 })` to keep the status.
+
+`undefined` now means no body everywhere. The client and `call()` type an inferred body as possibly `undefined` when the handler returns `undefined` only sometimes, such as `posts.find(...)`. A response schema that accepts `undefined`, such as `z.void()` or an `.optional()` one, sends no body instead of failing with a 500. A body on a 204 or 205 response is a type error, and fails on every runtime. `InferClientStreamData` includes the events of a handler that returns a stream only sometimes.
+
+- f3b869b: `createOpenApiDocument()` supports OpenAPI 3.0, 3.1 and 3.2, and other `openapi` versions are a type error. Before, 3.0 and 3.1 documents were invalid without a description on every response, with a stream, and in 3.0 with a defined error.
+- 9b736c8: `raw()` takes its description as a response option, like every other response: replace `.response(raw({ description }))` with `.response(raw(), { description })`.
+- fa1c1cc: Routing is stricter, so a route matches the same requests on every runtime. `createApp()` and `createCatchAllHandler()` no longer ignore a trailing slash, and a route path that ends with one is a type error. Creating an app or handlers throws when two routes have the same method and path, such as `GET /posts/:id` and `GET /posts/:slug`, or when a path has unsupported syntax, such as `/files/*`, `/posts/:id?` or `/café`.
+- a876036: Tools return bodies other than JSON by their content type: text as text, other text types such as CSV as a text resource, and images, audio and other binary bodies as base64 MCP content. Routes that return a raw `Response` become tools too. A tool has an `outputSchema` only when its body is always JSON.
+
+### Patch Changes
+
+- f3b869b: On Node, requests settle when the client leaves before the body is read, or while a `ReadableStream` body waits for its next chunk, which is now cancelled. Before, `next()` and `handle()` never settled, so whatever an interceptor released after them, such as a database connection, stayed open.
+- f3b869b: An empty `text/plain` body served on Bun arrives as `""` instead of `undefined`, as on other runtimes.
+- 3e629cc: Simplify the request pipeline. Routes with a body schema now always respond asynchronously, also when a framework passes a parsed body. On Bun, an async iterable returned for a defined response body is sent as a stream, as on Node. On Bun, JSON error responses have the content type `application/json` without `;charset=utf-8`, as on Node. A request for `//` no longer matches the `/` route, and `createRouteHandlers()` may list routes that never match the same request in a different order.
+- 4d9e320: The server no longer runs `type<T>()` schemas without a function, so typing a request, response or stream event with one has no validation cost.
+- f3b869b: An error whose status, headers or cookies the runtime rejects, such as a header with a character outside Latin-1, is now sent as `INTERNAL_SERVER_ERROR`. Before, Node closed the connection without a response, and on Fetch the app rejected.
+
 ## 0.6.0
 
 ### Minor Changes

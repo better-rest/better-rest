@@ -28,6 +28,7 @@ import {
 } from "./routeError.ts";
 import type {
 	AfterRawResponseCheck,
+	BodyStatusCheck,
 	BuilderFor,
 	BuilderKind,
 	BuilderState,
@@ -133,6 +134,9 @@ const addResponse = (
 	schema: ResponseDefinition,
 ): RouteBuilderState => {
 	assertSuccessStatus(status);
+	if ((status === 204 || status === 205) && (schema.body || schema.sse)) {
+		throw new Error(`Response status "${status}" can't have a body.`);
+	}
 	if (state.responses?.[status]) {
 		throw new Error(`Response status "${status}" has already been defined.`);
 	}
@@ -325,7 +329,8 @@ export class RouteBuilder<
 	>(
 		schema: TSchema &
 			AfterRawResponseCheck<TState> &
-			NewStatusCheck<TState, TOptions>,
+			NewStatusCheck<TState, TOptions> &
+			BodyStatusCheck<TOptions>,
 		options?: TOptions & LowercaseHeadersOptionCheck<TOptions>,
 	): [TSchema] extends [unknown]
 		? BuilderFor<TKind, WithResponse<TState, { body: TSchema }, TOptions>>
@@ -337,7 +342,8 @@ export class RouteBuilder<
 	>(
 		stream: SseResponse<TSchema> &
 			AfterRawResponseCheck<TState> &
-			NewStatusCheck<TState, TOptions>,
+			NewStatusCheck<TState, TOptions> &
+			BodyStatusCheck<TOptions>,
 		options?: TOptions & LowercaseHeadersOptionCheck<TOptions>,
 	): [TSchema] extends [unknown]
 		? BuilderFor<TKind, WithResponse<TState, { sse: TSchema }, TOptions>>

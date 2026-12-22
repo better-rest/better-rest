@@ -23,6 +23,16 @@ describe.each(runtimes)("$name response conformance", ({ serve }) => {
 		});
 	});
 
+	it("fails instead of sending a 204 with a body", async () => {
+		const status: number = 204;
+		const invalid = route
+			.get("/invalid")
+			.handler(() => respond({ id: "1" }, { status }));
+		await serve({ invalid }, {}, async (url) => {
+			expect((await fetch(`${url}/invalid`)).status).toBe(500);
+		});
+	});
+
 	it("serves the same static response to every request", async () => {
 		const routes = {
 			robots: route.get("/robots.txt").static(

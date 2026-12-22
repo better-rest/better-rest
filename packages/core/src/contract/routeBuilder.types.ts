@@ -287,6 +287,11 @@ export type NewStatusCheck<TState extends BuilderState, TOptions> =
 				}
 			: unknown;
 
+export type BodyStatusCheck<TOptions> =
+	StatusFor<TOptions> extends 204 | 205
+		? { "~error": "Statuses 204 and 205 have no body. Use noBody()." }
+		: unknown;
+
 type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
 
 // A widened `number` is checked at runtime instead.

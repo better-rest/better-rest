@@ -110,6 +110,13 @@ describe("routeBuilder types", () => {
 		route.get("/").response(noBody(), { status: 302 });
 	});
 
+	it("rejects a body for a 204 response", () => {
+		// @ts-expect-error A 204 response takes noBody().
+		route.get("/").response(type<string>(), { status: 204 });
+		// @ts-expect-error A 204 response takes noBody().
+		route.get("/").response(sse(type<string>()), { status: 204 });
+	});
+
 	it("accepts params, query and headers schemas with any object input", () => {
 		const coerced = {} as StandardSchemaV1<{ id: unknown }, { id: number }>;
 		const value = route

@@ -304,6 +304,11 @@ describe("implicit response inference", () => {
 		route.handler(() => respond({ message: "missing" }, { status: 404 }));
 	});
 
+	it("rejects a body on an inferred 204", () => {
+		// @ts-expect-error A 204 response has no body.
+		route.handler(() => respond({ id: "1" }, { status: 204 }));
+	});
+
 	it("infers empty bodies and response headers", () => {
 		const empty = route
 			.get("/")

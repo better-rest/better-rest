@@ -34,6 +34,11 @@ describe("routeBuilder", () => {
 		},
 	);
 
+	it("rejects a body for a 204 response", () => {
+		const status: number = 204;
+		expect(() => new RouteBuilder().response(schema, { status })).toThrow();
+	});
+
 	it("defines errors by definition or inline and rejects conflicting codes", () => {
 		const Unauthorized = routeError("UNAUTHORIZED", { status: 401 });
 		const authed = route.error(Unauthorized);

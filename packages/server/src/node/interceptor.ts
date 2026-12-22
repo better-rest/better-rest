@@ -96,7 +96,14 @@ export async function writeErrorResponse(
 	response: ServerResponse,
 	error: unknown,
 ): Promise<void> {
-	await writeNodeResponse(response, serializeError(error));
+	try {
+		await writeNodeResponse(response, serializeError(error));
+	} catch (cause) {
+		if (response.headersSent) throw cause;
+		// An error that can't be sent, such as with a bigint in its data or a header
+		// Node rejects, is a server bug.
+		await writeNodeResponse(response, serializeError(cause));
+	}
 }
 
 /**

@@ -5,6 +5,7 @@ import {
 	type,
 	type InferClientError,
 	type InferClientResponse,
+	type InferClientStreamData,
 	type RouteError,
 } from "@better-rest/core";
 import { respond } from "../pipeline/respond.ts";
@@ -339,6 +340,15 @@ describe("implicit response inference", () => {
 		type Responded = InferClientResponse<typeof responded>["body"];
 		expectTypeOf<Plain>().toEqualTypeOf<1 | undefined>();
 		expectTypeOf<Responded>().toEqualTypeOf<1 | undefined>();
+		const events = async function* () {
+			yield 1;
+		};
+		const stream = route.handler(() =>
+			Math.random() > 0.5 ? events() : undefined,
+		);
+		expectTypeOf<
+			InferClientStreamData<typeof stream>
+		>().toEqualTypeOf<number>();
 	});
 
 	it("infers content types from content-type headers as they are written", () => {

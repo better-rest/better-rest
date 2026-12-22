@@ -6,7 +6,6 @@ import {
 import type { RouteResult } from "./executeRoute.ts";
 import type { RouteError } from "@better-rest/core";
 import { asRouteError } from "./asRouteError.ts";
-import { InternalServerError } from "./errors.ts";
 import { frameSseStream } from "./sse.ts";
 
 const SSE = "text/event-stream";
@@ -75,12 +74,5 @@ const serializeRouteError = ({
 	return { status, headers, body: JSON.stringify({ code, message, data }) };
 };
 
-export const serializeError = (error: unknown): SerializedHttpResponse => {
-	try {
-		return serializeRouteError(asRouteError(error));
-	} catch (cause) {
-		// An error JSON can't encode, such as with a bigint in its data, is a
-		// server bug.
-		return serializeRouteError(new InternalServerError({ cause }));
-	}
-};
+export const serializeError = (error: unknown): SerializedHttpResponse =>
+	serializeRouteError(asRouteError(error));

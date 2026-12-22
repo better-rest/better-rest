@@ -1,6 +1,8 @@
 import type { MaybePromise } from "@better-rest/core/utils";
 import type { OutgoingHttpHeaders, ServerResponse } from "node:http";
+import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import type { RouteResult } from "../pipeline/executeRoute.ts";
 import { cancelBody, toHeadResponse } from "../pipeline/headResponse.ts";
 import { fromFetchResponse } from "../pipeline/rawResponse.ts";
@@ -40,7 +42,14 @@ const writeStream = async (
 	// client receives the headers first.
 	response.flushHeaders();
 	try {
-		await pipeline(stream, response);
+		// With a web stream, `pipeline()` only notices that the client left at the
+		// next chunk. It destroys a Node stream at once, which cancels the web stream.
+		await pipeline(
+			stream instanceof ReadableStream
+				? Readable.fromWeb(stream as NodeReadableStream)
+				: stream,
+			response,
+		);
 	} catch (error) {
 		// A client that disconnects ends the pipeline early, which is not a failure.
 		if (

@@ -78,6 +78,7 @@ export type OperationTransformContext = {
 };
 
 type CreateOperationOptions = {
+	openapi: string;
 	schemaConverter?: SchemaConverter;
 	transformOperation?: (context: OperationTransformContext) => OpenApiOperation;
 };
@@ -278,7 +279,8 @@ const createErrorBodySchema = (
 ): OpenApiSchema => ({
 	type: "object",
 	properties: {
-		code: { const: code },
+		// OpenAPI 3.0 has no `const`.
+		code: { type: "string", enum: [code] },
 		message: { type: "string" },
 		...(definition.data && {
 			data: converter?.(definition.data, "output") ?? {},
@@ -369,6 +371,18 @@ export const createOperation = (
 		...createParameters(request?.headers, "header", options),
 	];
 	const requestBody = createRequestBody(request, options.schemaConverter);
+	const responses: Record<string, OpenApiResponse> = createResponses(
+		route,
+		options.schemaConverter,
+	);
+	// Before 3.2, responses require a description and can't describe the events of
+	// a stream.
+	if (!options.openapi.startsWith("3.2.")) {
+		for (const response of Object.values(responses)) {
+			response.description ??= "";
+			delete response.content?.["text/event-stream"]?.itemSchema;
+		}
+	}
 	const { extensions, operationId, ...openApi } = route.openApi ?? {};
 	// The key path is unique in the tree. A route that sets `operationId`, even
 	// to an empty value, keeps its own.
@@ -382,7 +396,7 @@ export const createOperation = (
 		...extensions,
 		...(parameters.length > 0 ? { parameters } : {}),
 		...(requestBody ? { requestBody } : {}),
-		responses: createResponses(route, options.schemaConverter),
+		responses,
 	};
 
 	return (

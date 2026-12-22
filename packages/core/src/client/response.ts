@@ -125,7 +125,8 @@ const readHeaders = (rawResponse: Response) => ({
 const readBody = async (rawResponse: Response, mediaType: string) => {
 	if (rawResponse.body === null) return undefined;
 	try {
-		// Bun leaves the content type out of a text response until it is sent.
+		// Bun leaves the content type out of a text response until it is sent. Over
+		// HTTP, a response without a body has an empty one and no content type.
 		if (!mediaType) return (await rawResponse.text()) || undefined;
 		return await decodeBody(rawResponse, mediaType);
 	} catch (cause) {

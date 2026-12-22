@@ -3,6 +3,7 @@ import type { StandardSchemaV1 } from "../standard-schema/index.ts";
 import type { Merge } from "../utils/typeUtils.ts";
 import type { InferSchema } from "./request.ts";
 import type { ResponseHeadersSchema } from "./response.ts";
+import type { ErrorStatusCheck } from "./routeBuilder.types.ts";
 
 /** Options of the `RouteError` constructor. */
 export type RouteErrorOptions<
@@ -11,7 +12,7 @@ export type RouteErrorOptions<
 	THeaders = Record<string, unknown>,
 > = {
 	/** @default 400 */
-	status?: TStatus;
+	status?: TStatus & ErrorStatusCheck<{ status: TStatus }>;
 	/** @default The error code. */
 	message?: string;
 	data?: TData;
@@ -218,7 +219,9 @@ export function routeError<
 	const TOptions extends RouteErrorDefinitionOptions | undefined = undefined,
 >(
 	code: TCode,
-	options?: TOptions & LowercaseHeadersOptionCheck<TOptions>,
+	options?: TOptions &
+		LowercaseHeadersOptionCheck<TOptions> &
+		ErrorStatusCheck<TOptions>,
 ): RouteErrorClassFor<TCode, TOptions> {
 	const { status = 400, message, data, headers, description } = options ?? {};
 	if (!Number.isInteger(status) || status < 400 || status > 599) {

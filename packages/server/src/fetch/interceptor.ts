@@ -105,7 +105,13 @@ export const intercept = (
  * @see {@link https://better-rest.vercel.app/docs/server/interceptors#errors-and-order}
  */
 export function errorResponse(error: unknown): Response {
-	return toFetchResponse(serializeError(error));
+	try {
+		return toFetchResponse(serializeError(error));
+	} catch (cause) {
+		// An error that can't be sent, such as with a bigint in its data or a header
+		// the runtime rejects, is a server bug.
+		return toFetchResponse(serializeError(cause));
+	}
 }
 
 // Wrapping a body turns it into a stream the runtime reads chunk by chunk,

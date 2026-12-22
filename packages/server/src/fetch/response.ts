@@ -80,8 +80,8 @@ const createBodyResponse = (
 ): Response => {
 	// The runtime adds `text/plain` to a string itself, which is faster on Bun.
 	// Bun adds it when it sends the response, so `headers` doesn't have it, and
-	// leaves it out for an empty string, which has nothing to type.
-	if (typeof value === "string" && contentType === "text/plain") {
+	// never for an empty string, which the client would then read as no body.
+	if (value && typeof value === "string" && contentType === "text/plain") {
 		return createResponse(value, status);
 	}
 	// `Response.json` is faster than `JSON.stringify` on Bun, but slower on Node.

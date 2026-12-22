@@ -5,7 +5,7 @@ import { createOpenApiDocument } from "./document.ts";
 describe("document", () => {
 	it("copies document fields and defaults the required ones", () => {
 		const options = {
-			openapi: "3.0.3",
+			openapi: "3.0.3" as const,
 			info: { title: "Users", version: "1" },
 			servers: [{ url: "https://example.test" }],
 			"x-logo": { url: "https://example.test/logo.png" },
@@ -19,6 +19,10 @@ describe("document", () => {
 			info: { title: "API", version: "0.0.0" },
 			paths: {},
 		});
+	});
+	it("rejects OpenAPI versions other than 3.0, 3.1 and 3.2", () => {
+		// @ts-expect-error Version 2.0 describes operations differently.
+		createOpenApiDocument({}, { openapi: "2.0" });
 	});
 	it("documents routes without defined responses with a default placeholder", () => {
 		const inferred = {

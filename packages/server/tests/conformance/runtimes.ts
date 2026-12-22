@@ -11,7 +11,9 @@ import {
 	type ServerResponse,
 } from "node:http";
 import type { AddressInfo } from "node:net";
+import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import type { RuntimeImplementationTree } from "../../src/routing/match.ts";
 
 export const withHttpServer = async (
@@ -80,7 +82,10 @@ export const withFetchServer = (
 			res.writeHead(response.status, outgoing);
 			if (response.body) {
 				res.flushHeaders();
-				await pipeline(response.body as AsyncIterable<Uint8Array>, res);
+				await pipeline(
+					Readable.fromWeb(response.body as NodeReadableStream),
+					res,
+				);
 			} else {
 				res.end();
 			}

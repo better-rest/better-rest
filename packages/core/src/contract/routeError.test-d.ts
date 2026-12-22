@@ -26,6 +26,11 @@ describe("routeError types", () => {
 		new WithHeaders();
 	});
 
+	it("rejects error statuses outside 400 to 599", () => {
+		// @ts-expect-error The client would resolve with the error.
+		new RouteError("FAILED", { status: 200 });
+	});
+
 	it("types instances by code, status, data input and headers input", () => {
 		const Limited = routeError("LIMITED", {
 			status: 429,

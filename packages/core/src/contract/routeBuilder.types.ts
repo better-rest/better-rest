@@ -293,6 +293,16 @@ export type IsNonSuccessStatus<TStatus extends number> = number extends TStatus
 			: true
 		: never;
 
+export type ErrorStatusCheck<TOptions> = TOptions extends {
+	status: infer TStatus extends number;
+}
+	? number extends TStatus
+		? unknown
+		: `${TStatus}` extends `${4 | 5}${Digit}${Digit}`
+			? unknown
+			: { "~error": "Error statuses are from 400 to 599." }
+	: unknown;
+
 export type WithError<
 	TState extends BuilderState,
 	TDefinition extends RouteErrorDefinition,

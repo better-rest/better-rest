@@ -33,6 +33,7 @@ import type {
 	DefinitionFor,
 	NewStatusCheck,
 	DefaultMethod,
+	ErrorStatusCheck,
 	NextState,
 	RawResponseCheck,
 	RootBuilderState,
@@ -391,7 +392,9 @@ export class RouteBuilder<
 		const TOptions extends RouteErrorDefinitionOptions | undefined = undefined,
 	>(
 		code: TCode,
-		options?: TOptions & LowercaseHeadersOptionCheck<TOptions>,
+		options?: TOptions &
+			LowercaseHeadersOptionCheck<TOptions> &
+			ErrorStatusCheck<TOptions>,
 	): [TCode] extends [unknown]
 		? BuilderFor<TKind, WithError<TState, RouteErrorClassFor<TCode, TOptions>>>
 		: never;

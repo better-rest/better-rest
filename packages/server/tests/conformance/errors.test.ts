@@ -1,4 +1,11 @@
-import { respond, route, routeError, type } from "@better-rest/server";
+import {
+	respond,
+	route,
+	RouteError,
+	routeError,
+	type,
+	type RouteErrorOptions,
+} from "@better-rest/server";
 import { invalid, postJson, runtimes } from "./runtimes.ts";
 
 describe.each(runtimes)("$name error conformance", ({ serve }) => {
@@ -38,6 +45,29 @@ describe.each(runtimes)("$name error conformance", ({ serve }) => {
 				code: "INTERNAL_SERVER_ERROR",
 				message: expect.any(String),
 			});
+		});
+	});
+
+	it("sends errors the runtime can't send as internal server errors", async () => {
+		const fail = (options: RouteErrorOptions) => (): string => {
+			throw new RouteError("FAILED", options);
+		};
+		const routes = {
+			header: route
+				.get("/header")
+				.handler(fail({ headers: { "x-name": "✓" } })),
+			cookie: route.get("/cookie").handler(fail({ cookies: ["name=✓"] })),
+			status: route.get("/status").handler(fail({ status: 0 })),
+			data: route.get("/data").handler(fail({ data: 1n })),
+		};
+		await serve(routes, {}, async (url) => {
+			for (const path of ["/header", "/cookie", "/status", "/data"]) {
+				const response = await fetch(`${url}${path}`);
+				expect(response.status).toBe(500);
+				expect(await response.json()).toMatchObject({
+					code: "INTERNAL_SERVER_ERROR",
+				});
+			}
 		});
 	});
 

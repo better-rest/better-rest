@@ -18,8 +18,8 @@ const document = createOpenApiDocument(router, {
 contract.
 
 :::warning
-The document is a best-effort conversion, written for OpenAPI 3.2. Check it
-with the tools you use it with.
+The document is a best-effort conversion. Check it with the tools you use it
+with.
 :::
 
 ## What's Documented
@@ -45,7 +45,10 @@ body, responses and errors.
 
 ## Schemas
 
-Schemas that implement Standard JSON Schema are converted by their library. For others, pass a `schemaConverter`. When it
+Schemas that implement Standard JSON Schema are converted by their library. A
+library can fail to convert types that JSON Schema doesn't have, such as Zod's
+dates, and one such field leaves the whole schema unconverted. For those, and
+for libraries without Standard JSON Schema, pass a `schemaConverter`. When it
 returns `undefined`, the schema's library converts the schema. A schema that
 neither converts is documented as `{}`.
 
@@ -160,8 +163,8 @@ type CreateOpenApiDocumentOptions = {
 		routePath: readonly string[];
 		operation: OpenApiOperation;
 	}) => OpenApiOperation;
-	/** Defaults to `3.2.1`. */
-	openapi?: string;
+	/** Defaults to `3.2.1`. Before 3.2, a stream's events aren't described. */
+	openapi?: `3.${0 | 1 | 2}.${number}`;
 	/** `title` defaults to `"API"` and `version` to `"0.0.0"`. */
 	info?: { title?: string; version?: string; description?: string };
 	servers?: Array<{ url: string; description?: string }>;

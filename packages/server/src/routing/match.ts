@@ -105,6 +105,19 @@ export function toRuntimeImplementation(
 	};
 }
 
+const segmentPattern = /^(?::[\w-]+|[\w.~@-][\w.~@:-]*)$/;
+
+// Other characters are special to some routers, or percent-encoded by the
+// client, so the route would never match.
+const assertPathSyntax = (path: string) => {
+	for (const segment of splitPath(path)) {
+		if (segmentPattern.test(segment)) continue;
+		throw new Error(
+			`Route path "${path}" has an invalid segment "${segment}". A segment is a ":name" param, or letters, digits and "-._~@:".`,
+		);
+	}
+};
+
 // Routers disagree on which of two duplicates wins. The order key ignores param
 // names, as matching does.
 const assertUniqueRoutes = (routes: readonly RuntimeImplementation[]) => {
@@ -131,6 +144,7 @@ export function flattenRouteImplementations(
 		.sort((left, right) =>
 			compareRouteOrder(left.route.path, right.route.path),
 		);
+	for (const { route } of routes) assertPathSyntax(route.path);
 	assertUniqueRoutes(routes);
 	return routes;
 }

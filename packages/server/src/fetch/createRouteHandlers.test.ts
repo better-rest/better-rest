@@ -29,6 +29,14 @@ describe("createCatchAllHandler", () => {
 		expect(() => createRouteHandlers({ get, find })).toThrow();
 	});
 
+	it.each(["/files/*", "/posts/:id?", "/café"] as const)(
+		"rejects the unsupported path %s",
+		(path) => {
+			const file = route.get(path).handler(() => "file");
+			expect(() => createRouteHandlers({ file })).toThrow();
+		},
+	);
+
 	it("passes its decoded matched params instead of params attached by another router", async () => {
 		const handler = createCatchAllHandler({
 			user: route

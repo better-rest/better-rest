@@ -105,16 +105,48 @@ export function toRuntimeImplementation(
 	};
 }
 
+const segmentPattern = /^(?::[\w-]+|[\w.~@-][\w.~@:-]*)$/;
+
+// Other characters are special to some routers, or percent-encoded by the
+// client, so the route would never match.
+const assertPathSyntax = (path: string) => {
+	for (const segment of splitPath(path)) {
+		if (segmentPattern.test(segment)) continue;
+		throw new Error(
+			`Route path "${path}" has an invalid segment "${segment}". A segment is a ":name" param, or letters, digits and "-._~@:".`,
+		);
+	}
+};
+
+// Routers disagree on which of two duplicates wins. The order key ignores param
+// names, as matching does.
+const assertUniqueRoutes = (routes: readonly RuntimeImplementation[]) => {
+	const paths = new Map<string, string>();
+	for (const { route } of routes) {
+		const key = `${route.method} ${routeOrderKey(route.path)}`;
+		const existing = paths.get(key);
+		if (existing !== undefined) {
+			throw new Error(
+				`Routes "${route.method} ${existing}" and "${route.method} ${route.path}" match the same requests.`,
+			);
+		}
+		paths.set(key, route.path);
+	}
+};
+
 export function flattenRouteImplementations(
 	implementation: RuntimeImplementationTree,
 ): RuntimeImplementation[] {
-	return [...contractRouteEntries(implementation)]
+	const routes = [...contractRouteEntries(implementation)]
 		.map(({ route }) =>
 			toRuntimeImplementation(route as ImplementedRoute["~betterrest"]),
 		)
 		.sort((left, right) =>
 			compareRouteOrder(left.route.path, right.route.path),
 		);
+	for (const { route } of routes) assertPathSyntax(route.path);
+	assertUniqueRoutes(routes);
+	return routes;
 }
 
 export function resolveImplementationPath(path: string): string {
@@ -186,15 +218,8 @@ const addRoute = <TRoute extends { method: string; path: string }>(
 		paramNames.push(name);
 		node = node.paramChild ??= createRouteNode();
 	}
-	if (!node.leaves.has(route.method)) {
-		node.leaves.set(route.method, { route, paramNames });
-	}
+	node.leaves.set(route.method, { route, paramNames });
 };
-
-// One trailing slash is ignored, as route paths have none. The root path has no
-// segments, so it becomes empty.
-const trimTrailingSlash = (path: string) =>
-	path.endsWith("/") ? path.slice(0, -1) : path;
 
 // Matches the segments of `path` from `start`. Backtracks to the param child
 // when the static branch has no route for the method.
@@ -208,7 +233,7 @@ const findLeaf = <TRoute>(
 	if (start > path.length) return node.leaves.get(method);
 	const slash = path.indexOf("/", start);
 	const end = slash === -1 ? path.length : slash;
-	// An empty segment, as in `/posts//comments`, matches no route.
+	// An empty segment, as in `/posts//comments` or `/posts/`, matches no route.
 	if (end === start) return undefined;
 	const segment = path.slice(start, end);
 	// Looking up a param value would hash it for nothing.
@@ -246,7 +271,8 @@ export function createRouteMatcher<
 		const values: string[] = [];
 		const leaf = findLeaf(
 			root,
-			trimTrailingSlash(routePath),
+			// The root path has no segments.
+			routePath === "/" ? "" : routePath,
 			1,
 			routeMethod,
 			values,

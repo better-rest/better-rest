@@ -4,7 +4,11 @@ import type {
 } from "./headers.ts";
 import type { StandardSchemaV1 } from "../standard-schema/index.ts";
 import type { EmptyObject } from "../utils/typeUtils.ts";
-import { joinPrefix, type NoTrailingSlashCheck } from "./path.ts";
+import {
+	joinPrefix,
+	type NoTrailingSlashCheck,
+	type RoutePathCheck,
+} from "./path.ts";
 import type {
 	AbsolutePath,
 	HttpMethod,
@@ -195,7 +199,7 @@ export class RouteBuilder<
 	/** Defines a GET route. @see {@link https://better-rest.vercel.app/docs/route-builder} */
 	get<const TPath extends AbsolutePath | undefined = undefined>(
 		this: AvailableCheck<TState, "get"> & this,
-		path?: TPath,
+		path?: TPath & RoutePathCheck<TPath>,
 	): BuilderFor<TKind, WithHttpMethod<TState, "GET", TPath>> {
 		return this.clone(httpState(this["~betterrest"], "GET", path));
 	}
@@ -203,7 +207,7 @@ export class RouteBuilder<
 	/** Defines a POST route. @see {@link https://better-rest.vercel.app/docs/route-builder} */
 	post<const TPath extends AbsolutePath | undefined = undefined>(
 		this: AvailableCheck<TState, "post"> & this,
-		path?: TPath,
+		path?: TPath & RoutePathCheck<TPath>,
 	): BuilderFor<TKind, WithHttpMethod<TState, "POST", TPath>> {
 		return this.clone(httpState(this["~betterrest"], "POST", path));
 	}
@@ -211,7 +215,7 @@ export class RouteBuilder<
 	/** Defines a PUT route. @see {@link https://better-rest.vercel.app/docs/route-builder} */
 	put<const TPath extends AbsolutePath | undefined = undefined>(
 		this: AvailableCheck<TState, "put"> & this,
-		path?: TPath,
+		path?: TPath & RoutePathCheck<TPath>,
 	): BuilderFor<TKind, WithHttpMethod<TState, "PUT", TPath>> {
 		return this.clone(httpState(this["~betterrest"], "PUT", path));
 	}
@@ -219,7 +223,7 @@ export class RouteBuilder<
 	/** Defines a PATCH route. @see {@link https://better-rest.vercel.app/docs/route-builder} */
 	patch<const TPath extends AbsolutePath | undefined = undefined>(
 		this: AvailableCheck<TState, "patch"> & this,
-		path?: TPath,
+		path?: TPath & RoutePathCheck<TPath>,
 	): BuilderFor<TKind, WithHttpMethod<TState, "PATCH", TPath>> {
 		return this.clone(httpState(this["~betterrest"], "PATCH", path));
 	}
@@ -227,7 +231,7 @@ export class RouteBuilder<
 	/** Defines a DELETE route. @see {@link https://better-rest.vercel.app/docs/route-builder} */
 	delete<const TPath extends AbsolutePath | undefined = undefined>(
 		this: AvailableCheck<TState, "delete"> & this,
-		path?: TPath,
+		path?: TPath & RoutePathCheck<TPath>,
 	): BuilderFor<TKind, WithHttpMethod<TState, "DELETE", TPath>> {
 		return this.clone(httpState(this["~betterrest"], "DELETE", path));
 	}

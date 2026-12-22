@@ -45,7 +45,10 @@ const list = route.get().handler(() => listPosts()); // GET, path from its keys
 
 - The methods are `.get()`, `.post()`, `.put()`, `.patch()` and `.delete()`.
 - A `.params()` schema replaces the types inferred from the path.
-- Wildcards and regular expressions aren't supported.
+- A path is made of static segments and `:name` params, which the client fills
+  in and OpenAPI documents. Wildcards, optional params and regular expressions
+  aren't supported, even when a framework's router has them.
+- Static segments are made of ASCII letters, digits and `-._~@:`.
 
 ## Request
 

@@ -18,7 +18,8 @@ export function stripMountPath(
 	const prefix = mountPrefix(mountPath) ?? "";
 	if (!pathname.startsWith(prefix)) return undefined;
 	if (pathname.length === prefix.length) return "/";
-	return pathname[prefix.length] === "/"
-		? pathname.slice(prefix.length)
-		: undefined;
+	const path = pathname.slice(prefix.length);
+	// The root route is served at `/api`, so `/api/` has a trailing slash.
+	if (prefix && path === "/") return undefined;
+	return path.startsWith("/") ? path : undefined;
 }

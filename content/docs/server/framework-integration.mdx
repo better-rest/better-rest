@@ -67,7 +67,10 @@ type RouteHandler = {
 
 - Routes with static segments come first, so a router that matches in order,
   such as Express's, matches `/posts/latest` before `/posts/:id`.
-- Rewrite `:name` params for a router that uses another syntax.
+- Paths use better-rest's syntax, so rewrite what the framework's router writes
+  differently, such as `:name` params.
+- The framework's router matches the request, so case, trailing slashes and
+  malformed URLs follow its rules.
 - The framework's router answers `HEAD`, `OPTIONS` and methods that no route
   uses.
 

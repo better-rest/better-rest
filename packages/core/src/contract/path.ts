@@ -7,6 +7,13 @@ export type NoTrailingSlashCheck<TPath extends string> =
 		? { "~error": `Path "${TPath}" must not end with a slash, such as "/api".` }
 		: unknown;
 
+// The root path is only a slash.
+export type RoutePathCheck<TPath> = TPath extends "/"
+	? unknown
+	: TPath extends string
+		? NoTrailingSlashCheck<TPath>
+		: unknown;
+
 export const joinPrefix = (
 	prefix: AbsolutePath | undefined,
 	path: AbsolutePath,

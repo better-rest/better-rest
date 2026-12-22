@@ -9,17 +9,36 @@ validation, responses, typed errors, and a client that knows all of them.
 
 ## Why better-rest
 
+### Features
+
 - **Just HTTP.** Methods, paths, params, query, headers and statuses are
   declared on the route, so there's no RPC model to learn and any HTTP client
   can call it.
-- **Primitives over features.** better-rest ships the features that need the
-  route's types: validation, typed errors, the client, TanStack Query options,
-  OpenAPI and MCP tools. Authentication and caching take a few lines of
-  [middleware](/docs/middleware). CORS and rate limits take a few lines in an
-  [interceptor](/docs/server/interceptors#recipes).
+- **One route definition.** Validation, typed errors, the client, TanStack Query
+  options, OpenAPI and MCP tools all come from the route.
+- **Type-safe on both sides.** A call must match the route's request, and a
+  handler must return a response the route defines, if it defines any. Serving
+  routes without the context they need is a type error too.
 - **Fits what you have.** Serve routes with `createApp`, or from Hono, Express
   or Fastify. It works with the runtime's own `Request` and `Response`, and has
   no server abstraction of its own.
+- **Small.** The packages have no dependencies beyond each other, and the client,
+  OpenAPI and agent tools stay out of a server's bundle unless you import them.
+- **Fast.** A request does only the work its route needs, so better-rest keeps up
+  with the fastest frameworks on Bun and Node.
+
+### Scope
+
+better-rest includes what needs the route definition, since a separate library
+couldn't type it from the route. Authentication, caching, rate limiting and
+CORS don't need it, and what they require differs between projects. A rate limit
+on one server can be a counter in memory, while one across several servers needs
+a shared store.
+
+These are left to the project, as your own code or a specialized library, called
+from [middleware](/docs/middleware) or an
+[interceptor](/docs/server/interceptors). The tradeoff is that you choose and
+connect them yourself.
 
 ## oRPC
 

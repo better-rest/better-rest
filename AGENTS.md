@@ -22,7 +22,7 @@
 - Each exported declaration has a TSDoc comment on the declaration itself, not the re-export. Internal declarations have none.
 - A `//` comment gives a reason the code doesn't show.
 - Exported functions are `function` declarations, which the API reference needs. Other functions are arrow functions.
-- Export something only when it's hard to get right. What users can write in a few lines from the primitives, such as CORS or a body size limit, is a docs recipe, not an export.
+- Export only what needs the route definition or the framework's internals. Features that don't need the route definition or the framework's internals should be implemented in the user's code or a specialized library. The docs can show either as a recipe, which states what it assumes.
 
 ## Tests
 

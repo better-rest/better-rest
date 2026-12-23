@@ -86,7 +86,7 @@ export function createApp(
 ): NodeApp {
 	const { mountPath, context, interceptors, ...routeOptions } = options ?? {};
 	const matchRoute = createRouteMatcher(
-		compileNodeRoutes(router, routeOptions),
+		compileNodeRoutes(router, routeOptions, interceptors),
 	);
 
 	const serve = (

@@ -37,22 +37,30 @@ export type CompiledNodeRoute = Omit<NodeRoute<object>, "handle"> & {
 export const compileNodeRoutes = (
 	router: RuntimeImplementationTree,
 	options: CreateRouteHandlersOptions,
+	interceptors: readonly NodeInterceptor[] | undefined,
 ): CompiledNodeRoute[] =>
-	compileRouteTree(router, options, nodeRequestReader, writeNodeResult).map(
-		({ handle, staticResponse, ...route }): CompiledNodeRoute => ({
-			...route,
-			isStatic: staticResponse !== undefined,
-			handle: staticResponse
-				? (_request, response) =>
-						writeNodeResponse(
-							response,
-							staticResponse instanceof Response
-								? fromFetchResponse(staticResponse.clone())
-								: staticResponse,
-						)
-				: handle,
-		}),
-	);
+	compileRouteTree(
+		router,
+		options,
+		nodeRequestReader,
+		writeNodeResult,
+		interceptors?.length
+			? undefined
+			: (error, response: ServerResponse) =>
+					writeErrorResponse(response, error),
+	).map(({ handle, staticResponse, ...route }): CompiledNodeRoute => ({
+		...route,
+		isStatic: staticResponse !== undefined,
+		handle: staticResponse
+			? (_request, response) =>
+					writeNodeResponse(
+						response,
+						staticResponse instanceof Response
+							? fromFetchResponse(staticResponse.clone())
+							: staticResponse,
+					)
+			: handle,
+	}));
 
 /**
  * A route to register on a framework's router.
@@ -97,7 +105,7 @@ const toNodeRoutes = (
 	router: RuntimeImplementationTree,
 	{ interceptors, ...options }: NodeRouteHandlersOptions,
 ): CompiledNodeRoute[] =>
-	compileNodeRoutes(router, options).map((route) => {
+	compileNodeRoutes(router, options, interceptors).map((route) => {
 		const { definition, handle } = route;
 		if (route.isStatic) return route;
 		return {

@@ -79,7 +79,7 @@ export function createRouteHandlers<TRouter extends RuntimeImplementationTree>(
 	options: FetchRouteHandlersOptions = {},
 ): FetchRoute<TreeInitialContext<TRouter>>[] {
 	const { interceptors, ...compileOptions } = options;
-	return compileFetchRoutes(router, compileOptions).map(
+	return compileFetchRoutes(router, compileOptions, interceptors).map(
 		({ method, path, definition, handle, staticResponse }) => ({
 			method,
 			path,
@@ -120,12 +120,14 @@ export type CompiledFetchRoute = Omit<FetchRoute<object>, "handle"> & {
 export const compileFetchRoutes = (
 	router: RuntimeImplementationTree,
 	options: CreateRouteHandlersOptions,
+	interceptors: readonly Interceptor[] | undefined,
 ): CompiledFetchRoute[] =>
 	compileRouteTree(
 		router,
 		options,
 		fetchRequestReader,
 		serializeFetchResult,
+		interceptors?.length ? undefined : errorResponse,
 	).map(({ handle, staticResponse, ...route }): CompiledFetchRoute => {
 		if (!staticResponse) {
 			return {

@@ -60,6 +60,14 @@ export type ResponseWriter<TTarget, TOut> = (
 	target: TTarget,
 ) => MaybePromise<TOut>;
 
+export type ErrorWriter<TTarget, TOut> = (
+	error: RouteError,
+	target: TTarget,
+) => MaybePromise<TOut>;
+
+const catchRouteError = (error: unknown): MaybePromise<RouteError> =>
+	error instanceof RouteError ? error : Promise.reject(error);
+
 // Handles a request matched to its route, and throws or rejects with any error,
 // for interceptors and the app to send. Responds synchronously when all the
 // route's steps are synchronous, which avoids microtask hops, so each step
@@ -99,6 +107,7 @@ const createRequestHandler = <TRequest extends object, TTarget, TOut>(
 	options: CreateRouteHandlersOptions,
 	reader: RequestReader<TRequest>,
 	write: ResponseWriter<TTarget, TOut>,
+	writeError: ErrorWriter<TTarget, TOut> | undefined,
 ): RequestHandler<TRequest, TTarget, TOut> => {
 	const { route, queryArrayKeys, requestSchemas } = implementation;
 	const hasBody = route.request?.body !== undefined;
@@ -106,6 +115,17 @@ const createRequestHandler = <TRequest extends object, TTarget, TOut>(
 	const hasHeaders = Boolean(route.request?.headers?.length);
 	const validatesHeaders =
 		requestSchemas?.headers !== undefined && !options.disableRequestValidation;
+
+	// A rejection that travels to the app is slow, so without interceptors to
+	// receive the error, it's sent from here.
+	const catchError = writeError && catchRouteError;
+	const send = (
+		result: RouteResult | Response | RouteError,
+		target: TTarget,
+	): MaybePromise<TOut> =>
+		result instanceof RouteError
+			? writeError!(result, target)
+			: write(result, target);
 
 	const handleWithBody = async (
 		request: TRequest,
@@ -150,8 +170,9 @@ const createRequestHandler = <TRequest extends object, TTarget, TOut>(
 			routeRequest,
 			options,
 			validatesHeaders,
+			catchError,
 		);
-		return write(result instanceof Promise ? await result : result, target);
+		return send(result instanceof Promise ? await result : result, target);
 	};
 
 	return (request, target, handleOptions) => {
@@ -167,10 +188,16 @@ const createRequestHandler = <TRequest extends object, TTarget, TOut>(
 		if (hasBody) {
 			return handleWithBody(request, target, routeRequest, handleOptions?.body);
 		}
-		const result = executeRoute(implementation, routeRequest, options);
+		const result = executeRoute(
+			implementation,
+			routeRequest,
+			options,
+			false,
+			catchError,
+		);
 		return result instanceof Promise
-			? result.then((value) => write(value, target))
-			: write(result, target);
+			? result.then((value) => send(value, target))
+			: send(result, target);
 	};
 };
 
@@ -187,6 +214,8 @@ export const compileRouteTree = <TRequest extends object, TTarget, TOut>(
 	options: CreateRouteHandlersOptions,
 	reader: RequestReader<TRequest>,
 	write: ResponseWriter<TTarget, TOut>,
+	// Left out when interceptors receive the errors.
+	writeError: ErrorWriter<TTarget, TOut> | undefined,
 ): CompiledRoute<TRequest, TTarget, TOut>[] =>
 	flattenRouteImplementations(implementations).map((implementation) => {
 		const path = resolveImplementationPath(implementation.route.path);
@@ -200,6 +229,7 @@ export const compileRouteTree = <TRequest extends object, TTarget, TOut>(
 				options,
 				reader,
 				write,
+				writeError,
 			),
 			staticResponse: implementation.isStatic
 				? prepareStaticResponse(implementation, options)

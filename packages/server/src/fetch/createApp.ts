@@ -117,7 +117,7 @@ export function createApp(
 	options?: CreateAppOptions<unknown[], object>,
 ): App<unknown[]> {
 	const { mountPath, context, interceptors, ...compileOptions } = options ?? {};
-	const compiled = compileFetchRoutes(router, compileOptions);
+	const compiled = compileFetchRoutes(router, compileOptions, interceptors);
 	const matchRoute = createRouteMatcher(compiled);
 
 	const serve = (

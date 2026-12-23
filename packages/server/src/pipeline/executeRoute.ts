@@ -174,14 +174,17 @@ export const normalizeHandlerResult = (
 
 const emptyContext = Object.freeze({});
 
-const invokeHandler = (
+const reject = (error: unknown) => Promise.reject<never>(error);
+
+const runHandler = <TCaught>(
 	implementation: RuntimeImplementation,
 	request: RouteRequest,
-): MaybePromise<unknown> => {
-	// A handler's error rejects here, since a Node server sends errors about 15%
-	// slower when they are thrown all the way to the app.
+	options: CreateRouteHandlersOptions,
+	catchError: (error: unknown) => MaybePromise<TCaught>,
+): MaybePromise<RouteResult | Response | TCaught> => {
+	let result: MaybePromise<unknown>;
 	try {
-		return invokeWithMiddleware(
+		result = invokeWithMiddleware(
 			implementation.middleware,
 			implementation.handler as RuntimeRouteHandler,
 			{
@@ -197,16 +200,8 @@ const invokeHandler = (
 			implementation.defaultStatus ?? 200,
 		);
 	} catch (error) {
-		return Promise.reject(error);
+		return catchError(error);
 	}
-};
-
-const runHandler = (
-	implementation: RuntimeImplementation,
-	request: RouteRequest,
-	options: CreateRouteHandlersOptions,
-): MaybePromise<RouteResult | Response> => {
-	const result = invokeHandler(implementation, request);
 	return result instanceof Promise
 		? result.then((value) =>
 				normalizeHandlerResult(implementation, value, options),
@@ -215,16 +210,18 @@ const runHandler = (
 };
 
 // Validates the request, runs the middleware and handler, and validates what
-// they return.
-export const executeRoute = (
+// they return. `catchError` receives what a synchronous handler throws, once its
+// middleware has seen it. Everything else throws or rejects.
+export const executeRoute = <TCaught = never>(
 	implementation: RuntimeImplementation,
 	request: RouteRequest,
 	options: CreateRouteHandlersOptions = {},
 	headersValidated = false,
-): MaybePromise<RouteResult | Response> => {
+	catchError: (error: unknown) => MaybePromise<TCaught> = reject,
+): MaybePromise<RouteResult | Response | TCaught> => {
 	const { requestSchemas } = implementation;
 	if (!requestSchemas || options.disableRequestValidation) {
-		return runHandler(implementation, request, options);
+		return runHandler(implementation, request, options, catchError);
 	}
 	// Replaces the segments in `request` with their validated values.
 	const validated = validateRequestSegments(
@@ -233,6 +230,8 @@ export const executeRoute = (
 		headersValidated,
 	);
 	return validated instanceof Promise
-		? validated.then(() => runHandler(implementation, request, options))
-		: runHandler(implementation, request, options);
+		? validated.then(() =>
+				runHandler(implementation, request, options, catchError),
+			)
+		: runHandler(implementation, request, options, catchError);
 };

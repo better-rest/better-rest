@@ -81,7 +81,7 @@ export function toSentIssues(
 /**
  * The built-in error sent when the request body cannot be decoded or request
  * validation fails. A validation failure has the issues as its `cause`, which
- * isn't sent.
+ * isn't sent. Send them with {@link toSentIssues} in an interceptor.
  *
  * @remarks Add it to a route with `.error()` for the client to type it.
  *

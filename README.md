@@ -95,7 +95,7 @@ export const router = {
 ## Request Validation
 
 Requests are validated before the handler runs, with any Standard Schema such
-as Zod, Valibot or ArkType. An invalid request gets a `400`. Params, query and
+as Zod, Valibot or ArkType. An invalid request gets a `400` and sees no validation issues by default. Params, query and
 headers arrive as strings, so their schemas coerce.
 
 A handler receives the validated `params`, `query`, `headers` and `body`, the
@@ -103,7 +103,8 @@ A handler receives the validated `params`, `query`, `headers` and `body`, the
 for statuses, headers and cookies. To read the native `Request`, put it in the
 context.
 
-[Validation](https://better-rest.dev/docs/http-behavior/validation) and
+[Validation](https://better-rest.dev/docs/http-behavior/validation),
+[Send Validation Issues](https://better-rest.dev/docs/server/interceptors#send-validation-issues) and
 [Handler Arguments](https://better-rest.dev/docs/route-builder#handler-arguments)
 
 ```ts

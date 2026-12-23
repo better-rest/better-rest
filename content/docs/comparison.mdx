@@ -1,6 +1,8 @@
 ---
 title: Comparison
 description: How better-rest differs from oRPC, Hono, Elysia and tRPC, and when to pick one of them instead.
+sidebar:
+  icon: scale
 ---
 
 better-rest is a typed HTTP framework. A route reads like a route in any HTTP
@@ -36,7 +38,7 @@ on one server can be a counter in memory, while one across several servers needs
 a shared store.
 
 These are left to the project, as your own code or a specialized library, called
-from [middleware](/docs/middleware) or an
+from [middleware](/docs/middleware-and-context) or an
 [interceptor](/docs/server/interceptors). The tradeoff is that you choose and
 connect them yourself.
 

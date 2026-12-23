@@ -76,7 +76,7 @@ type ToolFromRoute = {
 ```
 
 `tools` is an array, so filter or change tools with array methods, such as by
-[metadata](/docs/middleware#metadata):
+[metadata](/docs/middleware-and-context#metadata):
 
 ```ts
 const agentTools = tools.filter(({ route }) => route.meta?.access !== "admin");

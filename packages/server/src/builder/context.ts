@@ -4,7 +4,7 @@ import type { Merge } from "@better-rest/core/utils";
  * The initial context every route requires. Augment it with `declare module
  * "@better-rest/server"`.
  *
- * @see {@link https://better-rest.dev/docs/middleware#context}
+ * @see {@link https://better-rest.dev/docs/middleware-and-context#context}
  */
 export interface DefaultContext {}
 

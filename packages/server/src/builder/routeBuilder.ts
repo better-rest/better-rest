@@ -159,7 +159,7 @@ export class ServerRouteBuilder<
 		});
 	}
 
-	/** Adds middleware, which runs after the request is validated and returns the response of `next()` or `respond()`. @see {@link https://better-rest.dev/docs/middleware#add-middleware} */
+	/** Adds middleware, which runs after the request is validated and returns the response of `next()` or `respond()`. @see {@link https://better-rest.dev/docs/middleware-and-context#add-middleware} */
 	use<TResult extends MaybePromise<MiddlewareResponse>>(
 		middleware: (
 			request: MiddlewareRequest<HandlerRoute<TState>, TContext>,
@@ -173,7 +173,7 @@ export class ServerRouteBuilder<
 				WithoutStatic<TState>
 			>
 		: never;
-	/** Adds middleware defined with `route.middleware()`. The server must provide the context that it reads and the route lacks. @see {@link https://better-rest.dev/docs/middleware#reuse-middleware} */
+	/** Adds middleware defined with `route.middleware()`. The server must provide the context that it reads and the route lacks. @see {@link https://better-rest.dev/docs/middleware-and-context#reuse-middleware} */
 	use<TMiddleware extends AnyReusableMiddleware>(
 		middleware: TMiddleware &
 			NoInfer<
@@ -204,7 +204,7 @@ export class ServerRouteBuilder<
 		});
 	}
 
-	/** Defines middleware once to add to many routes, typed by what this builder declares. @see {@link https://better-rest.dev/docs/middleware#reuse-middleware} */
+	/** Defines middleware once to add to many routes, typed by what this builder declares. @see {@link https://better-rest.dev/docs/middleware-and-context#reuse-middleware} */
 	middleware<
 		TRequest extends RequestFields = EmptyObject,
 		TResult extends MaybePromise<MiddlewareResponse> =
@@ -228,7 +228,7 @@ export class ServerRouteBuilder<
 		return Object.assign(middleware, { "~betterrest": {} }) as never;
 	}
 
-	/** Declares initial context the server provides for every request. @see {@link https://better-rest.dev/docs/middleware#context} */
+	/** Declares initial context the server provides for every request. @see {@link https://better-rest.dev/docs/middleware-and-context#context} */
 	$context<TValues extends object>(): BuilderFor<
 		ServerRouteBuilderKind<
 			ExtendContext<TInitial, TValues>,

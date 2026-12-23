@@ -108,7 +108,7 @@ reports it on the server.
 A stream's generator ends at its next `yield` once the client disconnects. To
 also stop waiting between events, put the request's
 [`AbortSignal`](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal)
-in the [context](/docs/middleware#context):
+in the [context](/docs/middleware-and-context#context):
 
 ```ts
 const notifications = route

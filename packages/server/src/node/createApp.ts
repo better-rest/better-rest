@@ -24,7 +24,7 @@ export type NodeAppContext<TContext extends object> =
 /**
  * Options of the Node `createApp()`.
  *
- * @see {@link https://better-rest.dev/docs/server/overview#options}
+ * @see {@link https://better-rest.dev/docs/server/serving-routes#options}
  */
 export type CreateNodeAppOptions<TContext extends object = EmptyObject> =
 	CreateRouteHandlersOptions & {
@@ -45,7 +45,7 @@ export type CreateNodeAppOptions<TContext extends object = EmptyObject> =
 /**
  * A request listener that serves a route tree, for `http.createServer()`.
  *
- * @see {@link https://better-rest.dev/docs/server/overview#node}
+ * @see {@link https://better-rest.dev/docs/server/serving-routes#node}
  */
 export type NodeApp = (
 	request: IncomingMessage,
@@ -60,7 +60,7 @@ export type NodeApp = (
  * response instead. To serve the routes from a framework, use {@link
  * createRouteHandlers} or {@link createCatchAllHandler}.
  *
- * @see {@link https://better-rest.dev/docs/server/overview#create-an-app}
+ * @see {@link https://better-rest.dev/docs/server/serving-routes#create-an-app}
  */
 export function createApp<
 	TRouter extends RuntimeImplementationTree<EmptyObject>,
@@ -72,7 +72,7 @@ export function createApp<
  * Creates a Node request listener for routes that require initial context, so
  * `context` is required.
  *
- * @see {@link https://better-rest.dev/docs/server/overview#create-an-app}
+ * @see {@link https://better-rest.dev/docs/server/serving-routes#create-an-app}
  */
 export function createApp<TRouter extends RuntimeImplementationTree>(
 	router: TRouter,

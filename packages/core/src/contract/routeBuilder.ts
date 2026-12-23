@@ -287,14 +287,14 @@ export class RouteBuilder<
 		);
 	}
 
-	/** Declares the metadata shape that `.meta()` values must match. @see {@link https://better-rest.dev/docs/middleware#metadata} */
+	/** Declares the metadata shape that `.meta()` values must match. @see {@link https://better-rest.dev/docs/middleware-and-context#metadata} */
 	$meta<TShape extends object>(): [TShape] extends [unknown]
 		? BuilderFor<TKind, WithMetaShape<TState, TShape>>
 		: never {
 		return this as never;
 	}
 
-	/** Adds metadata, merged with earlier metadata. @see {@link https://better-rest.dev/docs/middleware#metadata} */
+	/** Adds metadata, merged with earlier metadata. @see {@link https://better-rest.dev/docs/middleware-and-context#metadata} */
 	meta<const TMeta extends Partial<TState["metaShape"]>>(
 		this: AvailableCheck<TState, "meta"> & this,
 		meta: TMeta,

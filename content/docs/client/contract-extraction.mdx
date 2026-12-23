@@ -85,7 +85,7 @@ The build imports `router.ts` and everything it imports, so keep them free of
 side effects. A module that throws on import, such as one that checks
 environment variables, fails the build. One that opens a database connection
 or a timer keeps it from finishing. Create such services in the server and pass
-them as [context](/docs/middleware#context).
+them as [context](/docs/middleware-and-context#context).
 :::
 
 The extracted contract has no schemas, so the client can't validate responses.

@@ -15,7 +15,7 @@ export type RouteMeta = object;
  * The metadata shape of every route. Augment it with `declare module
  * "@better-rest/server"`, or `"@better-rest/core"` for routes defined with it.
  *
- * @see {@link https://better-rest.dev/docs/middleware#metadata}
+ * @see {@link https://better-rest.dev/docs/middleware-and-context#metadata}
  */
 export interface DefaultMeta {}
 

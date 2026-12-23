@@ -352,7 +352,7 @@ It receives the same arguments as the handler, plus `next`. Its types come from
 what the route declares before it. The server provides the initial context, and
 metadata lets shared middleware treat each route differently.
 
-[Middleware and Context](https://better-rest.dev/docs/middleware)
+[Middleware and Context](https://better-rest.dev/docs/middleware-and-context)
 
 ```ts
 import { createApp, route } from "@better-rest/server";
@@ -496,7 +496,7 @@ app-wide work such as logging, CORS or rate limits. Use middleware for work
 that needs a route's typed input or adds context.
 
 [Interceptor Recipes](https://better-rest.dev/docs/server/interceptors#recipes)
-and [Middleware or Interceptor](https://better-rest.dev/docs/middleware#middleware-or-interceptor)
+and [Middleware or Interceptor](https://better-rest.dev/docs/middleware-and-context#middleware-or-interceptor)
 
 ```ts
 import { createApp, interceptor, onError, route } from "@better-rest/server";
@@ -519,7 +519,7 @@ export default createApp(router, {
 `@better-rest/server/node` serves the same routes with `node:http`. Import
 interceptors from it too. They can write to the `ServerResponse`.
 
-[Serving Routes](https://better-rest.dev/docs/server/overview)
+[Serving Routes](https://better-rest.dev/docs/server/serving-routes)
 
 ```ts
 import { createServer } from "node:http";

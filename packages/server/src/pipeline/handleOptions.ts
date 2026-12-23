@@ -5,7 +5,7 @@ import type { SseOptions } from "./sse.ts";
 /**
  * The validation and stream options of apps and framework handlers.
  *
- * @see {@link https://better-rest.dev/docs/server/overview#options}
+ * @see {@link https://better-rest.dev/docs/server/serving-routes#options}
  */
 export type CreateRouteHandlersOptions = {
 	/**

@@ -165,23 +165,48 @@ arguments:
 ## Merge Tools
 
 A model reads every tool's definition before calling any, so a large API
-fills its context. `mergeTools()` replaces them with two tools, which stay the
+fills its context. `mergeTools()` replaces them with three tools, which stay the
 same size however many routes there are:
 
 ```ts
-const { findRoutes, callRoute } = mergeTools(tools);
-const agentTools = [findRoutes, callRoute];
+const { searchTools, callReadTool, callWriteTool } = mergeTools(tools);
+const agentTools = [searchTools, callReadTool, callWriteTool];
 ```
 
-- `find_routes` lists tools whose name, title or description contains every
-  word of a query, and returns the definitions of tools it's asked for.
-- `call_route` calls a tool by name.
+- `search_tools` lists the tools whose name, title and description contain the
+  most words of a query, or every tool when none match. It also returns the
+  definitions of tools it's asked for.
+- `call_read_tool` calls a tool by name if it has `readOnlyHint`, so a host can
+  run reads without asking the user. `call_write_tool` calls any tool.
 - Keep frequently used tools next to them:
-  `[...tools.filter(isFrequent), findRoutes, callRoute]`.
+  `[...tools.filter(isFrequent), searchTools, callReadTool, callWriteTool]`.
 - Two tools with the same name throw.
 
-To search another way, such as by tag, write your own find tool and pair it
-with `callRoute`.
+Pass `search` to find tools another way, such as by tag:
+
+```ts
+const merged = mergeTools(tools, {
+	search: (query, tools) =>
+		tools.filter(({ route }) => route.openApi?.tags?.includes(query)),
+});
+```
+
+`GET` routes have `readOnlyHint`. To change a tool's definition, such as to mark
+a `POST` search as read-only, set it in the route's metadata and apply it before
+merging:
+
+```ts
+declare module "@better-rest/server" {
+	interface DefaultMeta {
+		tool?: Partial<ToolDefinition>;
+	}
+}
+
+const described = tools.map((tool) => ({
+	...tool,
+	definition: { ...tool.definition, ...tool.route.meta?.tool },
+}));
+```
 
 ## Options
 

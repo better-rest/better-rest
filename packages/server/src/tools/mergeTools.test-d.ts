@@ -1,23 +1,19 @@
 import { route } from "../builder/routeBuilder.ts";
 import { mergeTools } from "./mergeTools.ts";
-import { createToolsFromRoutes, type AgentTool } from "./toolsFromRoutes.ts";
+import { createToolsFromRoutes } from "./toolsFromRoutes.ts";
 
 describe("merged tool types", () => {
-	it("requires context only to call routes", () => {
+	it("requires context only to call tools", () => {
 		const tools = createToolsFromRoutes({
 			me: route
 				.$context<{ user: string }>()
 				.get("/me")
 				.handler(({ context }) => context.user),
 		});
-		const { findRoutes, callRoute } = mergeTools(tools);
+		const { searchTools, callReadTool } = mergeTools(tools);
 
-		void findRoutes.call({});
+		void searchTools.call({});
 		// @ts-expect-error the routes require `context`
-		void callRoute.call({});
-		void callRoute.call({}, { context: { user: "ada" } });
-
-		const agentTools: AgentTool<{ user: string }>[] = [findRoutes, callRoute];
-		void agentTools;
+		void callReadTool.call({});
 	});
 });

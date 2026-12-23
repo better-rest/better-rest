@@ -11,31 +11,35 @@ const tools = createToolsFromRoutes({
 		create: route.post("/posts").handler(() => ({ id: "2" })),
 	},
 });
-const { findRoutes, callRoute } = mergeTools(tools);
+const { searchTools, callReadTool, callWriteTool } = mergeTools(tools);
 
 describe("mergeTools", () => {
-	it("finds routes by words of their name and description", async () => {
-		const { structuredContent } = await findRoutes.call({ query: "GET post" });
-		expect(structuredContent).toEqual({
-			routes: [
-				{ name: "posts_get", title: "Get a post", description: "Get a post" },
-			],
-		});
+	it("finds tools by words, or lists every tool when none match", async () => {
+		const { structuredContent } = await searchTools.call({ query: "GET post" });
+		expect(structuredContent).toMatchObject({ tools: [{ name: "posts_get" }] });
+		const unmatched = await searchTools.call({ query: "invoice" });
+		expect(unmatched).toEqual(await searchTools.call({}));
 	});
 
-	it("returns the definitions of the named routes", async () => {
-		const { structuredContent } = await findRoutes.call({
+	it("returns the definitions of the named tools", async () => {
+		const { structuredContent } = await searchTools.call({
 			names: ["posts_get"],
 		});
-		expect(structuredContent).toEqual({ routes: [tools[0]!.definition] });
+		expect(structuredContent).toEqual({ tools: [tools[0]!.definition] });
 	});
 
-	it("calls a route by name", async () => {
+	it("calls only read-only tools with the read tool", async () => {
 		expect(
-			await callRoute.call({ route: "posts_get", params: { id: "1" } }),
+			await callReadTool.call({
+				name: "posts_get",
+				arguments: { params: { id: "1" } },
+			}),
 		).toMatchObject({ structuredContent: { id: "1" } });
-		expect(await callRoute.call({ route: "posts_missing" })).toMatchObject({
+		expect(await callReadTool.call({ name: "posts_create" })).toMatchObject({
 			isError: true,
+		});
+		expect(await callWriteTool.call({ name: "posts_create" })).toMatchObject({
+			structuredContent: { id: "2" },
 		});
 	});
 

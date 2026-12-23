@@ -11,14 +11,22 @@ const toJsonResult = (value: JsonValue): ToolResult => ({
 	structuredContent: value,
 });
 
-const matches = (definition: ToolDefinition, words: readonly string[]) => {
-	const text = [definition.name, definition.title, definition.description]
-		.join(" ")
-		.toLowerCase();
-	return words.every((word) => text.includes(word));
+const searchByWords = <T extends { definition: ToolDefinition }>(
+	query: string,
+	tools: readonly T[],
+) => {
+	const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+	const scores = tools.map(({ definition }) => {
+		const text = [definition.name, definition.title, definition.description]
+			.join(" ")
+			.toLowerCase();
+		return words.filter((word) => text.includes(word)).length;
+	});
+	const best = Math.max(...scores);
+	return tools.filter((_, index) => scores[index] === best);
 };
 
-// Tool names identify routes, so two with the same name throw when the tool is
+// Tools are called by name, so two with the same name throw when the tool is
 // created instead of one being unreachable.
 const toToolMap = <T extends { definition: ToolDefinition }>(
 	tools: readonly T[],
@@ -33,14 +41,18 @@ const toToolMap = <T extends { definition: ToolDefinition }>(
 	return byName;
 };
 
-const createFindTool = (
-	tools: readonly { definition: ToolDefinition }[],
-	byName: ReadonlyMap<string, { definition: ToolDefinition }>,
+const createSearchTool = <T extends { definition: ToolDefinition }>(
+	tools: readonly T[],
+	byName: ReadonlyMap<string, T>,
+	search: (
+		query: string,
+		tools: readonly T[],
+	) => readonly T[] | Promise<readonly T[]>,
 ): AgentTool => ({
 	definition: {
-		name: "find_routes",
+		name: "search_tools",
 		description:
-			"Finds API routes. Without arguments, lists the name and description of every route. `query` lists only routes whose name, title or description contains every one of its words, ignoring case, so use words the routes are likely named or described with. `names` returns the definitions of those routes, whose `inputSchema` describes the arguments a route is called with.",
+			"Finds tools. Without arguments, lists the name and description of every tool. `query` lists the tools that match it best, or every tool when none match. `names` returns the definitions of those tools, whose `inputSchema` describes the arguments a tool is called with. Call tools whose `annotations` set `readOnlyHint` with `call_read_tool`, and others with `call_write_tool`.",
 		inputSchema: {
 			type: "object",
 			properties: {
@@ -53,52 +65,48 @@ const createFindTool = (
 	call: async ({ query, names }) => {
 		if (Array.isArray(names)) {
 			return toJsonResult({
-				routes: names.flatMap(
+				tools: names.flatMap(
 					(name) => byName.get(String(name))?.definition ?? [],
 				) as JsonValue[],
 			});
 		}
-		const words =
-			typeof query === "string"
-				? query.toLowerCase().split(/\s+/).filter(Boolean)
-				: [];
+		const found = typeof query === "string" ? await search(query, tools) : [];
 		return toJsonResult({
-			routes: tools
-				.filter((tool) => matches(tool.definition, words))
-				.map(({ definition: { name, title, description } }) => ({
+			tools: (found.length > 0 ? found : tools).map(
+				({ definition: { name, title, description, annotations } }) => ({
 					name,
 					...(title && { title }),
 					...(description && { description }),
-				})),
+					...(annotations && { annotations }),
+				}),
+			),
 		});
 	},
 });
 
 const createCallTool = <TContext extends object>(
 	byName: ReadonlyMap<string, AgentTool<TContext>>,
+	definition: Pick<ToolDefinition, "name" | "description" | "annotations">,
 ): AgentTool<TContext> => ({
 	definition: {
-		name: "call_route",
-		description:
-			"Calls an API route by its name, with `params`, `query`, `headers` and `body` as the route's `inputSchema` describes.",
+		...definition,
 		inputSchema: {
 			type: "object",
 			properties: {
-				route: { type: "string" },
-				params: { type: "object" },
-				query: { type: "object" },
-				headers: { type: "object" },
-				body: {},
+				name: { type: "string" },
+				arguments: { type: "object" },
 			},
-			required: ["route"],
+			required: ["name"],
 		},
 	},
-	call: async ({ route, ...request }, ...options) => {
-		const tool = byName.get(String(route));
-		if (tool) return tool.call(request, ...options);
+	call: async ({ name, arguments: args }, ...options) => {
+		const tool = byName.get(String(name));
+		if (tool) {
+			return tool.call((args ?? {}) as Record<string, unknown>, ...options);
+		}
 		const json = {
-			code: "ROUTE_NOT_FOUND",
-			message: `No route is named "${String(route)}".`,
+			code: "TOOL_NOT_FOUND",
+			message: `\`${definition.name}\` can't call a tool named "${String(name)}".`,
 		};
 		return {
 			content: [{ type: "text", text: JSON.stringify(json) }],
@@ -108,29 +116,63 @@ const createCallTool = <TContext extends object>(
 });
 
 /**
- * Merges tools into two, `find_routes` and `call_route`, which stay the same
- * size however many routes there are.
+ * Merges tools into three, `search_tools`, `call_read_tool` and
+ * `call_write_tool`, which stay the same size however many tools there are.
  *
- * @remarks `find_routes` lists tools whose name, title or description contains
- * every word of a query, and returns the definitions of tools it's asked for.
- * `call_route` calls a tool by name. Two tools with the same name throw.
+ * @remarks `search_tools` finds tools and returns the definitions of those it's
+ * asked for. `call_read_tool` calls only tools with `readOnlyHint`, and
+ * `call_write_tool` calls any. Two tools with the same name throw.
  *
  * @see {@link https://better-rest.vercel.app/docs/agents/tools#merge-tools}
  */
-export function mergeTools<TContext extends object = EmptyObject>(
-	tools: readonly AgentTool<TContext>[],
+export function mergeTools<
+	TTool extends { definition: ToolDefinition },
+	TContext extends object = EmptyObject,
+>(
+	tools: readonly (TTool & AgentTool<TContext>)[],
+	options: {
+		/**
+		 * Returns the tools that match a query. When it returns none, every tool is
+		 * listed. Defaults to the tools whose name, title and description contain
+		 * the most words of the query.
+		 */
+		search?: (
+			query: string,
+			tools: readonly TTool[],
+		) => readonly TTool[] | Promise<readonly TTool[]>;
+	} = {},
 ): {
 	/**
-	 * Finds tools and their definitions. It calls no route, so it takes no
+	 * Finds tools and their definitions. It calls none of them, so it takes no
 	 * context.
 	 */
-	findRoutes: AgentTool;
+	searchTools: AgentTool;
+	/** Calls a tool with `readOnlyHint` by name. */
+	callReadTool: AgentTool<TContext>;
 	/** Calls a tool by name. */
-	callRoute: AgentTool<TContext>;
+	callWriteTool: AgentTool<TContext>;
 } {
 	const byName = toToolMap(tools);
+	const readOnly = tools.filter(
+		({ definition }) => definition.annotations?.readOnlyHint,
+	);
 	return {
-		findRoutes: createFindTool(tools, byName),
-		callRoute: createCallTool(byName),
+		searchTools: createSearchTool<TTool>(
+			tools,
+			byName,
+			options.search ?? searchByWords,
+		),
+		callReadTool: createCallTool(toToolMap(readOnly), {
+			name: "call_read_tool",
+			description:
+				"Calls a read-only tool by its name, with `arguments` as its `inputSchema` describes.",
+			annotations: { readOnlyHint: true },
+		}),
+		callWriteTool: createCallTool(byName, {
+			name: "call_write_tool",
+			description:
+				"Calls a tool that isn't read-only by its name, with `arguments` as its `inputSchema` describes.",
+			annotations: { readOnlyHint: false },
+		}),
 	};
 }

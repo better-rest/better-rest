@@ -1,4 +1,5 @@
 import { defineConfig } from "blume";
+import { gateway } from "blume/ai";
 import { vercel } from "blume/deploy";
 import { filesystem } from "blume/sources";
 import {
@@ -21,6 +22,17 @@ export default defineConfig({
 		text: "better-rest",
 	},
 	deployment: vercel({ site: "https://better-rest.dev" }),
+	ai: {
+		assistant: {
+			enabled: true,
+			provider: gateway({ model: "deepseek/deepseek-v4.1-flash-1214" }),
+			suggestions: [
+				{ label: "How do I define and call a route?" },
+				{ label: "How do I add authentication?" },
+				{ label: "How do I use it with Hono or Express?" },
+			],
+		},
+	},
 	agents: {
 		// The "details" block of llms.txt: what better-rest provides and when to
 		// use it. The llms.txt spec allows no headings here.

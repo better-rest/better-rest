@@ -5,7 +5,7 @@ import type { SseOptions } from "./sse.ts";
 /**
  * The validation and stream options of apps and framework handlers.
  *
- * @see {@link https://better-rest.vercel.app/docs/server/overview#options}
+ * @see {@link https://better-rest.dev/docs/server/overview#options}
  */
 export type CreateRouteHandlersOptions = {
 	/**
@@ -44,7 +44,7 @@ export type ContextOption<TContext extends object> = object extends TContext
 /**
  * Options that both kinds of framework handler take on each request.
  *
- * @see {@link https://better-rest.vercel.app/docs/server/framework-integration#handle-options}
+ * @see {@link https://better-rest.dev/docs/server/framework-integration#handle-options}
  */
 export type HandleOptions<TContext extends object = EmptyObject> =
 	ContextOption<TContext> & {
@@ -64,7 +64,7 @@ export type HandleOptions<TContext extends object = EmptyObject> =
 /**
  * Options that the catch-all handler takes on each request.
  *
- * @see {@link https://better-rest.vercel.app/docs/server/framework-integration#handle-options}
+ * @see {@link https://better-rest.dev/docs/server/framework-integration#handle-options}
  */
 export type CatchAllHandleOptions<TContext extends object = EmptyObject> =
 	HandleOptions<TContext> & {

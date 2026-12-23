@@ -14,7 +14,7 @@ import type { ClientRequestForDefinition } from "../contract/request.ts";
  * Fetch options of a call, except the method, body and headers, which come from
  * the route and the request.
  *
- * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#fetch-options}
+ * @see {@link https://better-rest.dev/docs/client/fetch-client#fetch-options}
  */
 export type FetchOptions = Omit<RequestInit, "method" | "body" | "headers">;
 
@@ -24,7 +24,7 @@ export type ClientFetchOptions = Omit<FetchOptions, "signal">;
  * A function that sends requests, such as `fetch` or an app's `fetch`. Like
  * `fetch`, it receives fetch options as the second argument.
  *
- * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#custom-fetch}
+ * @see {@link https://better-rest.dev/docs/client/fetch-client#custom-fetch}
  */
 export type FetchLike = (
 	request: Request,
@@ -35,7 +35,7 @@ export type FetchLike = (
  * Headers added to every request: values, promises, or functions called for
  * each request.
  *
- * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#client-options}
+ * @see {@link https://better-rest.dev/docs/client/fetch-client#client-options}
  */
 export type ClientHeaders = Record<string, unknown>;
 
@@ -69,7 +69,7 @@ type ClientHeaderKeys<TClientHeaders extends ClientHeaders> = {
  * as the second argument. The headers that the client sets then become
  * optional.
  *
- * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#type-helpers}
+ * @see {@link https://better-rest.dev/docs/client/fetch-client#type-helpers}
  */
 export type InferClientRequest<
 	T extends ClientTypeSource,

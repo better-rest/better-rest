@@ -30,7 +30,7 @@ export type ClientTypeSource =
  * @remarks Accepts a client route, a route, or a whole tree, which returns a
  * tree of types.
  *
- * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#type-helpers}
+ * @see {@link https://better-rest.dev/docs/client/fetch-client#type-helpers}
  */
 export type InferClientResponse<T extends ClientTypeSource> =
 	T extends ClientRouteFunction
@@ -51,8 +51,8 @@ export type InferClientResponse<T extends ClientTypeSource> =
  * union of the errors of all its routes. It's the error type of `safe()` and
  * of TanStack Query.
  *
- * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#type-helpers}
- * @see {@link https://better-rest.vercel.app/docs/errors#what-a-call-rejects-with}
+ * @see {@link https://better-rest.dev/docs/client/fetch-client#type-helpers}
+ * @see {@link https://better-rest.dev/docs/errors#what-a-call-rejects-with}
  */
 export type InferClientError<T extends ClientTypeSource> = ErrorsOfTree<
 	InferClientErrors<T>
@@ -70,8 +70,8 @@ type ErrorsOfTree<T> = T extends Error
  * @remarks Accepts a client route, a route, or a whole tree. For one union of
  * the errors of all its routes, use `InferClientError`.
  *
- * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#type-helpers}
- * @see {@link https://better-rest.vercel.app/docs/errors#what-a-call-rejects-with}
+ * @see {@link https://better-rest.dev/docs/client/fetch-client#type-helpers}
+ * @see {@link https://better-rest.dev/docs/errors#what-a-call-rejects-with}
  */
 export type InferClientErrors<T extends ClientTypeSource> =
 	T extends ClientRouteFunction
@@ -92,7 +92,7 @@ export type InferClientErrors<T extends ClientTypeSource> =
  * @remarks Accepts a client route, a route, or a whole tree, which returns a
  * tree of types.
  *
- * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#type-helpers}
+ * @see {@link https://better-rest.dev/docs/client/fetch-client#type-helpers}
  */
 export type InferClientStreamData<T extends ClientTypeSource> =
 	T extends ClientRouteFunction

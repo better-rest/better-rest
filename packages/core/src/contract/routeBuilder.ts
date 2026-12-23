@@ -189,7 +189,7 @@ export class RouteBuilder<
 		return new RouteBuilder(state) as never;
 	}
 
-	/** Prepends a path prefix to the route path, before a method is selected. @see {@link https://better-rest.vercel.app/docs/route-builder#stacking-calls} */
+	/** Prepends a path prefix to the route path, before a method is selected. @see {@link https://better-rest.dev/docs/route-builder#stacking-calls} */
 	prefix<const TPrefix extends AbsolutePath>(
 		this: AvailableCheck<TState, "prefix"> & this,
 		prefix: TPrefix & NoTrailingSlashCheck<TPrefix>,
@@ -198,7 +198,7 @@ export class RouteBuilder<
 		return this.clone({ ...state, prefix: joinPrefix(state.prefix, prefix) });
 	}
 
-	/** Defines a GET route. @see {@link https://better-rest.vercel.app/docs/route-builder} */
+	/** Defines a GET route. @see {@link https://better-rest.dev/docs/route-builder} */
 	get<const TPath extends AbsolutePath | undefined = undefined>(
 		this: AvailableCheck<TState, "get"> & this,
 		path?: TPath & RoutePathCheck<TPath>,
@@ -206,7 +206,7 @@ export class RouteBuilder<
 		return this.clone(httpState(this["~betterrest"], "GET", path));
 	}
 
-	/** Defines a POST route. @see {@link https://better-rest.vercel.app/docs/route-builder} */
+	/** Defines a POST route. @see {@link https://better-rest.dev/docs/route-builder} */
 	post<const TPath extends AbsolutePath | undefined = undefined>(
 		this: AvailableCheck<TState, "post"> & this,
 		path?: TPath & RoutePathCheck<TPath>,
@@ -214,7 +214,7 @@ export class RouteBuilder<
 		return this.clone(httpState(this["~betterrest"], "POST", path));
 	}
 
-	/** Defines a PUT route. @see {@link https://better-rest.vercel.app/docs/route-builder} */
+	/** Defines a PUT route. @see {@link https://better-rest.dev/docs/route-builder} */
 	put<const TPath extends AbsolutePath | undefined = undefined>(
 		this: AvailableCheck<TState, "put"> & this,
 		path?: TPath & RoutePathCheck<TPath>,
@@ -222,7 +222,7 @@ export class RouteBuilder<
 		return this.clone(httpState(this["~betterrest"], "PUT", path));
 	}
 
-	/** Defines a PATCH route. @see {@link https://better-rest.vercel.app/docs/route-builder} */
+	/** Defines a PATCH route. @see {@link https://better-rest.dev/docs/route-builder} */
 	patch<const TPath extends AbsolutePath | undefined = undefined>(
 		this: AvailableCheck<TState, "patch"> & this,
 		path?: TPath & RoutePathCheck<TPath>,
@@ -230,7 +230,7 @@ export class RouteBuilder<
 		return this.clone(httpState(this["~betterrest"], "PATCH", path));
 	}
 
-	/** Defines a DELETE route. @see {@link https://better-rest.vercel.app/docs/route-builder} */
+	/** Defines a DELETE route. @see {@link https://better-rest.dev/docs/route-builder} */
 	delete<const TPath extends AbsolutePath | undefined = undefined>(
 		this: AvailableCheck<TState, "delete"> & this,
 		path?: TPath & RoutePathCheck<TPath>,
@@ -238,7 +238,7 @@ export class RouteBuilder<
 		return this.clone(httpState(this["~betterrest"], "DELETE", path));
 	}
 
-	/** Defines the request body, which is JSON or `multipart/form-data` unless the headers schema declares a `content-type`. @see {@link https://better-rest.vercel.app/docs/route-builder#request} */
+	/** Defines the request body, which is JSON or `multipart/form-data` unless the headers schema declares a `content-type`. @see {@link https://better-rest.dev/docs/route-builder#request} */
 	body<const TSchema extends StandardSchemaV1>(
 		this: AvailableCheck<TState, "body"> & this,
 		schema: TSchema,
@@ -248,7 +248,7 @@ export class RouteBuilder<
 		);
 	}
 
-	/** Defines request headers. @see {@link https://better-rest.vercel.app/docs/route-builder#request} */
+	/** Defines request headers. @see {@link https://better-rest.dev/docs/route-builder#request} */
 	headers<const TSchema extends RecordSchema>(
 		schema: TSchema & LowercaseHeadersCheck<TSchema>,
 	): BuilderFor<TKind, WithRequest<TState, "headers", TSchema>> {
@@ -261,7 +261,7 @@ export class RouteBuilder<
 		);
 	}
 
-	/** Defines URL query parameters. @see {@link https://better-rest.vercel.app/docs/route-builder#request} */
+	/** Defines URL query parameters. @see {@link https://better-rest.dev/docs/route-builder#request} */
 	query<const TSchema extends RecordSchema>(
 		schema: TSchema,
 	): BuilderFor<TKind, WithRequest<TState, "query", TSchema>> {
@@ -274,7 +274,7 @@ export class RouteBuilder<
 		);
 	}
 
-	/** Defines path parameters. @see {@link https://better-rest.vercel.app/docs/route-builder#request} */
+	/** Defines path parameters. @see {@link https://better-rest.dev/docs/route-builder#request} */
 	params<const TSchema extends RecordSchema>(
 		schema: TSchema & RequiredParamsCheck<TSchema>,
 	): BuilderFor<TKind, WithRequest<TState, "params", TSchema>> {
@@ -287,14 +287,14 @@ export class RouteBuilder<
 		);
 	}
 
-	/** Declares the metadata shape that `.meta()` values must match. @see {@link https://better-rest.vercel.app/docs/middleware#metadata} */
+	/** Declares the metadata shape that `.meta()` values must match. @see {@link https://better-rest.dev/docs/middleware#metadata} */
 	$meta<TShape extends object>(): [TShape] extends [unknown]
 		? BuilderFor<TKind, WithMetaShape<TState, TShape>>
 		: never {
 		return this as never;
 	}
 
-	/** Adds metadata, merged with earlier metadata. @see {@link https://better-rest.vercel.app/docs/middleware#metadata} */
+	/** Adds metadata, merged with earlier metadata. @see {@link https://better-rest.dev/docs/middleware#metadata} */
 	meta<const TMeta extends Partial<TState["metaShape"]>>(
 		this: AvailableCheck<TState, "meta"> & this,
 		meta: TMeta,
@@ -308,7 +308,7 @@ export class RouteBuilder<
 		});
 	}
 
-	/** Sets OpenAPI operation fields. Repeated calls merge `tags` and `extensions` and replace the other fields. @see {@link https://better-rest.vercel.app/docs/openapi#describe-routes} */
+	/** Sets OpenAPI operation fields. Repeated calls merge `tags` and `extensions` and replace the other fields. @see {@link https://better-rest.dev/docs/openapi#describe-routes} */
 	openAPI(
 		openApi: OpenApiRouteOptions,
 	): BuilderFor<
@@ -322,7 +322,7 @@ export class RouteBuilder<
 		});
 	}
 
-	/** Defines a successful response, JSON unless its headers declare a `content-type`. The status defaults to 200. @see {@link https://better-rest.vercel.app/docs/route-builder#defined-responses} */
+	/** Defines a successful response, JSON unless its headers declare a `content-type`. The status defaults to 200. @see {@link https://better-rest.dev/docs/route-builder#defined-responses} */
 	response<
 		const TSchema extends StandardSchemaV1,
 		const TOptions extends ResponseOptions | undefined = undefined,
@@ -335,7 +335,7 @@ export class RouteBuilder<
 	): [TSchema] extends [unknown]
 		? BuilderFor<TKind, WithResponse<TState, { body: TSchema }, TOptions>>
 		: never;
-	/** Defines a successful Server-Sent Event stream response with `sse(schema)`. The status defaults to 200. @see {@link https://better-rest.vercel.app/docs/server-sent-events} */
+	/** Defines a successful Server-Sent Event stream response with `sse(schema)`. The status defaults to 200. @see {@link https://better-rest.dev/docs/server-sent-events} */
 	response<
 		const TSchema extends StandardSchemaV1,
 		const TOptions extends ResponseOptions | undefined = undefined,
@@ -348,7 +348,7 @@ export class RouteBuilder<
 	): [TSchema] extends [unknown]
 		? BuilderFor<TKind, WithResponse<TState, { sse: TSchema }, TOptions>>
 		: never;
-	/** Defines a successful response without a body with `noBody()`. The status defaults to 204. @see {@link https://better-rest.vercel.app/docs/route-builder#no-content-responses} */
+	/** Defines a successful response without a body with `noBody()`. The status defaults to 204. @see {@link https://better-rest.dev/docs/route-builder#no-content-responses} */
 	response<const TOptions extends ResponseOptions = EmptyObject>(
 		noBody: NoBodyResponse &
 			AfterRawResponseCheck<TState> &
@@ -360,7 +360,7 @@ export class RouteBuilder<
 				WithResponse<TState, EmptyObject, NoBodyOptions<TOptions>>
 			>
 		: never;
-	/** Declares that the handler returns a Fetch `Response`, which is sent as it is. @see {@link https://better-rest.vercel.app/docs/route-builder#raw-responses} */
+	/** Declares that the handler returns a Fetch `Response`, which is sent as it is. @see {@link https://better-rest.dev/docs/route-builder#raw-responses} */
 	response(
 		raw: RawResponse & RawResponseCheck<TState>,
 		options?: Pick<ResponseOptions, "description">,
@@ -384,13 +384,13 @@ export class RouteBuilder<
 		);
 	}
 
-	/** Adds an error defined with `routeError`. @see {@link https://better-rest.vercel.app/docs/errors#define-and-throw} */
+	/** Adds an error defined with `routeError`. @see {@link https://better-rest.dev/docs/errors#define-and-throw} */
 	error<const TDefinition extends AnyRouteErrorClass>(
 		definition: TDefinition,
 	): [TDefinition] extends [unknown]
 		? BuilderFor<TKind, WithError<TState, TDefinition>>
 		: never;
-	/** Adds an error, the same as adding `routeError(code, options)`. The status defaults to 400. @see {@link https://better-rest.vercel.app/docs/errors#define-and-throw} */
+	/** Adds an error, the same as adding `routeError(code, options)`. The status defaults to 400. @see {@link https://better-rest.dev/docs/errors#define-and-throw} */
 	error<
 		const TCode extends string,
 		const TOptions extends RouteErrorDefinitionOptions | undefined = undefined,
@@ -423,8 +423,8 @@ export class RouteBuilder<
  * @remarks Every call returns a new builder, so you can use a partial route as
  * a base.
  *
- * @see {@link https://better-rest.vercel.app/docs/contract-first}
- * @see {@link https://better-rest.vercel.app/docs/route-builder}
+ * @see {@link https://better-rest.dev/docs/contract-first}
+ * @see {@link https://better-rest.dev/docs/route-builder}
  */
 export const route: BuilderFor<RouteBuilderKind, RootBuilderState> =
 	new RouteBuilder();

@@ -28,8 +28,8 @@ export type RouteErrorOptions<
  * @remarks It's sent as JSON with its `code`, `message` and `data`, and its
  * status and headers. `cause` is never sent.
  *
- * @see {@link https://better-rest.vercel.app/docs/errors#whats-sent}
- * @see {@link https://better-rest.vercel.app/docs/errors#what-a-call-rejects-with}
+ * @see {@link https://better-rest.dev/docs/errors#whats-sent}
+ * @see {@link https://better-rest.dev/docs/errors#what-a-call-rejects-with}
  */
 export class RouteError<
 	TCode extends string = string,
@@ -90,7 +90,7 @@ type ErrorWithCode<T, TCode extends string> = unknown extends T
  * }
  * ```
  *
- * @see {@link https://better-rest.vercel.app/docs/errors#handle-errors-on-the-client}
+ * @see {@link https://better-rest.dev/docs/errors#handle-errors-on-the-client}
  */
 export function isRouteError<T, TCode extends ErrorCode<T>>(
 	error: T,
@@ -115,7 +115,7 @@ export type RouteErrorDefinition = {
 /**
  * Options of `routeError` and the route builder's `.error()`.
  *
- * @see {@link https://better-rest.vercel.app/docs/errors#define-and-throw}
+ * @see {@link https://better-rest.dev/docs/errors#define-and-throw}
  */
 export type RouteErrorDefinitionOptions = {
 	/** From 400 to 599. Defaults to `400`. */
@@ -212,7 +212,7 @@ export type RouteErrorClassFor<
  * throw new UserNotFound({ data: { id: "42" } });
  * ```
  *
- * @see {@link https://better-rest.vercel.app/docs/errors#outside-handlers}
+ * @see {@link https://better-rest.dev/docs/errors#outside-handlers}
  */
 export function routeError<
 	const TCode extends string,
@@ -298,7 +298,7 @@ export function routeError<
  *
  * @remarks Add it to a route with `.error()` for the client to type it.
  *
- * @see {@link https://better-rest.vercel.app/docs/errors#built-in-errors}
+ * @see {@link https://better-rest.dev/docs/errors#built-in-errors}
  */
 export const InternalServerError = routeError("INTERNAL_SERVER_ERROR", {
 	status: 500,

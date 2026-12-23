@@ -62,14 +62,14 @@ export type ContractImplementerLeaf<
 					: EmptyObject
 				: EmptyObject)
 	: MissingResponse) & {
-		/** Declares initial context the server provides. @see {@link https://better-rest.vercel.app/docs/middleware#context} */
+		/** Declares initial context the server provides. @see {@link https://better-rest.dev/docs/middleware#context} */
 		$context<TValues extends object>(): ContractImplementerLeaf<
 			TContract,
 			ExtendContext<TInitial, TValues>,
 			ExtendContext<TContext, TValues>,
 			TStatic
 		>;
-		/** Wraps this contract leaf with middleware. @see {@link https://better-rest.vercel.app/docs/middleware} */
+		/** Wraps this contract leaf with middleware. @see {@link https://better-rest.dev/docs/middleware} */
 		use<TResult extends MaybePromise<MiddlewareResponse>>(
 			middleware: (
 				request: MiddlewareRequest<TContract["~betterrest"], TContext>,
@@ -80,7 +80,7 @@ export type ContractImplementerLeaf<
 			ContextAfterInline<TContext, Awaited<TResult>>,
 			false
 		>;
-		/** Wraps this contract leaf with middleware defined with `route.middleware()`. @see {@link https://better-rest.vercel.app/docs/middleware#reuse-middleware} */
+		/** Wraps this contract leaf with middleware defined with `route.middleware()`. @see {@link https://better-rest.dev/docs/middleware#reuse-middleware} */
 		use<TMiddleware extends AnyReusableMiddleware>(
 			middleware: TMiddleware &
 				NoInfer<
@@ -130,14 +130,14 @@ export type ImplementerRootMethods<
 	TMetaShape extends object = ContractMetaShape<TContract>,
 	TStatic extends boolean = true,
 > = {
-	/** Declares initial context the server provides for every route in this tree. @see {@link https://better-rest.vercel.app/docs/middleware#context} */
+	/** Declares initial context the server provides for every route in this tree. @see {@link https://better-rest.dev/docs/middleware#context} */
 	$context<TValues extends object>(): ContractImplementerRoot<
 		TContract,
 		ExtendContext<TInitial, TValues>,
 		ExtendContext<TContext, TValues>,
 		TStatic
 	>;
-	/** Applies middleware to each route in this implementation tree. @see {@link https://better-rest.vercel.app/docs/middleware} */
+	/** Applies middleware to each route in this implementation tree. @see {@link https://better-rest.dev/docs/middleware} */
 	use<TResult extends MaybePromise<MiddlewareResponse>>(
 		middleware: (
 			request: ReusableMiddlewareRequest<RequestFields, TContext, TMetaShape>,
@@ -148,7 +148,7 @@ export type ImplementerRootMethods<
 		ContextAfterInline<TContext, Awaited<TResult>>,
 		false
 	>;
-	/** Applies middleware defined with `route.middleware()` to each route in this implementation tree. @see {@link https://better-rest.vercel.app/docs/middleware#reuse-middleware} */
+	/** Applies middleware defined with `route.middleware()` to each route in this implementation tree. @see {@link https://better-rest.dev/docs/middleware#reuse-middleware} */
 	use<TMiddleware extends AnyReusableMiddleware>(
 		middleware: TMiddleware &
 			NoInfer<

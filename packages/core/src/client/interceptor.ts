@@ -22,7 +22,7 @@ export type CalledRoute = Pick<InterceptedRoute, "method" | "path"> &
  * so clone a request with a body before each send except the last. Interceptors
  * run before the response is read, so they see error responses too.
  *
- * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#interceptors}
+ * @see {@link https://better-rest.dev/docs/client/fetch-client#interceptors}
  */
 export type ClientInterceptor = (args: {
 	/** The request to send, with the call's signal. */
@@ -48,7 +48,7 @@ export type ClientInterceptor = (args: {
  * });
  * ```
  *
- * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#interceptors}
+ * @see {@link https://better-rest.dev/docs/client/fetch-client#interceptors}
  */
 export function clientInterceptor(
 	interceptor: ClientInterceptor,

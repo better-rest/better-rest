@@ -1,4 +1,4 @@
-export const docsUrl = "https://better-rest.vercel.app/docs/";
+export const docsUrl = "https://better-rest.dev/docs/";
 export const contentsHeading = "## Contents";
 
 export const getHeadings = (markdown: string) => {

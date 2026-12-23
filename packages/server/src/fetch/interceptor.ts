@@ -15,7 +15,7 @@ import { toFetchResponse } from "./response.ts";
  * without calling `next()` to answer the request yourself, or throw to send an
  * error.
  *
- * @see {@link https://better-rest.vercel.app/docs/server/interceptors}
+ * @see {@link https://better-rest.dev/docs/server/interceptors}
  */
 export type Interceptor = (args: {
 	request: Request;
@@ -46,7 +46,7 @@ export type Interceptor = (args: {
  * });
  * ```
  *
- * @see {@link https://better-rest.vercel.app/docs/server/interceptors}
+ * @see {@link https://better-rest.dev/docs/server/interceptors}
  */
 export function interceptor(interceptor: Interceptor): Interceptor {
 	return interceptor;
@@ -102,7 +102,7 @@ export const intercept = (
  * });
  * ```
  *
- * @see {@link https://better-rest.vercel.app/docs/server/interceptors#errors-and-order}
+ * @see {@link https://better-rest.dev/docs/server/interceptors#errors-and-order}
  */
 export function errorResponse(error: unknown): Response {
 	try {
@@ -138,7 +138,7 @@ const isEventStream = (response: Response) =>
  * });
  * ```
  *
- * @see {@link https://better-rest.vercel.app/docs/server/interceptors#report-errors}
+ * @see {@link https://better-rest.dev/docs/server/interceptors#report-errors}
  */
 export function onError(
 	callback: (

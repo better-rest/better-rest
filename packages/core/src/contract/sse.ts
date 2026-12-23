@@ -3,7 +3,7 @@ import type { StandardSchemaV1 } from "../standard-schema/index.ts";
 /**
  * An event received from a stream.
  *
- * @see {@link https://better-rest.vercel.app/docs/server-sent-events#read-events}
+ * @see {@link https://better-rest.dev/docs/server-sent-events#read-events}
  */
 export type SseEvent<T> = {
 	/** The yielded value. */
@@ -29,7 +29,7 @@ export type SseResponse<TSchema extends StandardSchemaV1 = StandardSchemaV1> = {
  *
  * @remarks Pass it to `.response()` in place of a body schema.
  *
- * @see {@link https://better-rest.vercel.app/docs/server-sent-events}
+ * @see {@link https://better-rest.dev/docs/server-sent-events}
  */
 export function sse<const TSchema extends StandardSchemaV1>(
 	schema: TSchema,

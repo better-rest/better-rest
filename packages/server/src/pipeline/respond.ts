@@ -7,7 +7,7 @@ const respondBrand = Symbol("better-rest.respond");
 /**
  * Options of a response returned with {@link respond}.
  *
- * @see {@link https://better-rest.vercel.app/docs/route-builder#responses}
+ * @see {@link https://better-rest.dev/docs/route-builder#responses}
  */
 export type RespondOptions = {
 	/** From 200 to 299. Defaults to the only status the route defines, or `200`. */
@@ -48,7 +48,7 @@ export type RespondBodyCheck<TBody> = [Extract<TBody, Response>] extends [never]
  *
  * @remarks An `undefined` body sends no body.
  *
- * @see {@link https://better-rest.vercel.app/docs/route-builder#responses}
+ * @see {@link https://better-rest.dev/docs/route-builder#responses}
  */
 export function respond<TBody, const TOptions extends RespondOptions = {}>(
 	body: TBody & RespondBodyCheck<TBody>,

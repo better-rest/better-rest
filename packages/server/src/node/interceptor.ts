@@ -15,7 +15,7 @@ import { writeNodeResponse } from "./response.ts";
  * after the interceptor, also when a stream fails after it started. To answer
  * the request yourself, write the response and don't call `next()`.
  *
- * @see {@link https://better-rest.vercel.app/docs/server/interceptors#node}
+ * @see {@link https://better-rest.dev/docs/server/interceptors#node}
  */
 export type NodeInterceptor = (args: {
 	request: IncomingMessage;
@@ -39,7 +39,7 @@ export type NodeInterceptor = (args: {
  * });
  * ```
  *
- * @see {@link https://better-rest.vercel.app/docs/server/interceptors#node}
+ * @see {@link https://better-rest.dev/docs/server/interceptors#node}
  */
 export function interceptor(interceptor: NodeInterceptor): NodeInterceptor {
 	return interceptor;
@@ -90,7 +90,7 @@ export const intercept = (
  * });
  * ```
  *
- * @see {@link https://better-rest.vercel.app/docs/server/interceptors#node}
+ * @see {@link https://better-rest.dev/docs/server/interceptors#node}
  */
 export async function writeErrorResponse(
 	response: ServerResponse,
@@ -123,7 +123,7 @@ export async function writeErrorResponse(
  * });
  * ```
  *
- * @see {@link https://better-rest.vercel.app/docs/server/interceptors#node}
+ * @see {@link https://better-rest.dev/docs/server/interceptors#node}
  */
 export function onError(
 	callback: (

@@ -23,7 +23,7 @@ export type ResponseDefinition = {
 /**
  * Options of a defined response.
  *
- * @see {@link https://better-rest.vercel.app/docs/route-builder#defined-responses}
+ * @see {@link https://better-rest.dev/docs/route-builder#defined-responses}
  */
 export type ResponseOptions = {
 	/** From 200 to 299. Defaults to `200`. */

@@ -4,7 +4,7 @@
  * @remarks An `async` function or `.then()` loses the error type. To keep it,
  * return the call directly and annotate the wrapper with `ClientPromise`.
  *
- * @see {@link https://better-rest.vercel.app/docs/errors#with-safe}
+ * @see {@link https://better-rest.dev/docs/errors#with-safe}
  */
 export type ClientPromise<TData, TError> = Promise<TData> & {
 	readonly "~error"?: TError;
@@ -29,7 +29,7 @@ export type SafeResult<TData, TError> =
  * }
  * ```
  *
- * @see {@link https://better-rest.vercel.app/docs/errors#with-safe}
+ * @see {@link https://better-rest.dev/docs/errors#with-safe}
  */
 export function safe<TData, TError = unknown>(
 	promise: ClientPromise<TData, TError>,

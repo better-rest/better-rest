@@ -14,7 +14,7 @@ export type ValidationIssue = StandardSchemaV1.Issue;
  * and `headers`, as the schemas reported them. The `cause` of `BAD_REQUEST`
  * when validation fails.
  *
- * @see {@link https://better-rest.vercel.app/docs/errors#built-in-errors}
+ * @see {@link https://better-rest.dev/docs/errors#built-in-errors}
  */
 export class RequestValidationIssues {
 	/** The issues of the body. */
@@ -43,7 +43,7 @@ export class RequestValidationIssues {
  * The issues of a request that failed validation, by part, with only each
  * issue's `message` and the keys of its `path`.
  *
- * @see {@link https://better-rest.vercel.app/docs/server/interceptors#send-validation-issues}
+ * @see {@link https://better-rest.dev/docs/server/interceptors#send-validation-issues}
  */
 export type SentRequestValidationIssues = {
 	[TPart in keyof RequestValidationIssues]: {
@@ -65,7 +65,7 @@ const toSentIssue = ({ message, path }: ValidationIssue) => ({
  * input and values JSON can't encode, such as a bigint. Some messages quote
  * the input too.
  *
- * @see {@link https://better-rest.vercel.app/docs/server/interceptors#send-validation-issues}
+ * @see {@link https://better-rest.dev/docs/server/interceptors#send-validation-issues}
  */
 export function toSentIssues(
 	issues: RequestValidationIssues,
@@ -85,7 +85,7 @@ export function toSentIssues(
  *
  * @remarks Add it to a route with `.error()` for the client to type it.
  *
- * @see {@link https://better-rest.vercel.app/docs/errors#built-in-errors}
+ * @see {@link https://better-rest.dev/docs/errors#built-in-errors}
  */
 export const BadRequest = routeError("BAD_REQUEST", {
 	status: 400,
@@ -98,7 +98,7 @@ export const BadRequest = routeError("BAD_REQUEST", {
  *
  * @remarks Add it to a route with `.error()` for the client to type it.
  *
- * @see {@link https://better-rest.vercel.app/docs/errors#built-in-errors}
+ * @see {@link https://better-rest.dev/docs/errors#built-in-errors}
  */
 export const UnsupportedMediaType = routeError("UNSUPPORTED_MEDIA_TYPE", {
 	status: 415,
@@ -110,7 +110,7 @@ export const UnsupportedMediaType = routeError("UNSUPPORTED_MEDIA_TYPE", {
  *
  * @remarks Add it to a route with `.error()` for the client to type it.
  *
- * @see {@link https://better-rest.vercel.app/docs/errors#built-in-errors}
+ * @see {@link https://better-rest.dev/docs/errors#built-in-errors}
  */
 export const RouteNotFound = routeError("ROUTE_NOT_FOUND", {
 	status: 404,

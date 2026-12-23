@@ -123,7 +123,7 @@ const createCallTool = <TContext extends object>(
  * asked for. `call_read_tool` calls only tools with `readOnlyHint`, and
  * `call_write_tool` calls any. Two tools with the same name throw.
  *
- * @see {@link https://better-rest.vercel.app/docs/agents/tools#merge-tools}
+ * @see {@link https://better-rest.dev/docs/agents/tools#merge-tools}
  */
 export function mergeTools<
 	TTool extends { definition: ToolDefinition },

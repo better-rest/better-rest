@@ -324,7 +324,7 @@ type HandlerRouteOf<TRoute extends RouteDefinition> = Extract<
  * separately. Also takes a route tree or contract implementer, and returns a
  * tree of types.
  *
- * @see {@link https://better-rest.vercel.app/docs/route-builder#type-helpers}
+ * @see {@link https://better-rest.dev/docs/route-builder#type-helpers}
  */
 export type InferServerHandler<T extends HandlerTree> = T extends {
 	readonly "~betterrest": infer TRoute extends RouteDefinition;
@@ -404,7 +404,7 @@ type HandlerResponses<T> = T extends (...args: never) => unknown
  *
  * @remarks Also takes a route tree, and returns a tree of types.
  *
- * @see {@link https://better-rest.vercel.app/docs/route-builder#type-helpers}
+ * @see {@link https://better-rest.dev/docs/route-builder#type-helpers}
  */
 export type InferServerRequest<TRoute extends HandlerTree> = HandlerRequests<
 	InferServerHandler<TRoute>
@@ -415,7 +415,7 @@ export type InferServerRequest<TRoute extends HandlerTree> = HandlerRequests<
  *
  * @remarks Also takes a route tree, and returns a tree of types.
  *
- * @see {@link https://better-rest.vercel.app/docs/route-builder#type-helpers}
+ * @see {@link https://better-rest.dev/docs/route-builder#type-helpers}
  */
 export type InferServerResponse<TRoute extends HandlerTree> = HandlerResponses<
 	InferServerHandler<TRoute>

@@ -16,7 +16,7 @@ export type RawResponses = {
  * @remarks It must be the route's only response. The client types the route's
  * response as `status: number` and `body: unknown`.
  *
- * @see {@link https://better-rest.vercel.app/docs/route-builder#raw-responses}
+ * @see {@link https://better-rest.dev/docs/route-builder#raw-responses}
  */
 export function raw(): RawResponse {
 	return { [rawBrand]: true };

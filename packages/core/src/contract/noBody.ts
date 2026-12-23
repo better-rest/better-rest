@@ -8,7 +8,7 @@ export type NoBodyResponse = { readonly [noBodyBrand]: true };
  *
  * @remarks Pass it to `.response()` in place of a body schema.
  *
- * @see {@link https://better-rest.vercel.app/docs/route-builder#no-content-responses}
+ * @see {@link https://better-rest.dev/docs/route-builder#no-content-responses}
  */
 export function noBody(): NoBodyResponse {
 	return { [noBodyBrand]: true };

@@ -139,7 +139,7 @@ export class ServerRouteBuilder<
 		return new ServerRouteBuilder(state) as never;
 	}
 
-	/** Attaches the server handler that completes the route. @see {@link https://better-rest.vercel.app/docs/route-builder#responses} */
+	/** Attaches the server handler that completes the route. @see {@link https://better-rest.dev/docs/route-builder#responses} */
 	handler<const TResult extends AllowedHandlerResult<HandlerRoute<TState>>>(
 		handler: HandlerFor<HandlerRoute<TState>, TContext, TResult> &
 			ValidHandlerResult<HandlerRoute<TState>, TResult>,
@@ -147,7 +147,7 @@ export class ServerRouteBuilder<
 		return this.clone({ ...defaultRouteState(this["~betterrest"]), handler });
 	}
 
-	/** Completes the route with a response that never changes, serialized once at startup. The route can't have request input or middleware. @see {@link https://better-rest.vercel.app/docs/route-builder#static-responses} */
+	/** Completes the route with a response that never changes, serialized once at startup. The route can't have request input or middleware. @see {@link https://better-rest.dev/docs/route-builder#static-responses} */
 	static<const TResult extends AllowedHandlerResult<HandlerRoute<TState>>>(
 		this: AvailableCheck<TState, "static"> & this,
 		value: TResult & ValidStaticResult<HandlerRoute<TState>, TResult>,
@@ -159,7 +159,7 @@ export class ServerRouteBuilder<
 		});
 	}
 
-	/** Adds middleware, which runs after the request is validated and returns the response of `next()` or `respond()`. @see {@link https://better-rest.vercel.app/docs/middleware#add-middleware} */
+	/** Adds middleware, which runs after the request is validated and returns the response of `next()` or `respond()`. @see {@link https://better-rest.dev/docs/middleware#add-middleware} */
 	use<TResult extends MaybePromise<MiddlewareResponse>>(
 		middleware: (
 			request: MiddlewareRequest<HandlerRoute<TState>, TContext>,
@@ -173,7 +173,7 @@ export class ServerRouteBuilder<
 				WithoutStatic<TState>
 			>
 		: never;
-	/** Adds middleware defined with `route.middleware()`. The server must provide the context that it reads and the route lacks. @see {@link https://better-rest.vercel.app/docs/middleware#reuse-middleware} */
+	/** Adds middleware defined with `route.middleware()`. The server must provide the context that it reads and the route lacks. @see {@link https://better-rest.dev/docs/middleware#reuse-middleware} */
 	use<TMiddleware extends AnyReusableMiddleware>(
 		middleware: TMiddleware &
 			NoInfer<
@@ -204,7 +204,7 @@ export class ServerRouteBuilder<
 		});
 	}
 
-	/** Defines middleware once to add to many routes, typed by what this builder declares. @see {@link https://better-rest.vercel.app/docs/middleware#reuse-middleware} */
+	/** Defines middleware once to add to many routes, typed by what this builder declares. @see {@link https://better-rest.dev/docs/middleware#reuse-middleware} */
 	middleware<
 		TRequest extends RequestFields = EmptyObject,
 		TResult extends MaybePromise<MiddlewareResponse> =
@@ -228,7 +228,7 @@ export class ServerRouteBuilder<
 		return Object.assign(middleware, { "~betterrest": {} }) as never;
 	}
 
-	/** Declares initial context the server provides for every request. @see {@link https://better-rest.vercel.app/docs/middleware#context} */
+	/** Declares initial context the server provides for every request. @see {@link https://better-rest.dev/docs/middleware#context} */
 	$context<TValues extends object>(): BuilderFor<
 		ServerRouteBuilderKind<
 			ExtendContext<TInitial, TValues>,
@@ -246,7 +246,7 @@ export class ServerRouteBuilder<
  * @remarks Every call returns a new builder, so you can use a partial route as
  * a base. Without `.response()`, responses are inferred from the handler.
  *
- * @see {@link https://better-rest.vercel.app/docs/route-builder}
+ * @see {@link https://better-rest.dev/docs/route-builder}
  */
 export const route: BuilderFor<
 	ServerRouteBuilderKind<DefaultContext, DefaultContext>,

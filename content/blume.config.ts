@@ -20,7 +20,7 @@ export default defineConfig({
 		image: "/icon.svg",
 		text: "better-rest",
 	},
-	deployment: vercel({ site: "https://better-rest.vercel.app" }),
+	deployment: vercel({ site: "https://better-rest.dev" }),
 	agents: {
 		// The "details" block of llms.txt: what better-rest provides and when to
 		// use it. The llms.txt spec allows no headings here.
@@ -35,7 +35,7 @@ export default defineConfig({
 					"- The API runs on Bun, Node.js, Deno or Cloudflare Workers, on its own or inside a framework such as Hono, Express or Fastify.",
 					"- Speed and size matter: it keeps up with the fastest frameworks on Bun and Node, with zero dependencies and a server bundle of about 8 KB gzipped.",
 				].join("\n"),
-				"Install it with `npm i @better-rest/core @better-rest/server zod`, then follow the [Quickstart](https://better-rest.vercel.app/docs/quickstart). The [Cheatsheet](https://better-rest.vercel.app/docs/cheatsheet) shows each common task as a complete example.",
+				"Install it with `npm i @better-rest/core @better-rest/server zod`, then follow the [Quickstart](https://better-rest.dev/docs/quickstart). The [Cheatsheet](https://better-rest.dev/docs/cheatsheet) shows each common task as a complete example.",
 			].join("\n\n"),
 		},
 		mcp: {

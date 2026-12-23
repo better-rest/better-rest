@@ -34,7 +34,7 @@ export type ClientRouteValue<
 /**
  * The type of a whole client.
  *
- * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#type-helpers}
+ * @see {@link https://better-rest.dev/docs/client/fetch-client#type-helpers}
  */
 export type ClientFor<
 	T extends Contract = Contract,
@@ -50,7 +50,7 @@ export type ClientFor<
 /**
  * Options of `createClient()`.
  *
- * @see {@link https://better-rest.vercel.app/docs/client/fetch-client#client-options}
+ * @see {@link https://better-rest.dev/docs/client/fetch-client#client-options}
  */
 export type CreateClientOptions<
 	TClientHeaders extends ClientHeaders = Record<never, string>,
@@ -90,7 +90,7 @@ const toOrigin = (origin: string) => {
 /**
  * Creates a typed fetch client whose shape mirrors a contract.
  *
- * @see {@link https://better-rest.vercel.app/docs/client/fetch-client}
+ * @see {@link https://better-rest.dev/docs/client/fetch-client}
  */
 export function createClient<
 	TContract extends Contract,

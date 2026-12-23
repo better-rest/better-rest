@@ -4,8 +4,8 @@ Type-safe REST APIs, for developers and agents. Write a route once, and it's a
 validated HTTP endpoint, a typed client call, TanStack Query options, an
 OpenAPI operation and a tool for MCP servers and agent SDKs. Each section
 below is a common task with a complete example. The
-[documentation](https://better-rest.vercel.app/docs/quickstart) covers the rest,
-and [llms.txt](https://better-rest.vercel.app/llms.txt) lists it for agents.
+[documentation](https://better-rest.dev/docs/quickstart) covers the rest,
+and [llms.txt](https://better-rest.dev/llms.txt) lists it for agents.
 
 - [`@better-rest/server`](https://npmx.dev/package/@better-rest/server): routes and
   serving. Server code, including tests, only needs this package.
@@ -47,7 +47,7 @@ and [llms.txt](https://better-rest.vercel.app/llms.txt) lists it for agents.
 Define a route, serve it, and call it with a typed client. Here the client
 calls the app in the same process, which is also how you test it.
 
-[Quickstart](https://better-rest.vercel.app/docs/quickstart)
+[Quickstart](https://better-rest.dev/docs/quickstart)
 
 ```ts
 import { createApp, createClient, route } from "@better-rest/server";
@@ -71,7 +71,7 @@ console.log(status, body.message); // 200 "Hello", typed from the handler
 A route without a method is a `POST`. A route without a path gets its path
 from its keys in the route tree. `:name` segments are string params.
 
-[Route Builder](https://better-rest.vercel.app/docs/route-builder#method-and-path)
+[Route Builder](https://better-rest.dev/docs/route-builder#method-and-path)
 
 ```ts
 import { route } from "@better-rest/server";
@@ -103,8 +103,8 @@ A handler receives the validated `params`, `query`, `headers` and `body`, the
 for statuses, headers and cookies. To read the native `Request`, put it in the
 context.
 
-[Validation](https://better-rest.vercel.app/docs/http-behavior/validation) and
-[Handler Arguments](https://better-rest.vercel.app/docs/route-builder#handler-arguments)
+[Validation](https://better-rest.dev/docs/http-behavior/validation) and
+[Handler Arguments](https://better-rest.dev/docs/route-builder#handler-arguments)
 
 ```ts
 import { route } from "@better-rest/server";
@@ -126,7 +126,7 @@ const search = route
 
 Return the body, or `respond()` to also set the status, headers or cookies.
 
-[Responses](https://better-rest.vercel.app/docs/route-builder#responses)
+[Responses](https://better-rest.dev/docs/route-builder#responses)
 
 ```ts
 import { createApp, createClient, route } from "@better-rest/server";
@@ -167,7 +167,7 @@ console.log(status, headers.location); // 201 "/posts/..."
 By default, the response type is inferred from the handler. Define responses
 with `.response()` to validate them and document them in OpenAPI.
 
-[Defined Responses](https://better-rest.vercel.app/docs/route-builder#defined-responses)
+[Defined Responses](https://better-rest.dev/docs/route-builder#defined-responses)
 
 ```ts
 import { route } from "@better-rest/server";
@@ -188,7 +188,7 @@ const create = route
 
 Define a response without a body with `noBody()`. The status defaults to `204`.
 
-[No Content Responses](https://better-rest.vercel.app/docs/route-builder#no-content-responses)
+[No Content Responses](https://better-rest.dev/docs/route-builder#no-content-responses)
 
 ```ts
 import { noBody, route } from "@better-rest/server";
@@ -205,7 +205,7 @@ Return a Fetch `Response` for what the builder can't describe, such as a
 redirect. Declare it with `raw()` to describe it in OpenAPI. Use `.static()`
 for a response that never changes; it's built once at startup.
 
-[Raw Responses](https://better-rest.vercel.app/docs/route-builder#raw-responses)
+[Raw Responses](https://better-rest.dev/docs/route-builder#raw-responses)
 
 ```ts
 import { raw, route } from "@better-rest/server";
@@ -232,8 +232,8 @@ A route accepts JSON and `multipart/form-data`, and answers other types with a
 `415` unless its headers schema declares them. A response that fails its schema
 is a server bug, so the client gets a `500` without the validation issues.
 
-[Wire Format](https://better-rest.vercel.app/docs/http-behavior/wire-format) and
-[Validation](https://better-rest.vercel.app/docs/http-behavior/validation)
+[Wire Format](https://better-rest.dev/docs/http-behavior/wire-format) and
+[Validation](https://better-rest.dev/docs/http-behavior/validation)
 
 ```ts
 import { createApp, createClient, route } from "@better-rest/server";
@@ -275,7 +275,7 @@ console.log(uploaded.body.count); // 1
 Handlers throw errors. The client types each error the route defines, with its
 code and `data`.
 
-[Errors](https://better-rest.vercel.app/docs/errors)
+[Errors](https://better-rest.dev/docs/errors)
 
 ```ts
 import {
@@ -320,7 +320,7 @@ else console.log(data.body.title);
 `routeError()` defines an error once. Throw it from any code, and add it to
 the routes that can throw it.
 
-[Errors Outside Handlers](https://better-rest.vercel.app/docs/errors#outside-handlers)
+[Errors Outside Handlers](https://better-rest.dev/docs/errors#outside-handlers)
 
 ```ts
 import { route, routeError } from "@better-rest/server";
@@ -352,7 +352,7 @@ It receives the same arguments as the handler, plus `next`. Its types come from
 what the route declares before it. The server provides the initial context, and
 metadata lets shared middleware treat each route differently.
 
-[Middleware and Context](https://better-rest.vercel.app/docs/middleware)
+[Middleware and Context](https://better-rest.dev/docs/middleware)
 
 ```ts
 import { createApp, route } from "@better-rest/server";
@@ -390,8 +390,8 @@ service in another place than the route, or to type client code. Each one also
 accepts a route tree and returns a tree of types, except `InferClientError`,
 which returns one union of the errors of all its routes.
 
-[Type Helpers](https://better-rest.vercel.app/docs/route-builder#type-helpers)
-and [Client Type Helpers](https://better-rest.vercel.app/docs/client/fetch-client#type-helpers)
+[Type Helpers](https://better-rest.dev/docs/route-builder#type-helpers)
+and [Client Type Helpers](https://better-rest.dev/docs/client/fetch-client#type-helpers)
 
 ```ts
 import type {
@@ -454,7 +454,7 @@ type Client = ClientFor<typeof router>;
 
 Return an async iterable to stream events. The client iterates them.
 
-[Server-Sent Events](https://better-rest.vercel.app/docs/server-sent-events)
+[Server-Sent Events](https://better-rest.dev/docs/server-sent-events)
 
 ```ts
 import {
@@ -495,8 +495,8 @@ Interceptors run around every request before it's validated. Use them for
 app-wide work such as logging, CORS or rate limits. Use middleware for work
 that needs a route's typed input or adds context.
 
-[Interceptor Recipes](https://better-rest.vercel.app/docs/server/interceptors#recipes)
-and [Middleware or Interceptor](https://better-rest.vercel.app/docs/middleware#middleware-or-interceptor)
+[Interceptor Recipes](https://better-rest.dev/docs/server/interceptors#recipes)
+and [Middleware or Interceptor](https://better-rest.dev/docs/middleware#middleware-or-interceptor)
 
 ```ts
 import { createApp, interceptor, onError, route } from "@better-rest/server";
@@ -519,7 +519,7 @@ export default createApp(router, {
 `@better-rest/server/node` serves the same routes with `node:http`. Import
 interceptors from it too. They can write to the `ServerResponse`.
 
-[Serving Routes](https://better-rest.vercel.app/docs/server/overview)
+[Serving Routes](https://better-rest.dev/docs/server/overview)
 
 ```ts
 import { createServer } from "node:http";
@@ -543,7 +543,7 @@ each one registered on the framework's router. The framework keeps serving
 its own pages and files, and the app's interceptors and middleware don't run
 for them.
 
-[Framework Integration](https://better-rest.vercel.app/docs/server/framework-integration)
+[Framework Integration](https://better-rest.dev/docs/server/framework-integration)
 
 ```ts
 import { Hono } from "hono";
@@ -587,7 +587,7 @@ A route is one definition for every caller: the browser calls it over HTTP, a
 page rendered on the server calls it in the same process, and a test calls it
 directly.
 
-[Calling Routes](https://better-rest.vercel.app/docs/client/calling-routes)
+[Calling Routes](https://better-rest.dev/docs/client/calling-routes)
 
 ### Browser Clients
 
@@ -601,7 +601,7 @@ effects: create services such as a database in the server and pass them as
 context. The extracted contract has no schemas, so the client can't validate
 responses.
 
-[Contract Extraction](https://better-rest.vercel.app/docs/client/contract-extraction)
+[Contract Extraction](https://better-rest.dev/docs/client/contract-extraction)
 
 ```ts
 // router.ts
@@ -663,7 +663,7 @@ export default defineConfig({ plugins: [Macros()] });
 Set headers for every request, the server's mount path, and interceptors that
 run around each request.
 
-[Fetch Client](https://better-rest.vercel.app/docs/client/fetch-client#client-options)
+[Fetch Client](https://better-rest.dev/docs/client/fetch-client#client-options)
 
 ```ts
 // client.ts
@@ -692,7 +692,7 @@ Get query and mutation options for each route, with typed keys. Use `fetch()`
 to call a route outside a component, such as in a router loader that runs in
 the browser.
 
-[TanStack Query](https://better-rest.vercel.app/docs/client/tanstack-query)
+[TanStack Query](https://better-rest.dev/docs/client/tanstack-query)
 
 ```ts
 // client.ts
@@ -750,7 +750,7 @@ export async function loadPost(id: string) {
 as in server code that uses what the browser calls over the API. Here a server
 component calls it.
 
-[Local Calls](https://better-rest.vercel.app/docs/client/local-calls)
+[Local Calls](https://better-rest.dev/docs/client/local-calls)
 
 ```tsx
 // post.tsx
@@ -768,7 +768,7 @@ export async function Post({ id }: { id: string }) {
 Test one route with `call()`, or the whole app, including interceptors and
 encoding, with a client whose `fetch` is the app's.
 
-[Testing](https://better-rest.vercel.app/docs/testing)
+[Testing](https://better-rest.dev/docs/testing)
 
 ```ts
 // posts.test.ts
@@ -804,7 +804,7 @@ it("serves a post", async () => {
 Define routes in a contract with `@better-rest/core`, and implement them on the
 server. The client imports the contract directly.
 
-[Contract-first](https://better-rest.vercel.app/docs/contract-first)
+[Contract-first](https://better-rest.dev/docs/contract-first)
 
 ```ts
 // contract.ts
@@ -853,7 +853,7 @@ export const client = createClient(contract);
 
 Generate an OpenAPI document from the routes.
 
-[OpenAPI](https://better-rest.vercel.app/docs/openapi)
+[OpenAPI](https://better-rest.dev/docs/openapi)
 
 ```ts
 import { createOpenApiDocument, route } from "@better-rest/server";
@@ -886,8 +886,8 @@ JSON, text, images or files by the body's content type. Pass the MCP request's
 credentials as `context`, and routes authorize tool calls the same way they
 authorize HTTP requests.
 
-[Tools](https://better-rest.vercel.app/docs/agents/tools) and
-[MCP](https://better-rest.vercel.app/docs/agents/mcp)
+[Tools](https://better-rest.dev/docs/agents/tools) and
+[MCP](https://better-rest.dev/docs/agents/mcp)
 
 ```ts
 import {

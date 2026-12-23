@@ -20,7 +20,7 @@ import { mapContractRoutes } from "./traversal.ts";
  * }
  * ```
  *
- * @see {@link https://better-rest.vercel.app/docs/client/contract-extraction}
+ * @see {@link https://better-rest.dev/docs/client/contract-extraction}
  */
 export function extractContract<const TRouter extends Contract>(
 	router: TRouter,
@@ -73,7 +73,7 @@ const assertExtractedContract = (value: unknown, keys: string[]): void => {
  * export const client = createClient(contractFromJson<typeof router>(json));
  * ```
  *
- * @see {@link https://better-rest.vercel.app/docs/client/contract-extraction#without-a-macro}
+ * @see {@link https://better-rest.dev/docs/client/contract-extraction#without-a-macro}
  */
 export function contractFromJson<TRouter extends Contract>(
 	json: unknown,

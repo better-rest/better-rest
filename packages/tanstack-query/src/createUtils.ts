@@ -133,7 +133,7 @@ const mapClientRoutes = (node: unknown, path: readonly unknown[]): unknown =>
  * @remarks The utils create options and keys for any TanStack Query adapter.
  * `key` can't be a route or group name in the client.
  *
- * @see {@link https://better-rest.vercel.app/docs/client/tanstack-query}
+ * @see {@link https://better-rest.dev/docs/client/tanstack-query}
  */
 export function createTanstackQueryUtils<TClient extends TanstackQueryClient>(
 	client: TClient & ReservedKeyCheck<TClient>,

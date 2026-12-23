@@ -15,7 +15,7 @@ export type RouteMeta = object;
  * The metadata shape of every route. Augment it with `declare module
  * "@better-rest/server"`, or `"@better-rest/core"` for routes defined with it.
  *
- * @see {@link https://better-rest.vercel.app/docs/middleware#metadata}
+ * @see {@link https://better-rest.dev/docs/middleware#metadata}
  */
 export interface DefaultMeta {}
 
@@ -56,7 +56,7 @@ export type RouteErrors = {
  * The definition of one route: its method, path, schemas, responses, errors
  * and metadata.
  *
- * @see {@link https://better-rest.vercel.app/docs/route-builder}
+ * @see {@link https://better-rest.dev/docs/route-builder}
  */
 export type RouteDefinition = {
 	/**

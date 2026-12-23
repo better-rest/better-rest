@@ -24,7 +24,7 @@ import { respondTo } from "./response.ts";
 /**
  * Options of `createApp()`.
  *
- * @see {@link https://better-rest.vercel.app/docs/server/overview#options}
+ * @see {@link https://better-rest.dev/docs/server/overview#options}
  */
 export type CreateAppOptions<
 	TArgs extends unknown[] = [],
@@ -57,7 +57,7 @@ export type AppContext<TArgs extends unknown[], TContext extends object> =
  * @remarks Bun, Deno and Cloudflare Workers serve it as a default export.
  * Spread it into `Bun.serve()` to set other options.
  *
- * @see {@link https://better-rest.vercel.app/docs/server/overview#create-an-app}
+ * @see {@link https://better-rest.dev/docs/server/overview#create-an-app}
  */
 export type App<TArgs extends unknown[] = []> = {
 	/**
@@ -88,7 +88,7 @@ export type App<TArgs extends unknown[] = []> = {
  * as `INTERNAL_SERVER_ERROR`. To serve the routes from a framework, use {@link
  * createRouteHandlers} or {@link createCatchAllHandler}.
  *
- * @see {@link https://better-rest.vercel.app/docs/server/overview#create-an-app}
+ * @see {@link https://better-rest.dev/docs/server/overview#create-an-app}
  */
 export function createApp<
 	TRouter extends RuntimeImplementationTree<EmptyObject>,
@@ -101,7 +101,7 @@ export function createApp<
  * Creates a Fetch app for routes that require initial context, so `context` is
  * required.
  *
- * @see {@link https://better-rest.vercel.app/docs/server/overview#create-an-app}
+ * @see {@link https://better-rest.dev/docs/server/overview#create-an-app}
  */
 export function createApp<
 	TRouter extends RuntimeImplementationTree,

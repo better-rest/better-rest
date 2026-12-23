@@ -65,7 +65,7 @@ export const compileNodeRoutes = (
 /**
  * A route to register on a framework's router.
  *
- * @see {@link https://better-rest.vercel.app/docs/server/framework-integration#route-handlers}
+ * @see {@link https://better-rest.dev/docs/server/framework-integration#route-handlers}
  */
 export type NodeRoute<TContext extends object = EmptyObject> = {
 	readonly method: HttpMethod;
@@ -86,14 +86,14 @@ export type NodeRoute<TContext extends object = EmptyObject> = {
  * The result of the Node catch-all handler. `matched` is `false` when no route
  * matches.
  *
- * @see {@link https://better-rest.vercel.app/docs/server/framework-integration#catch-all-handler}
+ * @see {@link https://better-rest.dev/docs/server/framework-integration#catch-all-handler}
  */
 export type NodeRouteHandlerResult = { matched: boolean };
 
 /**
  * Options of the Node `createRouteHandlers()` and `createCatchAllHandler()`.
  *
- * @see {@link https://better-rest.vercel.app/docs/server/framework-integration#errors-and-interceptors}
+ * @see {@link https://better-rest.dev/docs/server/framework-integration#errors-and-interceptors}
  */
 export type NodeRouteHandlersOptions = CreateRouteHandlersOptions & {
 	/** Functions that run around each matched route. */
@@ -137,7 +137,7 @@ const toNodeRoutes = (
  * @remarks Route errors are sent as error responses. Anything else thrown
  * rejects `handle`, and the framework's error handling takes over.
  *
- * @see {@link https://better-rest.vercel.app/docs/server/framework-integration#route-handlers}
+ * @see {@link https://better-rest.dev/docs/server/framework-integration#route-handlers}
  */
 export function createRouteHandlers<TRouter extends RuntimeImplementationTree>(
 	router: TRouter,
@@ -157,7 +157,7 @@ export function createRouteHandlers<TRouter extends RuntimeImplementationTree>(
  * @remarks Interceptors run only for matched requests. Errors are handled as in
  * {@link createRouteHandlers}.
  *
- * @see {@link https://better-rest.vercel.app/docs/server/framework-integration#catch-all-handler}
+ * @see {@link https://better-rest.dev/docs/server/framework-integration#catch-all-handler}
  */
 export function createCatchAllHandler<
 	TRouter extends RuntimeImplementationTree,

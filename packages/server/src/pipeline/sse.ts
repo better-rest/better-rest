@@ -38,7 +38,7 @@ export const toSseEvent = (value: unknown): SseEvent<unknown> => {
 /**
  * Options of Server-Sent Event responses.
  *
- * @see {@link https://better-rest.vercel.app/docs/server-sent-events#stream-options}
+ * @see {@link https://better-rest.dev/docs/server-sent-events#stream-options}
  */
 export type SseOptions = {
 	/**
@@ -111,7 +111,7 @@ export const frameSseStream = (
 /**
  * Gives a yielded event an `id`, a name or a retry hint.
  *
- * @see {@link https://better-rest.vercel.app/docs/server-sent-events#event-ids-and-names}
+ * @see {@link https://better-rest.dev/docs/server-sent-events#event-ids-and-names}
  */
 export function sseEvent<T>(
 	data: T,

@@ -19,7 +19,7 @@ import { toSseEvent } from "./sse.ts";
  * What `call()` takes: the request of a client call, plus the route's initial
  * `context`.
  *
- * @see {@link https://better-rest.vercel.app/docs/client/local-calls}
+ * @see {@link https://better-rest.dev/docs/client/local-calls}
  */
 export type CallInput<TRoute extends ImplementedRoute> = Merge<
 	InferClientRequest<TRoute> &
@@ -92,7 +92,7 @@ const callRoute = async (
  * HTTP. Nothing is encoded or decoded, so the result is the handler's validated
  * output. It rejects like a client call.
  *
- * @see {@link https://better-rest.vercel.app/docs/client/local-calls}
+ * @see {@link https://better-rest.dev/docs/client/local-calls}
  */
 export function call<TRoute extends ImplementedRoute>(
 	route: TRoute,

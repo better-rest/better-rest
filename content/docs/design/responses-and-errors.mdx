@@ -1,0 +1,85 @@
+---
+title: Responses and Errors
+description: Why success is returned, errors are thrown, and redirects are a raw response.
+---
+
+A handler returns a `2xx`, throws a `4xx` or `5xx`, and returns a Fetch
+`Response` for a redirect or anything else. Each is handled in the way that fits
+what the caller does with it.
+
+## Success Is Returned
+
+A caller uses the body of a successful response, so a handler returns it like
+any function does. The handler's return type is then the client's type, without
+defining a response.
+
+## Errors Are Thrown
+
+- An error can come from anywhere: middleware, the handler, or a function it
+  calls. Throwing it stops the request without passing it back through each
+  function.
+- The client mirrors it. A call resolves with a success and rejects with an
+  error, which is what `try`/`catch` and TanStack Query's `data` and `error`
+  expect.
+- Every error has the same JSON format by default, so the client can recognize
+  any error by its `code`, even one the route doesn't define. An interceptor can
+  [change the format](/docs/server/interceptors#error-format), such as to Problem
+  Details. The client needs only the `code`, `message` and `data` fields, so an
+  API can follow another standard and keep its typed errors.
+- TypeScript doesn't track what a function throws, so a route defines the errors
+  that callers handle with `.error()`. This is the cost of throwing.
+
+## Why Not a Result Type
+
+Languages such as Rust, and libraries such as neverthrow and Effect, return
+errors as values, so a caller can't overlook one. That fits when the caller is
+the one who can act on the failure. Over HTTP, it often isn't:
+
+- Most failures are handled the same way whichever route was called: sign in
+  again, retry, or show "Something went wrong". One handler can do that for every
+  call, while a result type makes each caller pass the error on.
+- A route can't list everything that can fail, such as the network, a timeout or
+  a proxy. Callers would need a general handler next to the result anyway.
+
+A caller that does act on a failure, such as showing that a post doesn't exist,
+uses [`safe()`](/docs/errors#with-safe), which returns the error as a typed value.
+Each call chooses, and the cost is that nothing makes a caller handle an error it
+forgot.
+
+This is only about the API's boundary. The code a handler calls can still return
+results, and the handler throws the route's error for a failed one.
+
+## Why Some Errors Are Untyped
+
+- The errors in a call's type are the ones its callers are expected to act on. If
+  it listed everything that can fail, those would be hard to find.
+- An error doesn't need a type to be recognized. Its `status` or `code` is enough
+  to handle it in one place, and only an error with `data` that callers read gains
+  much from a definition.
+- Each defined error is one more type for TypeScript to check on every route that
+  has it.
+
+[Which errors to define](/docs/errors#defined-and-undefined-errors) depends on the
+project.
+
+## Every Other Status Rejects
+
+Not every response comes from a route. A proxy or gateway in front of the server
+can answer with its own `502` page, and a handler can return a `Response` with an
+error status. The client rejects these too. Without a JSON `code`, the error is a
+plain `Error` with the response's status, headers and body as its `cause`.
+
+If they resolved, the types would be wrong: a call typed as status `200` with a
+post as its body would resolve with a `502` and an HTML page. Rejecting every
+status outside `2xx` means that a resolved call is at least a success. To be fair,
+a proxy or a misconfigured host can also serve an HTML page with status `200`, and
+that call still resolves with the page's text typed as a post. This is rarer, and
+the client can't detect it, since an extracted contract has no schemas to check the
+body against.
+
+## Redirects Are a Raw Response
+
+A redirect has no body to type or validate. `fetch` follows it before the client
+reads the response, so the caller gets the response of another URL, which the
+route can't describe. A redirect method on the builder would add API without
+adding types, and the runtime's `Response` can already express it.

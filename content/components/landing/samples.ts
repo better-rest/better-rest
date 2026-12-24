@@ -110,4 +110,4 @@ const me = authenticated
 	.handler(({ context }) => context.user);`;
 
 // One paragraph, which the page wraps.
-export const agentPrompt = `Help me with better-rest, a TypeScript framework for type-safe REST APIs. Before writing code, read its cheatsheet: node_modules/@better-rest/server/README.md if it's installed, since it matches that version, or else https://better-rest.dev/docs/cheatsheet.md. The other docs are listed at https://better-rest.dev/llms.txt. For later sessions, suggest noting where the installed cheatsheet is in this project's agent instructions, such as AGENTS.md.`;
+export const agentPrompt = `Help me with better-rest, type-safe REST APIs for TypeScript, used as a framework or as a library in one. Before writing code, read its cheatsheet: node_modules/@better-rest/server/README.md if it's installed, since it matches that version, or else https://better-rest.dev/docs/cheatsheet.md. The other docs are listed at https://better-rest.dev/llms.txt. For later sessions, suggest noting where the installed cheatsheet is in this project's agent instructions, such as AGENTS.md.`;

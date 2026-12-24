@@ -5,13 +5,17 @@ sidebar:
   icon: scale
 ---
 
-better-rest is a typed HTTP framework. A route reads like a route in any HTTP
+This is my own take on these projects, and you're welcome to disagree.
+
+better-rest gives you typed HTTP routes. It's [up to
+you](/docs/design/scope#framework-or-library) whether it's the framework that serves
+them or a library in the one you have. A route reads like a route in any HTTP
 framework, and the builder adds what's usually written by hand around it:
 validation, responses, typed errors, and a client that knows all of them.
 
-## Why better-rest
+## What better-rest Is
 
-### Features
+### Included
 
 - **Just HTTP.** Methods, paths, params, query, headers and statuses are
   declared on the route, so there's no RPC model to learn and any HTTP client
@@ -29,33 +33,41 @@ validation, responses, typed errors, and a client that knows all of them.
 - **Fast.** A request does only the work its route needs, so better-rest keeps up
   with the fastest frameworks on Bun and Node.
 
-### Scope
+### Not Included
 
-better-rest includes what needs the route definition, since a separate library
-couldn't type it from the route. Authentication, caching, rate limiting and
-CORS don't need it, and what they require differs between projects. A rate limit
-on one server can be a counter in memory, while one across several servers needs
-a shared store.
-
-These are left to the project, as your own code or a specialized library, called
-from [middleware](/docs/middleware-and-context) or an
-[interceptor](/docs/server/interceptors). The tradeoff is that you choose and
-connect them yourself.
+Authentication, caching, rate limiting and CORS are
+[left to the project](/docs/design/scope), as your own code or a specialized
+library. WebSockets and rich types such as `Date` and `Map` on the wire aren't
+supported.
 
 ## oRPC
 
-better-rest's API is closely inspired by oRPC: the builder, typed errors,
-middleware with `next()` and contract-first all come from there, and moving an
-oRPC app is mostly mechanical. The difference is the model. oRPC is RPC first,
-with REST through a separate OpenAPI handler and one input per procedure.
-better-rest is HTTP first, with params, query, headers and body kept separate,
-and a smaller API.
+oRPC is the closest project to better-rest, and better-rest's API is inspired by it:
+the builder, typed errors, middleware with `next()` and contract-first all come from
+there. It can do almost everything that better-rest does, including REST routes,
+OpenAPI, TanStack Query and MCP tools. It also does much that better-rest doesn't,
+such as WebSockets, rich types on the wire, request batching, OpenTelemetry and
+rate limiting.
 
-oRPC's own protocol also keeps a `Date` or a `Map` intact. In better-rest, a
-`Date` arrives as a string, and the client's types say so.
+oRPC's core API is really well designed, which is why better-rest borrows so
+much of it. Off the happy path, I find it hard to follow, since there are many ways
+to configure what happens to a request.
 
-Pick oRPC for a more mature project, a larger ecosystem of integrations, or
-transports other than HTTP.
+So the reason to choose better-rest isn't a longer list of features. I'd use oRPC
+myself if it matched my idea of what a framework should focus on:
+
+- **HTTP is the definition, not an option.** An oRPC procedure has one input. Its
+  method and path are metadata for the OpenAPI handler, which by default merges
+  path params with the query or the body. A "detailed" mode keeps them separate. In
+  better-rest, that's the only way to write a route, so it
+  [reads as the HTTP it is](/docs/design/http-first).
+- **One wire format.** oRPC can serve the same procedure over its RPC protocol and as
+  REST, each with its own handler, client link and rules for values. better-rest has
+  one of each, and what your client sends is what anyone else would send.
+- **A smaller scope.** oRPC has its own rate limiting, locks, caching, pub/sub and
+  encryption helpers. I'd rather [leave those to
+  specialists](/docs/design/scope#hard-problems-go-to-specialists) and keep the parts
+  I maintain few.
 
 ## Hono and Elysia
 
@@ -63,6 +75,33 @@ Both are mature and more opinionated, and each is the whole server: you build
 the app in it. Hono runs everywhere and ships many middleware. Elysia is built
 for Bun and compiles handlers ahead of time. better-rest can be the whole server
 too, or run inside one of them.
+
+Both also have a client typed from the server's routes over HTTP: Hono's `hc` and
+Elysia's Eden.
+
+They weren't enough for me, for three reasons:
+
+- **Composition.** I prefer each route to be a self-contained unit, with its
+  method, path, request, responses and errors in one value. Route trees are then
+  plain objects that you split and combine freely. In Hono and Elysia, the method
+  and path are added to an app, and the client's types come from chaining those
+  calls. In a large app, that costs type-checking: one long Elysia chain fails to
+  compile, so it has to be split into modules, and Hono gets slow even when split.
+- **The client.** I wanted calls named by the route tree, as in tRPC, such as
+  `client.posts.list()`, instead of by URL and method, such as Hono's
+  `client.posts.$get()`. [TanStack Query](/docs/client/tanstack-query) options come
+  from the same tree, while for Hono and Elysia they come from community packages.
+- **Living in another framework.** Hono and Elysia can run inside one that passes
+  them the request, but as a whole app: the framework sees one catch-all route.
+  better-rest can be served that way too, or
+  [route by route](/docs/server/framework-integration#route-handlers). The
+  framework's own router then matches each route, its middleware can apply to only
+  some of them, and it passes in values such as the user. On Node, routes take
+  Express's or Fastify's own request, and a body that it already parsed.
+
+Hono 5 comes closer to the first one. Its `defineHandler()` keeps a handler's
+validation, middleware and response schema together, typed in any file. The method,
+path and client types still come from the app.
 
 ## tRPC
 
@@ -73,7 +112,9 @@ protocol rather than REST. oRPC covers the same ground and more.
 
 The tables below are read from the
 [benchmark repository](https://github.com/better-rest/benchmarks) when
-these docs are built. Its README describes how each is measured.
+these docs are built. Its README describes how each is measured. In most real
+endpoints, the HTTP differences are
+[hard to notice](/docs/design/under-the-hood#how-much-it-matters).
 
 ### HTTP
 
@@ -88,6 +129,10 @@ Differences under about 5% are within run-to-run noise.
 better-rest's types carry more per route than oRPC's: params, query, headers and
 body separately, and a response for each status and error.
 
+Hono's and Elysia's routes are grouped into modules of ten resources, with five
+routes each. One Elysia chain of every resource fails with "Type instantiation is
+excessively deep" from about 450 routes. better-rest's and oRPC's are one flat object.
+
 ### Bundle Size
 
 <BenchmarkResults name="bundle" />
@@ -101,4 +146,4 @@ body separately, and a response for each status and error.
 - You want `Date`, `Map` and other rich types to reach the client intact on every
   route. oRPC and tRPC support it.
 - You want ready-made middleware for authentication, CORS or rate limiting.
-  Hono ships them, and Elysia has official plugins.
+  Hono ships them, Elysia has official plugins, and oRPC ships the last two.

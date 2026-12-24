@@ -72,7 +72,16 @@ const update = route
 
 ## Responses
 
-A route's responses are inferred from its handler, or defined with
+How a handler responds depends on the status:
+
+| Status         | In the handler                  | In the client                                |
+| -------------- | ------------------------------- | -------------------------------------------- |
+| `2xx`          | Return the body, or `respond()` | The call resolves with the typed response    |
+| `3xx`          | Return a Fetch `Response`       | The call gets the redirect target's response |
+| `4xx` or `5xx` | Throw an [error](/docs/errors)  | The call rejects, with typed defined errors  |
+
+A Fetch `Response` also covers anything else the builder can't describe.
+Successful responses are inferred from the handler, or defined with
 `.response()`.
 
 ### Inferred Responses
@@ -157,16 +166,25 @@ route
 
 ### Raw Responses
 
-Return a Fetch `Response` for what the builder can't describe, such as a
-redirect or a file download:
+Return a Fetch `Response` for what the builder doesn't support or typing doesn't
+help with:
+
+- A redirect, or another status that is neither a success nor an error, such as
+  `304`.
+- An error that isn't JSON, such as an HTML page. To change the JSON of every
+  error, use an [interceptor](/docs/server/interceptors#error-format).
+- A response that a library creates for its own client, such as an
+  [AI SDK chat](/docs/agents/ai-sdk#chat):
 
 ```ts
-route
-	.get("/images/:id")
-	.handler(async ({ params }) =>
-		Response.redirect(await signedUrl(params.id), 302),
-	);
+route.post("/chat").handler(() =>
+	createUIMessageStreamResponse({
+		stream: toUIMessageStream(streamText({ model, prompt })),
+	}),
+);
 ```
+
+For every returned `Response`:
 
 - The request is still validated and middleware still runs.
 - The response is sent as it is, without validation.
@@ -175,6 +193,14 @@ route
 - Declare the response with `.response(raw(), { description })` to describe it
   in [OpenAPI](/docs/openapi). A [contract](/docs/contract-first) route
   must declare it.
+
+### Redirects
+
+A redirect is a raw response:
+
+```ts
+route.get("/docs").handler(() => Response.redirect("https://docs.example.com"));
+```
 
 ### Static Responses
 

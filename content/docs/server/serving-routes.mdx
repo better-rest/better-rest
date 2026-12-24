@@ -8,12 +8,18 @@ Routes are the same however you serve them, so you can switch later:
 - **Without a framework**: `createApp` serves the routes. Write CORS, body
   limits, rate limiting and other app-wide needs as
   [interceptors](/docs/server/interceptors#recipes).
-- **From a framework** such as Hono or Express, whose middleware applies too:
+- **From a framework** such as Express or Next.js, whose middleware applies too:
   - A [catch-all handler](/docs/server/framework-integration#catch-all-handler)
     serves the requests under one of its routes, such as `/api/*`.
   - [Route handlers](/docs/server/framework-integration#route-handlers)
     register each route on the framework's router, so its middleware can
     apply per route.
+  - A [file route](/docs/server/framework-integration#file-routes) exports an
+    app made with `createApp`.
+
+Start with `createApp` for a new API. Serve from a framework when you already have
+an app in it, or need its middleware. Not every framework is
+[a good fit](/docs/design/scope#framework-or-library).
 
 Use a better-rest route when something uses what it declares, such as a typed
 client or an [OpenAPI](/docs/openapi) document. The runtime or the

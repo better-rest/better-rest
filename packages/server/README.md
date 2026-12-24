@@ -2,8 +2,8 @@
 
 Type-safe REST APIs, for developers and agents. Write a route once, and it's a
 validated HTTP endpoint, a typed client call, TanStack Query options, an
-OpenAPI operation and a tool for MCP servers and agent SDKs. Each section
-below is a common task with a complete example. The
+OpenAPI operation and a tool for MCP servers and agent SDKs. Use it as your
+framework, or as a library in the one you have. Each section below is a common task with a complete example. The
 [documentation](https://better-rest.dev/docs/quickstart) covers the rest,
 and [llms.txt](https://better-rest.dev/llms.txt) lists it for agents.
 
@@ -19,10 +19,10 @@ and [llms.txt](https://better-rest.dev/llms.txt) lists it for agents.
 - [Hello World](#hello-world)
 - [Methods and Paths](#methods-and-paths)
 - [Request Validation](#request-validation)
-- [Status, Headers and Cookies](#status-headers-and-cookies)
-- [Defined Responses](#defined-responses)
-  - [No Content Responses](#no-content-responses)
-- [Raw and Static Responses](#raw-and-static-responses)
+- [Responses](#responses)
+  - [Defined Responses](#defined-responses)
+  - [Raw Responses](#raw-responses)
+  - [Static Responses](#static-responses)
 - [HTTP Behavior](#http-behavior)
 - [Errors](#errors)
 - [Shared Errors](#shared-errors)
@@ -123,76 +123,55 @@ const search = route
 	}));
 ```
 
-## Status, Headers and Cookies
+## Responses
 
-Return the body, or `respond()` to also set the status, headers or cookies.
+Return the body for a `200`, or `respond()` to set another `2xx` status, headers
+or cookies. For a `4xx` or `5xx`, throw an error. For a redirect or anything
+else, return a raw response.
 
-[Responses](https://better-rest.dev/docs/route-builder#responses)
+[Responses](https://better-rest.dev/docs/route-builder#responses) and
+[Why Errors Are Thrown](https://better-rest.dev/docs/design/responses-and-errors)
 
 ```ts
-import { createApp, createClient, route } from "@better-rest/server";
+import { route } from "@better-rest/server";
 import * as z from "zod";
 
 const create = route
 	.post("/posts")
 	.body(z.object({ title: z.string(), body: z.string() }))
 	.handler(({ body, respond }) => {
-		const post = {
-			id: crypto.randomUUID(),
-			title: body.title,
-			body: body.body,
-		};
+		const post = { id: crypto.randomUUID(), ...body };
 		return respond(post, {
 			status: 201,
 			headers: { location: `/posts/${post.id}` },
 			cookies: ["draft=; Max-Age=0"],
 		});
 	});
-
-const router = { create };
-
-const app = createApp(router);
-const client = createClient(router, {
-	origin: "http://localhost",
-	fetch: app.fetch,
-});
-
-const { status, headers } = await client.create({
-	body: { title: "Hello", body: "First post" },
-});
-console.log(status, headers.location); // 201 "/posts/..."
 ```
 
-## Defined Responses
+### Defined Responses
 
 By default, the response type is inferred from the handler. Define responses
-with `.response()` to validate them and document them in OpenAPI.
+with `.response()` to validate them and document them in OpenAPI. `noBody()`
+defines one without a body, with status `204`.
 
-[Defined Responses](https://better-rest.dev/docs/route-builder#defined-responses)
-
-```ts
-import { route } from "@better-rest/server";
-import * as z from "zod";
-
-const post = z.object({ id: z.string(), title: z.string(), body: z.string() });
-
-const create = route
-	.post("/posts")
-	.body(z.object({ title: z.string(), body: z.string() }))
-	.response(post, { status: 201 })
-	.handler(({ body, respond }) =>
-		respond({ id: crypto.randomUUID(), ...body }, { status: 201 }),
-	);
-```
-
-### No Content Responses
-
-Define a response without a body with `noBody()`. The status defaults to `204`.
-
+[Defined Responses](https://better-rest.dev/docs/route-builder#defined-responses) and
 [No Content Responses](https://better-rest.dev/docs/route-builder#no-content-responses)
 
 ```ts
 import { noBody, route } from "@better-rest/server";
+import * as z from "zod";
+
+const post = z.object({ id: z.string(), title: z.string(), body: z.string() });
+
+const get = route
+	.get("/posts/:id")
+	.response(post)
+	.handler(({ params }) => ({
+		id: params.id,
+		title: "Hello",
+		body: "First post",
+	}));
 
 const remove = route
 	.delete("/posts/:id")
@@ -200,23 +179,32 @@ const remove = route
 	.handler(({ params }) => console.log(`Deleted ${params.id}`));
 ```
 
-## Raw and Static Responses
+### Raw Responses
 
-Return a Fetch `Response` for what the builder can't describe, such as a
-redirect. Declare it with `raw()` to describe it in OpenAPI. Use `.static()`
-for a response that never changes; it's built once at startup.
+Return a Fetch `Response` for a redirect, or when typing doesn't help, such as
+for an AI SDK chat stream. The client types its body as `unknown`. Declare it
+with `.response(raw(), { description })` to describe it in OpenAPI.
 
-[Raw Responses](https://better-rest.dev/docs/route-builder#raw-responses)
+[Raw Responses](https://better-rest.dev/docs/route-builder#raw-responses) and
+[Redirects](https://better-rest.dev/docs/route-builder#redirects)
 
 ```ts
-import { raw, route } from "@better-rest/server";
+import { route } from "@better-rest/server";
 
-const download = route
-	.get("/images/:id")
-	.response(raw(), { description: "Redirects to the image on the CDN" })
-	.handler(({ params }) =>
-		Response.redirect(`https://cdn.example.com/${params.id}`, 302),
-	);
+const docs = route
+	.get("/docs")
+	.handler(() => Response.redirect("https://docs.example.com"));
+```
+
+### Static Responses
+
+Use `.static()` for a response that never changes. It's built once at startup,
+and skips middleware and interceptors.
+
+[Static Responses](https://better-rest.dev/docs/route-builder#static-responses)
+
+```ts
+import { route } from "@better-rest/server";
 
 const health = route.get("/health").static({ ok: true });
 ```

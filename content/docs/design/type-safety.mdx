@@ -125,6 +125,10 @@ The client's types follow JSON: a `Date` a handler returns is typed as the
   `Uint8Array` or a stream arrives as a `Blob`. The bytes don't record which
   type was sent. Recording it would mean replacing your content type, or
   adding a custom header that browsers can only read when CORS exposes it.
+- **Responses from elsewhere**: a `2xx` that a proxy or host sends instead of the
+  route, such as an HTML page, [resolves the
+  call](/docs/design/responses-and-errors#every-other-status-rejects) with a body that
+  doesn't match its type.
 - **Coercing schemas**: a schema whose input is `unknown`, such as Zod's
   `z.coerce.number()`, lets the client send any value.
 
@@ -135,7 +139,8 @@ handler returned them.
 
 - **Undefined errors are untyped.** Errors every caller handles the same way,
   such as a rate limit, stay out of each call's error type, so it lists only
-  what's worth handling per call.
+  [what's worth handling per
+  call](/docs/design/responses-and-errors#why-some-errors-are-untyped).
 - **A returned `Response` is untyped.** The route's result becomes
   `status: number` and `body: unknown`. Its defined errors stay typed.
 - **Inferred responses aren't validated.** Without `.response()`, the type is

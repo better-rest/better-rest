@@ -38,7 +38,7 @@ export default defineConfig({
 		// use it. The llms.txt spec allows no headings here.
 		llmsTxt: {
 			details: [
-				"better-rest is an open-source (MIT) TypeScript framework for REST APIs. A route declares its method, path and schemas for params, query, headers, body and responses, with Zod, Valibot, ArkType or any Standard Schema library. From the same routes you get a validated HTTP server, a typed fetch client with no code generation, TanStack Query options, an OpenAPI document, and tools for MCP servers and agent SDKs.",
+				"better-rest is an open-source (MIT) TypeScript project for type-safe REST APIs. Use it as the framework that serves your routes, or as a library in the framework you already have. A route declares its method, path and schemas for params, query, headers, body and responses, with Zod, Valibot, ArkType or any Standard Schema library. From the same routes you get a validated HTTP server, a typed fetch client with no code generation, TanStack Query options, an OpenAPI document, and tools for MCP servers and agent SDKs.",
 				"Reach for better-rest when:",
 				[
 					"- A TypeScript frontend or service calls a TypeScript backend, and both should share types over plain REST rather than an RPC protocol.",

@@ -1,0 +1,90 @@
+---
+title: HTTP First
+description: Why routes are plain HTTP that you can read from the definition, instead of procedures with a wire format of their own.
+---
+
+I think RPC libraries such as tRPC and oRPC are liked mostly for their type safety
+and developer experience, and less for their wire format. The format is mostly
+invisible until it leaks, such as when you debug a request or send a value it
+doesn't support. better-rest aims for the same types and a similar experience over
+plain HTTP. It isn't alone in that:
+[Hono and Elysia](/docs/comparison#hono-and-elysia) also have clients typed from
+their routes.
+
+## Plain HTTP Is the Default
+
+Many APIs only ever have one client and one server, written by the same people. For
+those, the argument isn't that a mobile app or a partner might call the API some
+day. It's that HTTP already describes requests and responses, so replacing part of
+it should have a concrete reason.
+
+There are good ones, such as sending rich types intact or using another transport.
+Type safety usually isn't one, since the types can come from the route definition
+and never need to be sent.
+
+## A Route Reads as HTTP
+
+From a route's definition, you should be able to tell how to write it by hand, how
+to call it and what it responds with:
+
+```ts
+const update = route
+	.patch("/posts/:id")
+	.query(z.object({ notify: z.stringbool().optional() }))
+	.body(z.object({ title: z.string() }))
+	.handler(({ params, query, body }) =>
+		updatePost(params.id, body.title, query.notify),
+	);
+```
+
+```http
+PATCH /posts/42?notify=true HTTP/1.1
+Content-Type: application/json
+
+{"title":"Hello"}
+
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"id":"42","title":"Hello"}
+```
+
+The typed client sends the same request that you'd write with `curl`, so what you see
+in the network panel is what the route says.
+
+## No Format to Learn
+
+Some data has no single obvious form in HTTP, such as a post together with its cover
+image. A custom format can send both as one object, but what that looks like when
+sent is then something to look up. I'd rather leave the choice to you: send a
+[form](/docs/http-behavior/wire-format#bodies), or upload the image with its own
+request.
+
+## Where Conventions Are Worth It
+
+I accept a convention when spelling it out wouldn't make a route clearer:
+
+- **Defaults.** A returned value is JSON with status `200`, and a route without a
+  method or path is a `POST` to [its place in the route
+  tree](/docs/route-builder#defaults). Repeating that on every route is plumbing.
+- **Streams.** What a generator yields is sent as
+  [Server-Sent Events](/docs/server-sent-events), with each value as JSON. The
+  format is the standard one, so anything that reads Server-Sent Events can read
+  it.
+- **Errors.** Their body is `{ code, message, data }` by default, which a route's
+  definition doesn't show. It's a small format to learn, it's the same everywhere,
+  and an interceptor can [replace it](/docs/server/interceptors#error-format).
+
+## What It Costs
+
+- **It's slightly less convenient than RPC**, where you rarely think about HTTP
+  while everything works. Here you choose whether an input is a param, a query, a
+  header or the body. The choice is usually obvious, and it's the same one in any
+  HTTP framework: an id goes in the path, a filter in the query and a new post in
+  the body. It also matters less now that agents write much of the code.
+- **Values are what HTTP can carry.** Params and queries are strings, so their
+  schemas coerce.
+- **There's only HTTP.** WebSockets need another library.
+
+If rich types or other transports matter more to you, an
+[RPC library](/docs/comparison#orpc) is a better fit.

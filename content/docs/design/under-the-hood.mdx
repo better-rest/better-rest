@@ -1,6 +1,6 @@
 ---
-title: Architecture
-description: What a route is at runtime, and what happens to a request on its way through it.
+title: Under the Hood
+description: What a route is at runtime, what happens to a request, and why it's fast.
 ---
 
 ## A Route Is Data
@@ -78,30 +78,6 @@ limits should see requests that match no route. Framework handlers leave
 unmatched requests to the framework, so their interceptors run only for
 matched ones.
 
-### Less Work per Request
-
-Every route is data that's known before the first request arrives, so the
-pipeline works out ahead of time what each request needs and skips the rest:
-
-- The route tree is compiled once, when the app or handlers are created.
-- Routes are matched by walking a tree of path segments, where static segments
-  come before params. Matching takes about as long with thousands of routes as
-  with ten.
-- `.static()` responses are validated and encoded once, at startup, and then
-  sent without running interceptors or any later step.
-- A route reads only what it declares. The query is parsed only when there's
-  a `.query()` schema, and headers are read only when there's a `.headers()`
-  schema.
-- The body is decoded only when there's a `.body()` schema. Other routes
-  ignore the body and its content type.
-- Params are read only for `:name` segments. When a router, such as Bun's,
-  has already matched them, they're reused.
-- A step waits only when it returns a promise. A route without a body schema,
-  whose schemas, middleware and handler are all synchronous, runs without
-  waiting at all.
-- On Bun, a JSON body is sent with `Response.json()`, which is faster there than
-  `JSON.stringify()`.
-
 ### Reading the Request
 
 The body is read through one interface, whatever the runtime:
@@ -145,34 +121,57 @@ Middleware and the handler receive the validated values as
 the handler. `next()` returns the handler's result, as a response with its
 status set.
 
-### The Result
+### The Response
 
 The handler's return value becomes a status, headers and a body, by the
-[response defaults](/docs/route-builder#responses). A returned `Response`
-is sent as it is and skips the steps below. Without a defined response, an
-async iterable is sent as [Server-Sent Events](/docs/server-sent-events), unless
-the handler sets another `content-type`.
-
-Defined responses are then validated. The response sends a headers schema's
-output, so the schema decides which headers go out. The events of a stream are
-validated one at a time, as they're sent.
-
-### Encoding
-
-The body is encoded by [its value](/docs/http-behavior/wire-format#bodies) and the
-response's `content-type`. Plain data is JSON by default, and errors always are.
-
-The adapter writes the result as a Fetch `Response`, or to Node's
-`ServerResponse`. A `HEAD` request runs the `GET` route and drops the body.
+[response defaults](/docs/route-builder#responses). Defined responses are validated,
+and the body is [encoded by its value](/docs/http-behavior/wire-format#bodies) and
+`content-type`. A returned `Response` skips these steps and is sent as it is.
 
 ### Errors
 
-A thrown `RouteError` is sent with its status, headers and a
-`{ code, message, data }` body, from anywhere in the pipeline or an
-interceptor. Errors pass back through the interceptors first, which can report
-or replace them. Any other thrown value is sent by `createApp` as
-`INTERNAL_SERVER_ERROR`, and rejected by framework handlers for the framework
-to handle.
+[Errors](/docs/errors) can be thrown from anywhere in the pipeline. They pass back
+through the interceptors first, which can report or replace them.
+
+## Performance
+
+Every route is data that's known before the first request arrives, so the
+pipeline works out ahead of time what each request needs and skips the rest:
+
+- The route tree is compiled once, when the app or handlers are created.
+- Routes are matched by walking a tree of path segments, where static segments
+  come before params. Matching takes about as long with thousands of routes as
+  with ten.
+- `.static()` responses are validated and encoded once, at startup, and then
+  sent without running interceptors or any later step.
+- A route reads only what it declares. The query is parsed only when there's
+  a `.query()` schema, and headers are read only when there's a `.headers()`
+  schema.
+- The body is decoded only when there's a `.body()` schema. Other routes
+  ignore the body and its content type.
+- Params are read only for `:name` segments. When a router, such as Bun's,
+  has already matched them, they're reused.
+- A step waits only when it returns a promise. A route without a body schema,
+  whose schemas, middleware and handler are all synchronous, runs without
+  waiting at all.
+- On Bun, work is left to the runtime where that helps. The main part is routing:
+  [`createApp`](/docs/server/serving-routes#bun) gives its routes to Bun's native
+  router. Some other steps, such as sending JSON, also take the path that's faster
+  on Bun.
+
+### How Much It Matters
+
+Some of this comes from the API's design more than from optimizing. A part of the
+request can be skipped because each one is declared separately, and a synchronous
+route can stay synchronous because nothing in the API requires a promise. The rest
+takes time: measuring, trying something and often undoing it. Projects such as
+Elysia have done much of that work in the open, and others, better-rest included,
+can take inspiration from it.
+
+Framework benchmarks mostly attract attention. At 100,000 requests
+per second, a request takes about 10 microseconds. A database query that takes one
+millisecond is 100 times that, so in most real endpoints the difference between two
+fast frameworks is hard to notice. I'd choose one for its API and its types.
 
 ## On the Client
 
@@ -182,7 +181,8 @@ The client runs the same steps in reverse:
   encoded like a response's.
 - **Success**: the body is decoded by its content type, and an event stream
   becomes an async iterable.
-- **Error**: a JSON body with a `code` becomes a `RouteError`.
+- **Error**: a JSON body with a `code` becomes a `RouteError`. Any other response
+  outside `2xx` becomes an `Error` with the response as its `cause`.
 
 ## Local Calls
 
@@ -192,27 +192,15 @@ decoding.
 
 ## Source Code
 
-To read further, start with these files:
+Besides the files linked above, start with these:
 
 - **Route definitions**:
-  [`contract/routeBuilder.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/contract/routeBuilder.ts),
-  [`contract/extract.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/contract/extract.ts)
-- **Compiling and handling requests**:
-  [`pipeline/requestHandler.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/requestHandler.ts),
-  [`routing/match.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/routing/match.ts),
-  [`pipeline/staticResponse.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/staticResponse.ts)
-- **Validation, middleware and results**:
-  [`pipeline/validation.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/validation.ts),
-  [`builder/middleware.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/builder/middleware.ts),
-  [`pipeline/executeRoute.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/executeRoute.ts)
+  [`contract/routeBuilder.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/contract/routeBuilder.ts)
+- **Route matching**:
+  [`routing/match.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/routing/match.ts)
 - **Encoding and decoding**:
-  [`body.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/body.ts),
-  [`pipeline/serializeResponse.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/serializeResponse.ts)
-- **Runtime adapters**:
-  [`fetch/response.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/fetch/response.ts),
-  [`node/request.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/node/request.ts),
-  [`node/response.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/node/response.ts)
-- **Client and local calls**:
-  [`client/request.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/client/request.ts),
-  [`client/response.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/client/response.ts),
+  [`body.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/body.ts)
+- **Client**:
+  [`client/response.ts`](https://github.com/better-rest/better-rest/blob/main/packages/core/src/client/response.ts)
+- **Local calls**:
   [`pipeline/call.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/call.ts)

@@ -5,8 +5,9 @@ sidebar:
   icon: triangle-alert
 ---
 
-Handlers and middleware throw errors. The client types each error that a route
-defines, with its code and `data`.
+A `4xx` or `5xx` response is an error, which handlers and middleware throw
+instead of returning. The client types each error that a route defines, with its
+code and `data`. Handlers return [other responses](/docs/route-builder#responses).
 
 ## Define and Throw
 
@@ -98,6 +99,10 @@ Content-Type: application/json
 - The error's headers and cookies are sent as response headers.
 - `cause` is never sent.
 
+An interceptor can send every error
+[in another format](/docs/server/interceptors#error-format), such as Problem
+Details, and the client still types them.
+
 ## Defined and Undefined Errors
 
 The client types only the errors a route defines. Any other `RouteError` is
@@ -108,11 +113,24 @@ untyped:
 throw new RouteError("RATE_LIMITED", { status: 429 });
 ```
 
-Define the errors that callers handle on each call, such as `POST_NOT_FOUND`.
+Define an error when callers do something specific with it, such as showing that
+a post doesn't exist. Which errors those are depends on the project. The ones in
+these docs, such as `POST_NOT_FOUND` and `UNAUTHORIZED`, are simple examples, not
+errors that every API should define.
+
 Errors that every caller handles the same way, such as a rate limit, can stay
-undefined. Handle those in one place, such as a
-[client interceptor](/docs/client/fetch-client#interceptors). To type an error
-on many routes, define it on the builder they're built from.
+undefined. Handle those in one place, by their `status` or `code`:
+
+```ts
+const handleError = (error: unknown) => {
+	if (error instanceof RouteError && error.status === 429) {
+		return showMessage("Try again in a minute.");
+	}
+	showMessage("Something went wrong.");
+};
+```
+
+To type an error on many routes, define it on the builder they're built from.
 
 :::note
 For the client to type an error, throw its definition: `errors.CODE()` or
@@ -122,7 +140,7 @@ For the client to type an error, throw its definition: `errors.CODE()` or
 ## Built-in Errors
 
 The server sends these errors itself, at the steps shown in the
-[request pipeline](/docs/design/architecture#request-pipeline). They're
+[request pipeline](/docs/design/under-the-hood#request-pipeline). They're
 untyped unless a route defines them:
 
 - `BAD_REQUEST` (`400`): the body can't be decoded, or request validation

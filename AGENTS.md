@@ -1,6 +1,6 @@
 # AGENTS.md
 
-`better-rest` is a TypeScript framework for type-safe REST APIs. Implementation-first is the recommended approach and what the docs show; contract-first is also supported. It's before 1.0, so breaking changes are fine and need no compatibility shims.
+`better-rest` is type-safe REST APIs for TypeScript, used as the framework or as a library in another one. Implementation-first is the recommended approach and what the docs show; contract-first is also supported. It's before 1.0, so breaking changes are fine and need no compatibility shims.
 
 - `packages/core` (`@better-rest/core`): contracts, the client and OpenAPI.
 - `packages/server` (`@better-rest/server`): routes, serving and validation. Fetch handlers from the root, Node handlers from `@better-rest/server/node`.

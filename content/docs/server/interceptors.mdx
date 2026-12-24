@@ -108,7 +108,8 @@ const report = onError((error, { request, route }) => {
 
 ## Recipes
 
-These recipes are simplified, and written for Fetch runtimes.
+These recipes show where the code goes. They're simplified, not complete
+solutions, and written for Fetch runtimes.
 
 ### CORS
 
@@ -167,7 +168,8 @@ const rateLimit = interceptor(({ request, next }) => {
 ```
 
 `x-forwarded-for` holds the client's address when a proxy in front of the
-server sets it. If you run several instances, count in a shared store.
+server sets it. The counts are in one process's memory, so for several instances,
+use a rate limiting library with a shared store.
 
 ### Send Validation Issues
 
@@ -212,6 +214,42 @@ const sendValidationIssues = interceptor(async ({ next }) => {
 
 Add `ValidationFailed` to a route with `.error()` for the client to type the
 issues. Messages come from the schema library, and some quote the input.
+
+### Error Format
+
+To send errors in another format, such as Problem Details
+([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)), change the body that
+`errorResponse` creates:
+
+```ts
+import { errorResponse, interceptor } from "@better-rest/server";
+
+const problemDetails = interceptor(async ({ next }) => {
+	try {
+		return await next();
+	} catch (error) {
+		const response = errorResponse(error);
+		const body = (await response.json()) as { code: string; message: string };
+		response.headers.set("content-type", "application/problem+json");
+		return Response.json(
+			{
+				type: `https://api.example.com/errors/${body.code}`,
+				status: response.status,
+				detail: body.message,
+				...body, // the client reads `code`, `message` and `data`
+			},
+			response, // keeps the status, headers and cookies
+		);
+	}
+});
+```
+
+- The client types errors as before, since the body keeps their fields and the
+  content type is still JSON. Without `code`, a call rejects with a plain `Error`.
+- OpenAPI still documents the default format. Change it with
+  [`transformOperation`](/docs/openapi#transform-operations).
+- List it before interceptors that report or throw errors, such as `report` and
+  `rateLimit`.
 
 ### Body Size Limit
 

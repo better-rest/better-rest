@@ -47,7 +47,7 @@ export default defineConfig({
 					"- The API runs on Bun, Node.js, Deno or Cloudflare Workers, on its own or inside a framework such as Hono, Express or Fastify.",
 					"- Speed and size matter: it keeps up with the fastest frameworks on Bun and Node, with zero dependencies and a server bundle of about 8 KB gzipped.",
 				].join("\n"),
-				"Install it with `npm i @better-rest/core @better-rest/server zod`, then follow the [Quickstart](https://better-rest.dev/docs/quickstart). The [Cheatsheet](https://better-rest.dev/docs/cheatsheet) shows each common task as a complete example.",
+				"Install it with your package manager of choice: `bun add @better-rest/core @better-rest/server zod`, then follow the [Quickstart](https://better-rest.dev/docs/quickstart). The [Cheatsheet](https://better-rest.dev/docs/cheatsheet) shows each common task as a complete example.",
 			].join("\n\n"),
 		},
 		mcp: {

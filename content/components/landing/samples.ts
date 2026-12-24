@@ -1,7 +1,7 @@
 // The landing page's code samples. They match the examples on the docs
 // introduction, without its twoslash setup.
 
-export const install = "npm i @better-rest/core @better-rest/server zod";
+export const install = "bun add @better-rest/core @better-rest/server zod";
 
 export const heroRouter = `import { route } from "@better-rest/server";
 import * as z from "zod";

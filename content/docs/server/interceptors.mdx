@@ -254,22 +254,29 @@ const problemDetails = interceptor(async ({ next }) => {
 
 ### Body Size Limit
 
-If neither the runtime nor a framework limits the body size:
+A body is read into memory before the handler and its middleware run. If neither
+the runtime nor a framework limits its size, check the declared length, and
+refuse bodies that don't declare one:
 
 ```ts
 import { interceptor, routeError } from "@better-rest/server";
 
+const LengthRequired = routeError("LENGTH_REQUIRED", { status: 411 });
 const PayloadTooLarge = routeError("PAYLOAD_TOO_LARGE", { status: 413 });
 
 const bodyLimit = interceptor(({ request, next }) => {
-	if (Number(request.headers.get("content-length")) > 1_048_576) {
-		throw new PayloadTooLarge();
+	const length = request.headers.get("content-length");
+	// Only requests with a content type have their body read.
+	if (length === null && request.headers.has("content-type")) {
+		throw new LengthRequired();
 	}
+	if (Number(length) > 1_048_576) throw new PayloadTooLarge();
 	return next();
 });
 ```
 
-Streamed bodies have no `content-length`, so limit them in the server or a proxy.
+Browsers declare the length of JSON, forms and files. Clients and proxies that
+stream a body, with `transfer-encoding: chunked`, don't.
 
 ## Node
 

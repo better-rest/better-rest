@@ -49,9 +49,39 @@ const consume = async (req: IncomingMessage) => {
 	for await (const _chunk of req);
 };
 
-// Streams in both directions, as Fetch runtimes do, so stream cases compare.
-export const withFetchServer = (
-	handler: (request: Request) => Response | Promise<Response>,
+type FetchHandler = (request: Request) => Response | Promise<Response>;
+
+type BunServer = {
+	url: URL;
+	stop(closeActiveConnections?: boolean): Promise<void>;
+};
+
+const bun = (globalThis as { Bun?: { serve(options: object): BunServer } }).Bun;
+
+export const runtime = bun ? "Bun" : "Node";
+
+export const withBunServer = async (
+	options: { fetch: FetchHandler; routes?: object },
+	run: (url: string) => Promise<void>,
+) => {
+	const server = bun!.serve({
+		...options,
+		hostname: "127.0.0.1",
+		port: 0,
+		development: false,
+		error: () => new Response(null, { status: 500 }),
+	});
+	try {
+		await run(server.url.origin);
+	} finally {
+		await server.stop(true);
+	}
+};
+
+// Serves Fetch handlers on Node as an adapter does. Streams in both directions,
+// as Fetch runtimes do, so stream cases compare.
+const withFetchAdapter = (
+	handler: FetchHandler,
 	run: (url: string) => Promise<void>,
 ) =>
 	withHttpServer(async (req, res) => {
@@ -94,6 +124,12 @@ export const withFetchServer = (
 		}
 	}, run);
 
+export const withFetchServer = (
+	handler: FetchHandler,
+	run: (url: string) => Promise<void>,
+) =>
+	bun ? withBunServer({ fetch: handler }, run) : withFetchAdapter(handler, run);
+
 type ServeOptions = {
 	handleOptions?: CatchAllHandleOptions;
 	// Reads the request body before better-rest, as a body parser does.
@@ -132,10 +168,11 @@ const serveNode: Serve = (routes, options, run) => {
 	}, run);
 };
 
-// The runtimes every route case runs on, which must handle it the same way.
+// The APIs every route case runs on, which must handle it the same way. The
+// suite runs on Node and on Bun, which serves both.
 export const runtimes = [
-	{ name: "fetch", serve: serveFetch },
-	{ name: "node", serve: serveNode },
+	{ name: `${runtime} fetch`, serve: serveFetch },
+	{ name: `${runtime} node:http`, serve: serveNode },
 ];
 
 export const invalid: StandardSchemaV1<unknown, unknown> = {

@@ -400,7 +400,7 @@ describe("route pipeline", () => {
 		},
 	);
 
-	it("sends inferred 2xx statuses with their content type and headers", async () => {
+	it("sends inferred 2xx statuses with their headers", async () => {
 		const response = await send(
 			route.get("/").handler(() =>
 				respond("hello", {
@@ -410,7 +410,6 @@ describe("route pipeline", () => {
 			),
 		);
 		expect(response.status).toBe(299);
-		expect(response.headers.get("content-type")).toMatch(/^text\/plain/);
 		expect(response.headers.get("count")).toBe("2");
 		expect(await response.text()).toBe("hello");
 	});

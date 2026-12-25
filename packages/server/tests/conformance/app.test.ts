@@ -10,7 +10,13 @@ import {
 } from "@better-rest/server";
 import * as node from "@better-rest/server/node";
 import type { RuntimeImplementationTree } from "../../src/routing/match.ts";
-import { invalid, withFetchServer, withHttpServer } from "./runtimes.ts";
+import {
+	invalid,
+	runtime,
+	withBunServer,
+	withFetchServer,
+	withHttpServer,
+} from "./runtimes.ts";
 
 type AppOptions = {
 	mountPath?: `/${string}`;
@@ -102,15 +108,25 @@ type ServeApp = (
 	run: (url: string) => Promise<void>,
 ) => Promise<void>;
 
-const serveFetchApp: ServeApp = (routes, options, run) => {
+const createFetchApp = (
+	routes: RuntimeImplementationTree,
+	options: AppOptions,
+) =>
 	// The cases use initial context that the generic route tree type omits.
-	const app = createApp(routes, {
+	createApp(routes, {
 		mountPath: options.mountPath,
 		context: options.context,
 		interceptors: options.interceptors?.map((name) => fetchInterceptors[name]),
 	} as never);
+
+const serveFetchApp: ServeApp = (routes, options, run) => {
+	const app = createFetchApp(routes, options);
 	return withFetchServer((request) => app.fetch(request), run);
 };
+
+// Bun matches the app's `routes` with its own router.
+const serveBunApp: ServeApp = (routes, options, run) =>
+	withBunServer(createFetchApp(routes, options), run);
 
 const serveNodeApp: ServeApp = (routes, options, run) =>
 	withHttpServer(
@@ -123,8 +139,9 @@ const serveNodeApp: ServeApp = (routes, options, run) =>
 	);
 
 describe.each([
-	{ name: "fetch", serve: serveFetchApp },
-	{ name: "node", serve: serveNodeApp },
+	{ name: `${runtime} fetch`, serve: serveFetchApp },
+	{ name: `${runtime} node:http`, serve: serveNodeApp },
+	...(runtime === "Bun" ? [{ name: "Bun routes", serve: serveBunApp }] : []),
 ])("$name app conformance", ({ serve }) => {
 	const user = route
 		.get("/users/:id")

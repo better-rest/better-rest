@@ -39,7 +39,8 @@ const toDirectStream = (body: AsyncIterable<unknown>) => {
 			}
 			controller.close();
 		},
-		cancel: () => void iterator.return?.(),
+		// Returned, so Bun handles the rejection when the generator's cleanup fails.
+		cancel: () => iterator.return?.(),
 	} as unknown as ConstructorParameters<typeof ReadableStream>[0]);
 };
 

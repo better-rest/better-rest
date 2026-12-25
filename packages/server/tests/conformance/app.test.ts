@@ -315,6 +315,33 @@ describe.each([
 		await vi.waitFor(() => expect(reported).toEqual([failure]));
 	});
 
+	it("handles a stream whose cleanup fails after the client left", async () => {
+		// The run fails on an unhandled rejection.
+		let stopped = false;
+		const routes = {
+			events: route.get("/events").handler(async function* () {
+				try {
+					for (;;) {
+						yield 1;
+						await new Promise((resolve) => setTimeout(resolve, 5));
+					}
+				} finally {
+					stopped = true;
+					// oxlint-disable-next-line no-unsafe-finally
+					throw new Error("cleanup failed");
+				}
+			}),
+		};
+		await serve(routes, {}, async (url) => {
+			const response = await fetch(`${url}/events`);
+			const reader = response.body!.getReader();
+			await reader.read();
+			await reader.cancel();
+			await vi.waitFor(() => expect(stopped).toBe(true));
+			await new Promise((resolve) => setTimeout(resolve, 20));
+		});
+	});
+
 	it("sends errors interceptors throw as internal server errors", async () => {
 		await serve({ user }, { interceptors: ["cors", "throw"] }, async (url) => {
 			const response = await fetch(`${url}/users/1`);

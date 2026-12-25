@@ -16,7 +16,10 @@ import {
 	validateResponse,
 	validateResponseStreamChunks,
 } from "./validation.ts";
-import { invokeWithMiddleware } from "../builder/middleware.ts";
+import {
+	invokeWithMiddleware,
+	toMiddlewareResponse,
+} from "../builder/middleware.ts";
 import { isResponseEnvelope, respond, type RespondOptions } from "./respond.ts";
 import { fromRawEnvelope } from "./rawResponse.ts";
 import type { SseOptions } from "./sse.ts";
@@ -176,6 +179,17 @@ const emptyContext = Object.freeze({});
 
 const reject = (error: unknown) => Promise.reject<never>(error);
 
+const normalizeResult = (
+	implementation: RuntimeImplementation,
+	result: unknown,
+	options: CreateRouteHandlersOptions,
+) =>
+	normalizeHandlerResult(
+		implementation,
+		implementation.middleware?.length ? toMiddlewareResponse(result) : result,
+		options,
+	);
+
 const runHandler = <TCaught>(
 	implementation: RuntimeImplementation,
 	request: RouteRequest,
@@ -203,10 +217,8 @@ const runHandler = <TCaught>(
 		return catchError(error);
 	}
 	return isThenable(result)
-		? result.then((value) =>
-				normalizeHandlerResult(implementation, value, options),
-			)
-		: normalizeHandlerResult(implementation, result, options);
+		? result.then((value) => normalizeResult(implementation, value, options))
+		: normalizeResult(implementation, result, options);
 };
 
 // Validates the request, runs the middleware and handler, and validates what

@@ -19,13 +19,18 @@ export type IncomingBody = {
 };
 
 const JSON_TYPE = "application/json";
+// What Bun's `Response.json()` sets.
+const BUN_JSON_TYPE = "application/json;charset=utf-8";
 const BINARY_TYPE = "application/octet-stream";
 
 export function normalizeMediaType(
 	contentType: string | undefined | null,
 ): string {
 	if (!contentType) return "";
-	if (contentType === JSON_TYPE) return contentType;
+	// Most bodies are JSON, and comparing is faster than parsing.
+	if (contentType === JSON_TYPE || contentType === BUN_JSON_TYPE) {
+		return JSON_TYPE;
+	}
 	const parametersStart = contentType.indexOf(";");
 	return (
 		parametersStart === -1 ? contentType : contentType.slice(0, parametersStart)

@@ -45,15 +45,6 @@ const setQueryValue = (
 	else data[key] = [value];
 };
 
-// Without inherited properties, a `__proto__` key is an ordinary key, and fields
-// the query doesn't contain read as undefined. V8 is slow to fill the objects
-// `Object.create(null)` returns, but not ones that only inherit from one.
-const QueryData = function () {} as unknown as new () => Record<
-	string,
-	unknown
->;
-QueryData.prototype = Object.create(null);
-
 // Decodes like `URLSearchParams`, which is slower to create than most names and
 // values are to decode.
 const decodeQueryText = (text: string): string => {
@@ -71,7 +62,7 @@ export function parseQuery(
 	url: string,
 	arrayKeys = noArrayKeys,
 ): Record<string, unknown> {
-	const data = new QueryData();
+	const data: Record<string, unknown> = {};
 	const queryStart = url.indexOf("?");
 	if (queryStart === -1) return data;
 

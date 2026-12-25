@@ -55,7 +55,8 @@ type Interceptor = (args: {
 ## Errors and Order
 
 `next()` rejects with any error thrown after the interceptor, including
-`ROUTE_NOT_FOUND` and request validation failures. A response that fails validation
+`ROUTE_NOT_FOUND` and request validation failures, so `logging` above skips
+failed requests. A response that fails validation
 rejects with `INTERNAL_SERVER_ERROR`, with the issues by `body` and `headers`
 as its `cause`. What no
 interceptor catches is sent as an [error response](/docs/errors#whats-sent).
@@ -94,9 +95,9 @@ which validates its `data` when it's created.
 
 ### Report Errors
 
-`onError()` calls back with every error thrown after it, then rethrows the
-error. It also watches streamed bodies, which a `try`/`catch` around `next()`
-misses when they fail after the response started:
+`onError()` calls back with every error thrown after it, including expected ones
+such as a `404`, then rethrows the error. It also watches streamed bodies, which
+a `try`/`catch` around `next()` misses when they fail after the response started:
 
 ```ts
 import { onError } from "@better-rest/server";

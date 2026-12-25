@@ -35,8 +35,9 @@ const search = route
 	.handler(({ query }) => searchPosts(query.text));
 ```
 
-Tool arguments are JSON, so routes whose request body isn't JSON, such as file
-uploads, are left out.
+Tool arguments are JSON, so routes that declare another request `content-type`
+are left out. Routes that take `FormData` don't need to declare one, so filter
+them out yourself.
 
 ## Tools
 

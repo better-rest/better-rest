@@ -12,6 +12,9 @@ import {
 	type RouteDefinition,
 } from "@better-rest/core/contract";
 import {
+	copySchema,
+	isObject,
+	resolveReference,
 	withStandardJsonSchema,
 	type StandardSchemaV1,
 } from "@better-rest/core/standard-schema";
@@ -164,20 +167,35 @@ export type CreateToolsFromRoutesOptions = {
 
 type Converter = NonNullable<CreateToolsFromRoutesOptions["schemaConverter"]>;
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-	typeof value === "object" && value !== null && !Array.isArray(value);
-
 // Hosts accept tool names of letters, digits, `_` and `-`.
 const toToolName = (routePath: readonly string[]) =>
 	routePath.join("_").replace(/[^A-Za-z0-9_-]/g, "_");
 
-const allOf = (schemas: readonly JsonSchema[]): JsonSchema =>
-	schemas.length === 1 ? schemas[0]! : { allOf: schemas };
+// The schema of one argument, such as `body`. A `$ref` such as `#/$defs/Post`
+// starts at the root of the tool's schema, so it's extended with the place the
+// converted schema is put at.
+const toArgumentSchema = (
+	name: string,
+	schemas: readonly JsonSchema[],
+): JsonSchema => {
+	const moved = schemas.map((schema, index) => {
+		const path = schemas.length === 1 ? "" : `/allOf/${index}`;
+		return copySchema(schema, (reference) => {
+			if (!/^#(?:\/|$)/.test(reference.$ref)) return;
+			reference.$ref = `#/properties/${name}${path}${reference.$ref.slice(1)}`;
+		}) as JsonSchema;
+	});
+	return moved.length === 1 ? moved[0]! : { allOf: moved };
+};
 
-const hasRequired = (schema: JsonSchema): boolean =>
-	(Array.isArray(schema.required) && schema.required.length > 0) ||
-	(Array.isArray(schema.allOf) &&
-		schema.allOf.some((part) => isObject(part) && hasRequired(part)));
+const hasRequired = (root: JsonSchema, schema = root): boolean => {
+	const { required, allOf } = resolveReference(root, schema);
+	return (
+		(Array.isArray(required) && required.length > 0) ||
+		(Array.isArray(allOf) &&
+			allOf.some((part) => isObject(part) && hasRequired(root, part)))
+	);
+};
 
 // `structuredContent` must match the output schema in every result, so a
 // route has one only when its body is always JSON. With several defined
@@ -231,7 +249,7 @@ const createToolDefinition = (
 		add(
 			"params",
 			params
-				? allOf(convert(params))
+				? toArgumentSchema("params", convert(params))
 				: {
 						type: "object",
 						properties: Object.fromEntries(
@@ -243,14 +261,16 @@ const createToolDefinition = (
 		);
 	}
 	if (query) {
-		const schema = allOf(convert(query));
-		add("query", schema, hasRequired(schema));
+		const schemas = convert(query);
+		const isRequired = schemas.some((schema) => hasRequired(schema));
+		add("query", toArgumentSchema("query", schemas), isRequired);
 	}
 	if (headers) {
-		const schema = allOf(convert(headers));
-		add("headers", schema, hasRequired(schema));
+		const schemas = convert(headers);
+		const isRequired = schemas.some((schema) => hasRequired(schema));
+		add("headers", toArgumentSchema("headers", schemas), isRequired);
 	}
-	if (body) add("body", allOf(convert(body)), true);
+	if (body) add("body", toArgumentSchema("body", convert(body)), true);
 
 	const outputSchema = toOutputSchema(responses, converter);
 

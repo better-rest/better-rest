@@ -1,3 +1,5 @@
+import { Ajv2020 } from "ajv/dist/2020.js";
+import { z } from "zod";
 import { Buffer } from "node:buffer";
 import { Readable } from "node:stream";
 import { raw, routeError, sse, type } from "@better-rest/core";
@@ -112,6 +114,53 @@ describe("createToolsFromRoutes", () => {
 			},
 		});
 		expect(tool!.definition.outputSchema).toEqual(postJson);
+	});
+
+	it("resolves the references of named and recursive schemas", () => {
+		const post = z
+			.object({
+				title: z.string(),
+				get replies() {
+					return z.array(post);
+				},
+			})
+			.meta({ id: "Post" });
+		const query = z.object({ page: z.string() }).meta({ id: "Query" });
+		const draft = z.object({ draft: z.boolean() }).meta({ id: "Draft" });
+		const [tool] = createToolsFromRoutes({
+			create: route
+				.post("/posts")
+				.query(query)
+				.body(post)
+				.body(draft)
+				.response(post)
+				.handler(({ body }) => body),
+		});
+		const { inputSchema, outputSchema } = tool!.definition;
+		const accepts = new Ajv2020().compile(inputSchema);
+		const reply = { title: "b", replies: [] };
+		const body = { title: "a", replies: [reply], draft: true };
+		expect(accepts({ query: { page: "1" }, body })).toBe(true);
+		expect(accepts({ body })).toBe(false);
+		expect(
+			accepts({ query: { page: "1" }, body: { ...body, replies: [{}] } }),
+		).toBe(false);
+		expect(new Ajv2020().compile(outputSchema!)(reply)).toBe(true);
+	});
+
+	it("reads the content type from a named headers schema", () => {
+		const csv = z
+			.object({ "content-type": z.literal("text/csv") })
+			.meta({ id: "Csv" });
+		expect(
+			createToolsFromRoutes({
+				upload: route
+					.post("/upload")
+					.headers(csv)
+					.body(z.object({}))
+					.handler(() => "ok"),
+			}),
+		).toEqual([]);
 	});
 
 	it("returns the body as structured content and text", async () => {

@@ -1,5 +1,6 @@
 import type { SchemaConverter } from "../openapi/operation.ts";
 import type { StandardSchemaV1 } from "../standard-schema/index.ts";
+import { isObject, resolveReference } from "../standard-schema/jsonSchema.ts";
 
 type UppercaseKeys<T> = T extends object
 	? string extends keyof T
@@ -36,13 +37,14 @@ export const contentTypesOf = (
 	mode: "input" | "output",
 ): readonly string[] => {
 	for (const schema of headers) {
-		const properties = converter?.(schema, mode)?.properties;
-		const header =
-			typeof properties === "object" && properties !== null
-				? (properties as Record<string, Record<string, unknown> | undefined>)[
-						"content-type"
-					]
-				: undefined;
+		const root = converter?.(schema, mode) ?? {};
+		const { properties } = resolveReference(root, root);
+		const property = isObject(properties)
+			? properties["content-type"]
+			: undefined;
+		const header = isObject(property)
+			? resolveReference(root, property)
+			: undefined;
 		if (!header) continue;
 		if (typeof header.const === "string") return [header.const];
 		if (Array.isArray(header.enum)) return header.enum.map(String);

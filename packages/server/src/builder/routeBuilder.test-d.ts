@@ -337,6 +337,17 @@ describe("implicit response inference", () => {
 		>();
 	});
 
+	it("keeps the status of responses with the same body", () => {
+		const create = route
+			.post("/")
+			.handler(() =>
+				Math.random() > 0.5 ? respond("ok", { status: 201 }) : respond("ok"),
+			);
+		expectTypeOf<InferClientResponse<typeof create>["status"]>().toEqualTypeOf<
+			200 | 201
+		>();
+	});
+
 	it("infers bodies that may be undefined", () => {
 		const plain = route.handler(() => (Math.random() > 0.5 ? 1 : undefined));
 		const responded = route.handler(() =>

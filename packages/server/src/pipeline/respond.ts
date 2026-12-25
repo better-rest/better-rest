@@ -24,6 +24,12 @@ export type RespondOptions = {
 export type ResponseEnvelope<TBody, TOptions extends object> = TOptions &
 	ResponseEnvelopeBase<TBody>;
 
+// Without these, TypeScript drops a response with `headers` or a `status` from
+// a union with one that has the same body and neither.
+type UnsetOptions<TOptions> = {
+	[K in Exclude<"status" | "headers", keyof TOptions>]?: undefined;
+};
+
 /** The body of a {@link ResponseEnvelope}. */
 export interface ResponseEnvelopeBase<TBody> {
 	readonly body: TBody;
@@ -53,11 +59,11 @@ export type RespondBodyCheck<TBody> = [Extract<TBody, Response>] extends [never]
 export function respond<TBody, const TOptions extends RespondOptions = {}>(
 	body: TBody & RespondBodyCheck<TBody>,
 	options?: TOptions & LowercaseHeadersOptionCheck<TOptions>,
-): ResponseEnvelope<TBody, NoInfer<TOptions>> {
+): ResponseEnvelope<TBody, NoInfer<TOptions & UnsetOptions<TOptions>>> {
 	// `NoInfer` keeps the handler's expected return type from inferring options.
 	return { ...options, body, [respondBrand]: true } as ResponseEnvelope<
 		TBody,
-		TOptions
+		TOptions & UnsetOptions<TOptions>
 	>;
 }
 

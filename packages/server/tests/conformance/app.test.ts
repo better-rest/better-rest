@@ -10,7 +10,13 @@ import {
 } from "@better-rest/server";
 import * as node from "@better-rest/server/node";
 import type { RuntimeImplementationTree } from "../../src/routing/match.ts";
-import { invalid, withFetchServer, withHttpServer } from "./runtimes.ts";
+import {
+	invalid,
+	runtime,
+	withBunServer,
+	withFetchServer,
+	withHttpServer,
+} from "./runtimes.ts";
 
 type AppOptions = {
 	mountPath?: `/${string}`;
@@ -102,15 +108,25 @@ type ServeApp = (
 	run: (url: string) => Promise<void>,
 ) => Promise<void>;
 
-const serveFetchApp: ServeApp = (routes, options, run) => {
+const createFetchApp = (
+	routes: RuntimeImplementationTree,
+	options: AppOptions,
+) =>
 	// The cases use initial context that the generic route tree type omits.
-	const app = createApp(routes, {
+	createApp(routes, {
 		mountPath: options.mountPath,
 		context: options.context,
 		interceptors: options.interceptors?.map((name) => fetchInterceptors[name]),
 	} as never);
+
+const serveFetchApp: ServeApp = (routes, options, run) => {
+	const app = createFetchApp(routes, options);
 	return withFetchServer((request) => app.fetch(request), run);
 };
+
+// Bun matches the app's `routes` with its own router.
+const serveBunApp: ServeApp = (routes, options, run) =>
+	withBunServer(createFetchApp(routes, options), run);
 
 const serveNodeApp: ServeApp = (routes, options, run) =>
 	withHttpServer(
@@ -123,8 +139,9 @@ const serveNodeApp: ServeApp = (routes, options, run) =>
 	);
 
 describe.each([
-	{ name: "fetch", serve: serveFetchApp },
-	{ name: "node", serve: serveNodeApp },
+	{ name: `${runtime} fetch`, serve: serveFetchApp },
+	{ name: `${runtime} node:http`, serve: serveNodeApp },
+	...(runtime === "Bun" ? [{ name: "Bun routes", serve: serveBunApp }] : []),
 ])("$name app conformance", ({ serve }) => {
 	const user = route
 		.get("/users/:id")
@@ -296,6 +313,61 @@ describe.each([
 			).rejects.toThrow();
 		});
 		await vi.waitFor(() => expect(reported).toEqual([failure]));
+	});
+
+	it("doesn't report a stream that stops because the client left", async () => {
+		let stopped = false;
+		const routes = {
+			events: route.get("/events").handler(async function* () {
+				try {
+					yield 1;
+					// Rejects after the client left, like a wait that takes the
+					// request's signal.
+					await new Promise((_resolve, reject) => {
+						setTimeout(reject, 50, new DOMException("Aborted", "AbortError"));
+					});
+				} finally {
+					stopped = true;
+				}
+			}),
+		};
+		reported.length = 0;
+		await serve(routes, { interceptors: ["report"] }, async (url) => {
+			const response = await fetch(`${url}/events`);
+			const reader = response.body!.getReader();
+			await reader.read();
+			await reader.cancel();
+			await vi.waitFor(() => expect(stopped).toBe(true));
+			await new Promise((resolve) => setTimeout(resolve, 20));
+		});
+		expect(reported).toEqual([]);
+	});
+
+	it("handles a stream whose cleanup fails after the client left", async () => {
+		// The run fails on an unhandled rejection.
+		let stopped = false;
+		const routes = {
+			events: route.get("/events").handler(async function* () {
+				try {
+					for (;;) {
+						yield 1;
+						await new Promise((resolve) => setTimeout(resolve, 5));
+					}
+				} finally {
+					stopped = true;
+					// oxlint-disable-next-line no-unsafe-finally
+					throw new Error("cleanup failed");
+				}
+			}),
+		};
+		await serve(routes, {}, async (url) => {
+			const response = await fetch(`${url}/events`);
+			const reader = response.body!.getReader();
+			await reader.read();
+			await reader.cancel();
+			await vi.waitFor(() => expect(stopped).toBe(true));
+			await new Promise((resolve) => setTimeout(resolve, 20));
+		});
 	});
 
 	it("sends errors interceptors throw as internal server errors", async () => {

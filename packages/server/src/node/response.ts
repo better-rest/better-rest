@@ -52,11 +52,16 @@ const writeStream = async (
 		);
 	} catch (error) {
 		// A client that disconnects ends the pipeline early, which is not a failure.
-		if (
-			(error as NodeJS.ErrnoException).code !== "ERR_STREAM_PREMATURE_CLOSE"
-		) {
-			throw error;
-		}
+		// If the stream then throws too, the pipeline fails with both errors.
+		const errors: NodeJS.ErrnoException[] =
+			error instanceof AggregateError ? error.errors : [error];
+		const isClosed = (cause: NodeJS.ErrnoException) =>
+			cause.code === "ERR_STREAM_PREMATURE_CLOSE";
+		if (!errors.some(isClosed)) throw error;
+		const failure = errors.find(
+			(cause) => !isClosed(cause) && cause.name !== "AbortError",
+		);
+		if (failure) throw failure;
 	}
 };
 

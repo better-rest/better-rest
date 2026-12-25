@@ -43,20 +43,23 @@ describe("route pipeline", () => {
 	});
 
 	it("collects query arrays with or without brackets when the schema's JSON Schema has them", async () => {
-		const query: StandardSchemaV1<{ tags: string[]; page: string }> = {
+		type QueryInput = { tags: string[]; ids: string[]; page: string };
+		const query: StandardSchemaV1<QueryInput> = {
 			"~standard": {
-				...type<{ tags: string[]; page: string }>()["~standard"],
+				...type<QueryInput>()["~standard"],
 				jsonSchema: {
 					input: () => ({
 						type: "object",
 						properties: {
 							tags: { type: "array", items: { type: "string" } },
+							ids: { $ref: "#/$defs/Ids" },
 							page: { type: "string" },
 						},
+						$defs: { Ids: { type: "array", items: { type: "string" } } },
 					}),
 					output: () => ({}),
 				},
-			} as StandardSchemaV1.Props<{ tags: string[]; page: string }>,
+			} as StandardSchemaV1.Props<QueryInput>,
 		};
 		const implementation = route
 			.get("/")
@@ -69,7 +72,7 @@ describe("route pipeline", () => {
 			tags: ["a", "b"],
 			page: "2",
 		});
-		expect(await queryOf("?tags=a")).toEqual({ tags: ["a"] });
+		expect(await queryOf("?tags=a&ids=1")).toEqual({ tags: ["a"], ids: ["1"] });
 	});
 
 	it("keeps the fields only type() declares when it is stacked with a schema", async () => {
@@ -400,7 +403,7 @@ describe("route pipeline", () => {
 		},
 	);
 
-	it("sends inferred 2xx statuses with their content type and headers", async () => {
+	it("sends inferred 2xx statuses with their headers", async () => {
 		const response = await send(
 			route.get("/").handler(() =>
 				respond("hello", {
@@ -410,7 +413,6 @@ describe("route pipeline", () => {
 			),
 		);
 		expect(response.status).toBe(299);
-		expect(response.headers.get("content-type")).toMatch(/^text\/plain/);
 		expect(response.headers.get("count")).toBe("2");
 		expect(await response.text()).toBe("hello");
 	});

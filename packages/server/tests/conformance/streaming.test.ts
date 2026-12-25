@@ -114,8 +114,10 @@ describe.each(runtimes)("$name streaming conformance", ({ serve }) => {
 			}),
 		};
 		await serve(routes, {}, async (url) => {
-			const response = await fetch(`${url}/failing-events`);
-			await expect(response.text()).rejects.toThrow();
+			// Bun closes it before the headers when the stream fails right away.
+			await expect(
+				fetch(`${url}/failing-events`).then((response) => response.text()),
+			).rejects.toThrow();
 		});
 	});
 });

@@ -6,6 +6,7 @@ Thanks for your interest in improving `better-rest`. Read below for details on h
 
 - Node 24 or later.
 - pnpm for dependency management.
+- Bun, which the tests also run on.
 
 ## Workflow
 
@@ -44,6 +45,7 @@ public subpaths.
 pnpm run lint
 pnpm run typecheck
 pnpm run test
+pnpm run test:bun
 ```
 
 7. If the change affects published package behavior, types, exports, or docs-visible functionality, add a changeset:

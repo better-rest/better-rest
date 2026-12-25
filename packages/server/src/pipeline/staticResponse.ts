@@ -1,5 +1,5 @@
 import { isAsyncIterable } from "@better-rest/core/body";
-import type { MaybePromise } from "@better-rest/core/utils";
+import { isThenable, type MaybePromise } from "@better-rest/core/utils";
 import type { RuntimeImplementation } from "../routing/match.ts";
 import type { CreateRouteHandlersOptions } from "./handleOptions.ts";
 import { normalizeHandlerResult, type RouteResult } from "./executeRoute.ts";
@@ -26,7 +26,7 @@ export const prepareStaticResponse = (
 				cause: error,
 			});
 		}
-		if (!(value instanceof Promise)) return value;
+		if (!isThenable(value)) return value;
 		value.catch(() => {});
 		throw new Error(
 			`Static response of route ${name} must validate synchronously. Use .handler() for async response schemas.`,

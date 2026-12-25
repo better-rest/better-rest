@@ -56,6 +56,17 @@ describe("createTanstackQueryUtils types", () => {
 		>().toEqualTypeOf<InferClientResponse<typeof get>>();
 	});
 
+	it("infers the onMutate result in the other callbacks", () => {
+		queryUtils.get.mutationOptions({
+			onMutate: () => ({ rollbackId: "1" }),
+			onError: (_error, _variables, result) => {
+				expectTypeOf(result).toEqualTypeOf<
+					{ rollbackId: string } | undefined
+				>();
+			},
+		});
+	});
+
 	it("uses headers the client guarantees in query requests and mutation variables", () => {
 		const secured = route
 			.get("/")

@@ -13,6 +13,7 @@
 		"bench:typecheck": "pnpm --filter benchmarks bench:typecheck",
 		"bench:http": "bun benchmarks/runtime/run.ts",
 		"test": "vitest run --typecheck",
+		"test:bun": "bun --bun vitest run packages",
 		"typecheck": "pnpm -r --parallel --no-bail --filter './packages/**' --filter ./declarations --filter ./benchmarks typecheck && tsc -p tsconfig.json --noEmit",
 		"lint": "oxlint",
 		"lint:staged": "lint-staged",
@@ -25,7 +26,7 @@
 		"api:docs:verify": "node scripts/check-public-api-docs.ts",
 		"readme:sync": "node scripts/sync-readme.ts",
 		"readme:verify": "node scripts/sync-readme.ts --check",
-		"check": "pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run api:docs:verify && pnpm run readme:verify && pnpm run docs:validate && pnpm run docs:build",
+		"check": "pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run test:bun && pnpm run api:docs:verify && pnpm run readme:verify && pnpm run docs:validate && pnpm run docs:build",
 		"docs:dev": "pnpm --filter content dev",
 		"docs:validate": "pnpm --filter content validate && node scripts/check-docs-links.ts",
 		"docs:build": "pnpm --filter content build",
@@ -33,13 +34,20 @@
 	},
 	"devDependencies": {
 		"@changesets/cli": "^3.1.0",
+		"@hono/node-server": "^2.2.0",
+		"@seriousme/openapi-schema-validator": "^2.12.0",
 		"@types/node": "26.6.11",
+		"@valibot/to-json-schema": "^1.8.1",
+		"ajv": "^8.20.0",
+		"arktype": "^3.0.11",
 		"lefthook": "2.3.1",
 		"lint-staged": "17.6.3",
 		"oxfmt": "0.81.0",
 		"oxlint": "1.96.0",
 		"typescript": "7.1.1-rc",
-		"vitest": "5.1.2"
+		"valibot": "^1.6.0",
+		"vitest": "5.1.2",
+		"zod": "^4.6.7"
 	},
 	"lint-staged": {
 		"*": "oxfmt --no-error-on-unmatched-pattern",

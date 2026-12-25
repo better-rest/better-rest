@@ -53,6 +53,7 @@ describe.each(runtimes)("$name response conformance", ({ serve }) => {
 			for (let index = 0; index < 2; index += 1) {
 				const response = await fetch(`${url}/robots.txt`);
 				expect(response.headers.get("cache-control")).toBe("max-age=60");
+				expect(response.headers.get("content-type")).toMatch(/^text\/plain/);
 				expect(await response.text()).toBe("User-agent: *");
 				const raw = await fetch(`${url}/legacy.txt`);
 				expect(raw.headers.get("content-type")).toBe("text/plain");
@@ -78,7 +79,11 @@ describe.each(runtimes)("$name response conformance", ({ serve }) => {
 			const head = await fetch(`${url}/posts/1`, { method: "HEAD" });
 			expect(head.status).toBe(200);
 			expect(head.headers.get("etag")).toBe('"1"');
-			expect(head.headers.get("content-type")).toBe("application/json");
+			// Bun adds a charset.
+			const get = await fetch(`${url}/posts/1`);
+			expect(head.headers.get("content-type")).toBe(
+				get.headers.get("content-type"),
+			);
 			expect(await head.text()).toBe("");
 			// The generator of a stream body never runs.
 			const events = await fetch(`${url}/events`, { method: "HEAD" });
@@ -216,6 +221,22 @@ describe.each(runtimes)("$name response conformance", ({ serve }) => {
 			expect(redirect.status).toBe(302);
 			expect(redirect.headers.get("location")).toBe("https://example.com/next");
 			expect(redirect.headers.get("x-request-id")).toBe("1");
+		});
+	});
+
+	it("sends the content type a handler sets", async () => {
+		const routes = {
+			text: route
+				.get("/text")
+				.handler(() =>
+					respond("hello", { headers: { "content-type": "text/plain" } }),
+				),
+		};
+		await serve(routes, {}, async (url) => {
+			const response = await fetch(`${url}/text`);
+			// Some runtimes add a charset.
+			expect(response.headers.get("content-type")).toMatch(/^text\/plain/);
+			expect(await response.text()).toBe("hello");
 		});
 	});
 });

@@ -1,4 +1,4 @@
-import type { MaybePromise } from "@better-rest/core/utils";
+import { isThenable, type MaybePromise } from "@better-rest/core/utils";
 import { toRawEnvelope } from "../pipeline/rawResponse.ts";
 import { isResponseEnvelope, respond } from "../pipeline/respond.ts";
 import type { RuntimeRouteHandler } from "./routeBuilder.types.ts";
@@ -31,7 +31,7 @@ export const invokeWithMiddleware = (
 		const callback = middleware[index];
 		if (!callback) {
 			const result = handler({ ...request, context });
-			return result instanceof Promise
+			return isThenable(result)
 				? result.then((value) => toResponse(value, defaultStatus))
 				: toResponse(result, defaultStatus);
 		}
@@ -43,7 +43,7 @@ export const invokeWithMiddleware = (
 			);
 		};
 		const result = callback({ ...request, context, next });
-		return result instanceof Promise
+		return isThenable(result)
 			? result.then(toMiddlewareResponse)
 			: toMiddlewareResponse(result);
 	};

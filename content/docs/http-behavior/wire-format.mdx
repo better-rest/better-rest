@@ -91,3 +91,8 @@ route
 ```
 
 A request without a `content-type` is read as having no body.
+
+A route reads the whole request body before its handler runs, so a handler can't
+stream an upload. For large files, give the client a signed URL and let it upload
+straight to storage. To refuse large bodies, add a
+[body size limit](/docs/server/interceptors#body-size-limit).

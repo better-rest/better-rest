@@ -6,8 +6,12 @@ import type {
 	OperationTransformContext,
 	SchemaConverter,
 } from "./operation.ts";
+import { createDocumentSchemas } from "./components.ts";
 import { createOperation } from "./operation.ts";
-import { withStandardJsonSchema } from "../standard-schema/jsonSchema.ts";
+import {
+	isObject,
+	withStandardJsonSchema,
+} from "../standard-schema/jsonSchema.ts";
 
 type OpenApiPathItem = Partial<
 	Record<"get" | "post" | "put" | "delete" | "patch", OpenApiOperation>
@@ -94,23 +98,37 @@ export function createOpenApiDocument(
 	};
 
 	// OpenAPI 3.1 and later use JSON Schema 2020-12.
-	const operationOptions = {
-		openapi,
-		schemaConverter: withStandardJsonSchema(
+	const schemas = createDocumentSchemas(
+		withStandardJsonSchema(
 			schemaConverter,
 			openapi.startsWith("3.0") ? "openapi-3.0" : "draft-2020-12",
 		),
-		transformOperation,
-	};
-	for (const { route, path: routePath } of contractRouteEntries(contract)) {
-		const path = toOpenApiPath(route.path);
-		const method = route.method.toLowerCase() as keyof OpenApiPathItem;
-		document.paths[path] ??= {};
-		document.paths[path][method] = createOperation(
+	);
+	const operations = [...contractRouteEntries(contract)].map(
+		({ route, path: routePath }) => ({
 			route,
-			operationOptions,
 			routePath,
-		);
+			operation: createOperation(route, { openapi, schemas }, routePath),
+		}),
+	);
+
+	const ownSchemas = isObject(fields.components?.schemas)
+		? fields.components.schemas
+		: {};
+	const generated = schemas.nameComponents(Object.keys(ownSchemas));
+	if (Object.keys(generated).length > 0) {
+		document.components = {
+			...fields.components,
+			schemas: { ...ownSchemas, ...generated },
+		};
+	}
+
+	for (const context of operations) {
+		const path = toOpenApiPath(context.route.path);
+		const method = context.route.method.toLowerCase() as keyof OpenApiPathItem;
+		document.paths[path] ??= {};
+		document.paths[path][method] =
+			transformOperation?.(context) ?? context.operation;
 	}
 
 	return document;

@@ -50,7 +50,7 @@ describe("client error responses", () => {
 			message: expect.stringContaining("502"),
 			cause: {
 				status: 502,
-				headers: { "content-type": "application/json", "x-retry": "2" },
+				headers: { "x-retry": "2" },
 				cookies: [],
 				body: "Bad gateway",
 			},

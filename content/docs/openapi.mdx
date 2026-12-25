@@ -71,11 +71,9 @@ const postSchema = z
 	.meta({ title: "Post", description: "A blog post." });
 ```
 
-:::warning
-Don't set `id` in Zod's `.meta()` for documented schemas. Zod then turns the
-schema into a `#/$defs/...` reference, which doesn't resolve in an OpenAPI
-document.
-:::
+To name a schema in `components.schemas`, set `id` in Zod's `.meta()`. When its
+input and output differ, requests use the name with `Input` added, such as
+`PostInput`.
 
 ## Describe Routes
 

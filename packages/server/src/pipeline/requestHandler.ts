@@ -5,7 +5,7 @@ import {
 	type IncomingBody,
 } from "@better-rest/core/body";
 import type { AbsolutePath, HttpMethod } from "@better-rest/core/contract";
-import type { MaybePromise } from "@better-rest/core/utils";
+import { isThenable, type MaybePromise } from "@better-rest/core/utils";
 import {
 	assertPathParams,
 	flattenRouteImplementations,
@@ -172,7 +172,7 @@ const createRequestHandler = <TRequest extends object, TTarget, TOut>(
 			validatesHeaders,
 			catchError,
 		);
-		return send(result instanceof Promise ? await result : result, target);
+		return send(isThenable(result) ? await result : result, target);
 	};
 
 	return (request, target, handleOptions) => {
@@ -195,7 +195,7 @@ const createRequestHandler = <TRequest extends object, TTarget, TOut>(
 			false,
 			catchError,
 		);
-		return result instanceof Promise
+		return isThenable(result)
 			? result.then((value) => send(value, target))
 			: send(result, target);
 	};

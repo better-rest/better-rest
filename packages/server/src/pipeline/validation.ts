@@ -4,7 +4,7 @@ import {
 	type StandardSchemaV1,
 	validateStandardSchema,
 } from "@better-rest/core/standard-schema";
-import type { MaybePromise } from "@better-rest/core/utils";
+import { isThenable, type MaybePromise } from "@better-rest/core/utils";
 import type { RequestSchemas } from "../routing/match.ts";
 import { isSseServerEvent } from "./sse.ts";
 import {
@@ -123,9 +123,7 @@ const validateStackedRequestSegment = (
 		});
 	};
 	const result = validateStandardSchema(schemas[index]!, input);
-	return result instanceof Promise
-		? result.then(validateRest)
-		: validateRest(result);
+	return isThenable(result) ? result.then(validateRest) : validateRest(result);
 };
 
 const validateRequestSegment = (
@@ -196,10 +194,10 @@ export function validateRequestSegments(
 		? undefined
 		: validateRequestSegment(schemas.headers, segments.headers);
 	if (
-		body instanceof Promise ||
-		query instanceof Promise ||
-		params instanceof Promise ||
-		headers instanceof Promise
+		isThenable(body) ||
+		isThenable(query) ||
+		isThenable(params) ||
+		isThenable(headers)
 	) {
 		return Promise.all([body, query, params, headers]).then((results) =>
 			applyValidated(segments, ...results),
@@ -245,7 +243,7 @@ export const validateResponse = (
 		schema.body && !schema.sse && !isUncheckedSchema(schema.body)
 			? validateStandardSchema(schema.body, body)
 			: undefined;
-	if (headersResult instanceof Promise || bodyResult instanceof Promise) {
+	if (isThenable(headersResult) || isThenable(bodyResult)) {
 		return Promise.all([headersResult, bodyResult]).then((results) =>
 			toValidResponse({ headers, body }, ...results),
 		);

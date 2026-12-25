@@ -27,6 +27,7 @@
 ## Tests
 
 - A test pins what users rely on: documented behavior, and misuse whose outcome matters for correctness or security. Don't pin error messages, internal state, ordering or undocumented edge cases.
+- Tests run on Node (`pnpm run test`) and Bun (`pnpm run test:bun`). Cases that serve requests go in `packages/server/tests/conformance`, which runs each with the Fetch and Node APIs. Loosen an assertion only where the runtime decides the behavior.
 - Test through public entry points. Test an internal function only for logic that's hard to reach otherwise.
 - Reject incorrect API use with a type error where possible, pinned by a type test, and name the error only when TypeScript's own wouldn't explain it. Add a runtime check only for what types can't express, failing as early as possible, such as when routes compile.
 

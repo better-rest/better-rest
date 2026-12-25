@@ -1,3 +1,4 @@
+import { isThenable } from "../utils/isThenable.ts";
 import type { LowercaseHeadersOptionCheck } from "./headers.ts";
 import type { StandardSchemaV1 } from "../standard-schema/index.ts";
 import type { Merge } from "../utils/typeUtils.ts";
@@ -234,7 +235,7 @@ export function routeError<
 		location: "data" | "headers",
 	): StandardSchemaV1.Result<unknown> => {
 		const result = schema["~standard"].validate(value);
-		if (result instanceof Promise) {
+		if (isThenable(result)) {
 			throw new TypeError(
 				`The ${location} schema of error "${code}" is asynchronous. Error schemas must be synchronous.`,
 			);

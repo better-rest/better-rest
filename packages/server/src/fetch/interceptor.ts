@@ -1,6 +1,6 @@
 import type { InterceptedRoute } from "@better-rest/core";
 import { normalizeMediaType } from "@better-rest/core/body";
-import type { MaybePromise } from "@better-rest/core/utils";
+import { isThenable, type MaybePromise } from "@better-rest/core/utils";
 import { serializeError } from "../pipeline/serializeResponse.ts";
 import { toFetchResponse } from "./response.ts";
 
@@ -173,7 +173,7 @@ export function onError(
 	return (args) => {
 		const watch = (response: Response) => watchEventStream(response, args);
 		const response = args.next();
-		return response instanceof Promise
+		return isThenable(response)
 			? response.then(watch, async (error) => {
 					await callback(error, args);
 					throw error;

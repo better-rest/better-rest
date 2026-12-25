@@ -91,15 +91,31 @@ type ImplicitResponseContent<TResponse> = ([PlainBodies<TResponse>] extends [
 		? unknown
 		: { sse: ImplicitStreamSchema<SseBodies<TResponse>> });
 
-type ImplicitResponseHeaders<TResponse> = TResponse extends {
+type ImplicitHeaderNames<TResponse> = TResponse extends {
 	headers: infer THeaders;
 }
-	? THeaders
+	? keyof THeaders
 	: never;
+
+// A header that only some of a status's responses have may be `undefined`.
+type ImplicitHeaderValue<TResponse, TName> = TResponse extends {
+	headers: infer THeaders;
+}
+	? TName extends keyof THeaders
+		? THeaders[TName]
+		: undefined
+	: undefined;
+
+type ImplicitResponseHeaders<TResponse> = {
+	[TName in ImplicitHeaderNames<TResponse>]: ImplicitHeaderValue<
+		TResponse,
+		TName
+	>;
+};
 
 type ImplicitResponseDefinition<TResponse> =
 	ImplicitResponseContent<TResponse> &
-		([ImplicitResponseHeaders<TResponse>] extends [never]
+		([ImplicitHeaderNames<TResponse>] extends [never]
 			? unknown
 			: { headers: InferredSchema<ImplicitResponseHeaders<TResponse>> });
 

@@ -1,5 +1,9 @@
 import type { AbsolutePath } from "@better-rest/core";
-import type { EmptyObject, MaybePromise } from "@better-rest/core/utils";
+import {
+	isThenable,
+	type EmptyObject,
+	type MaybePromise,
+} from "@better-rest/core/utils";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { RouteNotFound } from "../pipeline/errors.ts";
 import type { CreateRouteHandlersOptions } from "../pipeline/handleOptions.ts";
@@ -101,7 +105,7 @@ export function createApp(
 			return route.handle(request, response, { context, params });
 		}
 		const value = context(request);
-		return value instanceof Promise
+		return isThenable(value)
 			? value.then((resolved) =>
 					route.handle(request, response, { context: resolved, params }),
 				)
@@ -117,7 +121,7 @@ export function createApp(
 			);
 			if (!interceptors?.length || match?.route.isStatic) {
 				const served = serve(request, response, match);
-				if (served instanceof Promise) await served;
+				if (isThenable(served)) await served;
 				return;
 			}
 			await intercept(

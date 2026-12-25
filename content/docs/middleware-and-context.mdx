@@ -59,6 +59,10 @@ Both wrap a request, at different points:
 | Can      | add `context`, throw the route's errors | answer early, change the response         |
 | Suits    | auth, transactions, anything typed      | CORS, logging, rate limits                |
 
+An invalid request gets a `400` even when middleware would have thrown a more
+fitting error, since validation comes first. An interceptor can throw it
+earlier, but runs before `context` is created.
+
 ## Context
 
 `context` holds two kinds of values:

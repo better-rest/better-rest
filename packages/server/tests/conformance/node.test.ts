@@ -59,4 +59,28 @@ describe("node routes", () => {
 		);
 		await handled;
 	});
+
+	// Fetch runtimes discard a read that fails after the stream is cancelled.
+	it("reports a stream that fails after the client left", async () => {
+		const failure = new Error("Couldn't save the last event");
+		const routes = {
+			events: route.get("/events").handler(async function* () {
+				yield 1;
+				await new Promise((_resolve, reject) => {
+					setTimeout(reject, 50, failure);
+				});
+			}),
+		};
+		const reported: unknown[] = [];
+		const app = node.createApp(routes, {
+			interceptors: [node.onError((error) => void reported.push(error))],
+		});
+		await withHttpServer(app, async (url) => {
+			const response = await fetch(`${url}/events`);
+			const reader = response.body!.getReader();
+			await reader.read();
+			await reader.cancel();
+			await vi.waitFor(() => expect(reported).toEqual([failure]));
+		});
+	});
 });

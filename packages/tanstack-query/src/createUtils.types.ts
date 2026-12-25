@@ -97,16 +97,32 @@ type QueryOptionsResultFor<
 		}
 	: never;
 
-type MutationOptionsFor<F extends ClientRoute> = WithFetchOptions<
+type MutationOptionsFor<
+	F extends ClientRoute,
+	TOnMutateResult,
+> = WithFetchOptions<
 	Omit<
-		MutationOptions<RouteDataFor<F>, RouteErrorFor<F>, RouteRequestValue<F>>,
+		MutationOptions<
+			RouteDataFor<F>,
+			RouteErrorFor<F>,
+			RouteRequestValue<F>,
+			TOnMutateResult
+		>,
 		"mutationFn"
 	>,
 	FetchOptions
 >;
 
-type MutationOptionsResultFor<F extends ClientRoute> = F extends ClientRoute
-	? MutationOptions<RouteDataFor<F>, RouteErrorFor<F>, RouteRequestValue<F>> & {
+type MutationOptionsResultFor<
+	F extends ClientRoute,
+	TOnMutateResult,
+> = F extends ClientRoute
+	? MutationOptions<
+			RouteDataFor<F>,
+			RouteErrorFor<F>,
+			RouteRequestValue<F>,
+			TOnMutateResult
+		> & {
 			mutationKey: MutationKey;
 		}
 	: never;
@@ -194,16 +210,17 @@ type RouteQueryOptionsMethod<F extends ClientRoute> = {
 	): QueryOptionsResultFor<F, TData>;
 };
 
-type MutationOptionsArgs<F extends ClientRoute> = OptionsArgument<
-	MutationOptionsFor<F>
->;
+type MutationOptionsArgs<
+	F extends ClientRoute,
+	TOnMutateResult,
+> = OptionsArgument<MutationOptionsFor<F, TOnMutateResult>>;
 
 /** The TanStack Query options and keys of one client route. */
 export type TanstackQueryRouteValue<F extends ClientRoute> = {
 	fetch: (...args: Parameters<F>) => ReturnType<F>;
-	mutationOptions: (
-		...args: MutationOptionsArgs<F>
-	) => MutationOptionsResultFor<F>;
+	mutationOptions: <TOnMutateResult = unknown>(
+		...args: MutationOptionsArgs<F, TOnMutateResult>
+	) => MutationOptionsResultFor<F, TOnMutateResult>;
 	queryOptions: RouteQueryOptionsMethod<F>;
 	infiniteQueryOptions: {
 		<

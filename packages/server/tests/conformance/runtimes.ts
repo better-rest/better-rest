@@ -4,6 +4,7 @@ import {
 	type CatchAllHandleOptions,
 } from "@better-rest/server";
 import * as node from "@better-rest/server/node";
+import { getRequestListener } from "@hono/node-server";
 import {
 	createServer,
 	type IncomingMessage,
@@ -11,9 +12,6 @@ import {
 	type ServerResponse,
 } from "node:http";
 import type { AddressInfo } from "node:net";
-import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
-import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import type { RuntimeImplementationTree } from "../../src/routing/match.ts";
 
 export const withHttpServer = async (
@@ -78,57 +76,19 @@ export const withBunServer = async (
 	}
 };
 
-// Serves Fetch handlers on Node as an adapter does. Streams in both directions,
-// as Fetch runtimes do, so stream cases compare.
-const withFetchAdapter = (
-	handler: FetchHandler,
-	run: (url: string) => Promise<void>,
-) =>
-	withHttpServer(async (req, res) => {
-		try {
-			const headers = new Headers();
-			for (let index = 0; index < req.rawHeaders.length; index += 2) {
-				headers.append(req.rawHeaders[index]!, req.rawHeaders[index + 1]!);
-			}
-			const controller = new AbortController();
-			res.once("close", () => !res.writableFinished && controller.abort());
-			const hasBody = req.method !== "GET" && req.method !== "HEAD";
-			const response = await handler(
-				new Request(`http://${req.headers.host}${req.url}`, {
-					method: req.method,
-					headers,
-					body: hasBody
-						? ReadableStream.from(req as AsyncIterable<Uint8Array>)
-						: undefined,
-					duplex: "half",
-					signal: controller.signal,
-				} as RequestInit & { duplex: "half" }),
-			);
-			const outgoing: Record<string, string | string[]> = Object.fromEntries(
-				response.headers,
-			);
-			const cookies = response.headers.getSetCookie();
-			if (cookies.length > 0) outgoing["set-cookie"] = cookies;
-			res.writeHead(response.status, outgoing);
-			if (response.body) {
-				res.flushHeaders();
-				await pipeline(
-					Readable.fromWeb(response.body as NodeReadableStream),
-					res,
-				);
-			} else {
-				res.end();
-			}
-		} catch {
-			fail(res);
-		}
-	}, run);
-
+// On Node, Hono's adapter stands in for a framework that passes routes a Fetch
+// `Request`, such as Next.js or Astro. An app served by Node directly needs no
+// adapter: it uses `@better-rest/server/node`.
 export const withFetchServer = (
 	handler: FetchHandler,
 	run: (url: string) => Promise<void>,
 ) =>
-	bun ? withBunServer({ fetch: handler }, run) : withFetchAdapter(handler, run);
+	bun
+		? withBunServer({ fetch: handler }, run)
+		: withHttpServer(
+				getRequestListener(handler, { overrideGlobalObjects: false }),
+				run,
+			);
 
 type ServeOptions = {
 	handleOptions?: CatchAllHandleOptions;

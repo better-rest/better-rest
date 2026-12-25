@@ -330,9 +330,9 @@ describe("implicit response inference", () => {
 		);
 		expectTypeOf<InferClientResponse<typeof custom>["headers"]>().toEqualTypeOf<
 			Record<string, string> & {
-				readonly count: string;
-				readonly enabled: string;
-				readonly omitted: undefined;
+				count: string;
+				enabled: string;
+				omitted: undefined;
 			}
 		>();
 	});
@@ -346,6 +346,19 @@ describe("implicit response inference", () => {
 		expectTypeOf<InferClientResponse<typeof create>["status"]>().toEqualTypeOf<
 			200 | 201
 		>();
+	});
+
+	it("types a header that only some responses send as possibly undefined", () => {
+		const get = route
+			.get("/")
+			.handler(() =>
+				Math.random() > 0.5
+					? respond("ok", { headers: { etag: "1" } })
+					: respond("ok"),
+			);
+		expectTypeOf<
+			InferClientResponse<typeof get>["headers"]["etag"]
+		>().toEqualTypeOf<"1" | undefined>();
 	});
 
 	it("infers bodies that may be undefined", () => {

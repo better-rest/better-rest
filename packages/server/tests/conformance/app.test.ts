@@ -315,6 +315,34 @@ describe.each([
 		await vi.waitFor(() => expect(reported).toEqual([failure]));
 	});
 
+	it("doesn't report a stream that stops because the client left", async () => {
+		let stopped = false;
+		const routes = {
+			events: route.get("/events").handler(async function* () {
+				try {
+					yield 1;
+					// Rejects after the client left, like a wait that takes the
+					// request's signal.
+					await new Promise((_resolve, reject) => {
+						setTimeout(reject, 50, new DOMException("Aborted", "AbortError"));
+					});
+				} finally {
+					stopped = true;
+				}
+			}),
+		};
+		reported.length = 0;
+		await serve(routes, { interceptors: ["report"] }, async (url) => {
+			const response = await fetch(`${url}/events`);
+			const reader = response.body!.getReader();
+			await reader.read();
+			await reader.cancel();
+			await vi.waitFor(() => expect(stopped).toBe(true));
+			await new Promise((resolve) => setTimeout(resolve, 20));
+		});
+		expect(reported).toEqual([]);
+	});
+
 	it("handles a stream whose cleanup fails after the client left", async () => {
 		// The run fails on an unhandled rejection.
 		let stopped = false;

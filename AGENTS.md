@@ -5,6 +5,7 @@
 - `packages/core` (`@better-rest/core`): contracts, the client and OpenAPI.
 - `packages/server` (`@better-rest/server`): routes, serving and validation. An app takes a Fetch `Request`. On Node, `@better-rest/server/node` reads and writes Node's own request and response, without Fetch.
 - `packages/tanstack-query` (`@better-rest/tanstack-query`): TanStack Query options and keys.
+- `packages/openapi-inference` (`@better-rest/openapi-inference`): experimental and private. Infers the responses OpenAPI documents from TypeScript types, with the compiler API.
 - `declarations/`: exports values built with the public API, and fails its typecheck when an exported type can't be named from a package entry point. Add a case when the public API gains a builder stage or result type.
 - `content/`: the docs, in MDX with [Blume](https://useblume.dev/).
 

@@ -6,6 +6,9 @@ import type {
 	OperationTransformContext,
 	SchemaConverter,
 } from "./operation.ts";
+import type { RouteResponses } from "../contract/response.ts";
+import type { StandardSchemaV1 } from "../standard-schema/index.ts";
+import { type } from "../standard-schema/type.ts";
 import { createDocumentSchemas } from "./components.ts";
 import { createOperation } from "./operation.ts";
 import {
@@ -70,8 +73,56 @@ export type CreateOpenApiDocumentOptions = Partial<
 	 * nor its library converts is documented as `{}`.
 	 */
 	schemaConverter?: SchemaConverter;
+	/**
+	 * Experimental: the responses of routes that don't define them, as data that
+	 * `@better-rest/openapi-inference` generates from their TypeScript types.
+	 */
+	inferredResponses?: InferredResponses;
 	/** Changes each generated operation. */
 	transformOperation?: (context: OperationTransformContext) => OpenApiOperation;
+};
+
+type InferredResponses = {
+	/** Responses by status, by the route's path in the tree, such as `posts.get`. */
+	routes: Record<
+		string,
+		Record<
+			string,
+			{
+				body?: Record<string, unknown>;
+				sse?: Record<string, unknown>;
+				headers?: Record<string, unknown>;
+			}
+		>
+	>;
+	/** The definitions the schemas reference. */
+	$defs: Record<string, unknown>;
+};
+
+// Gives inferred responses the form of defined ones, so both are documented the
+// same way. Their schemas are never validated, only looked up.
+const createInferredSchemas = (inferred: InferredResponses | undefined) => {
+	const jsonSchemas = new Map<StandardSchemaV1, Record<string, unknown>>();
+	const toSchema = (jsonSchema: Record<string, unknown>) => {
+		const schema = type<Record<string, unknown>>();
+		jsonSchemas.set(schema, { ...jsonSchema, $defs: inferred?.$defs });
+		return schema;
+	};
+	const responsesOf = (routePath: readonly string[]): RouteResponses =>
+		Object.fromEntries(
+			Object.entries(inferred?.routes[routePath.join(".")] ?? {}).map(
+				([status, response]) => [
+					status,
+					Object.fromEntries(
+						Object.entries(response).map(([part, jsonSchema]) => [
+							part,
+							toSchema(jsonSchema),
+						]),
+					),
+				],
+			),
+		);
+	return { jsonSchemas, responsesOf };
 };
 
 /**
@@ -87,6 +138,7 @@ export function createOpenApiDocument(
 		openapi = "3.2.1",
 		info,
 		schemaConverter,
+		inferredResponses,
 		transformOperation,
 		...fields
 	} = options;
@@ -98,17 +150,26 @@ export function createOpenApiDocument(
 	};
 
 	// OpenAPI 3.1 and later use JSON Schema 2020-12.
+	const convertSchema = withStandardJsonSchema(
+		schemaConverter,
+		openapi.startsWith("3.0") ? "openapi-3.0" : "draft-2020-12",
+	);
+	const inferred = createInferredSchemas(inferredResponses);
 	const schemas = createDocumentSchemas(
-		withStandardJsonSchema(
-			schemaConverter,
-			openapi.startsWith("3.0") ? "openapi-3.0" : "draft-2020-12",
-		),
+		(schema, mode) =>
+			inferred.jsonSchemas.get(schema) ?? convertSchema(schema, mode),
 	);
 	const operations = [...contractRouteEntries(contract)].map(
 		({ route, path: routePath }) => ({
 			route,
 			routePath,
-			operation: createOperation(route, { openapi, schemas }, routePath),
+			operation: createOperation(
+				Object.keys(route.responses).length === 0 && !route.raw
+					? { ...route, responses: inferred.responsesOf(routePath) }
+					: route,
+				{ openapi, schemas },
+				routePath,
+			),
 		}),
 	);
 

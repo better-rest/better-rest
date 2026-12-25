@@ -4,7 +4,11 @@ import {
 	mountPrefix,
 	type HttpMethod,
 } from "@better-rest/core/contract";
-import type { EmptyObject, MaybePromise } from "@better-rest/core/utils";
+import {
+	isThenable,
+	type EmptyObject,
+	type MaybePromise,
+} from "@better-rest/core/utils";
 import type {
 	RuntimeImplementationTree,
 	TreeInitialContext,
@@ -133,7 +137,7 @@ export function createApp(
 			return route.handle(request, { context, params });
 		}
 		const value = context(request, ...args);
-		return value instanceof Promise
+		return isThenable(value)
 			? value.then((resolved) =>
 					route.handle(request, { context: resolved, params }),
 				)
@@ -159,7 +163,7 @@ export function createApp(
 							(current) => serve(current, args, match),
 						)
 					: serve(request, args, match);
-			if (response instanceof Promise) response = response.catch(errorResponse);
+			if (isThenable(response)) response = response.catch(errorResponse);
 		} catch (error) {
 			response = errorResponse(error);
 		}

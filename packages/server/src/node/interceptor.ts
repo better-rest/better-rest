@@ -1,5 +1,5 @@
 import type { InterceptedRoute } from "@better-rest/core";
-import type { MaybePromise } from "@better-rest/core/utils";
+import { isThenable, type MaybePromise } from "@better-rest/core/utils";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { serializeError } from "../pipeline/serializeResponse.ts";
 import { writeNodeResponse } from "./response.ts";
@@ -133,7 +133,7 @@ export function onError(
 ): NodeInterceptor {
 	return (args) => {
 		const written = args.next();
-		if (!(written instanceof Promise)) return;
+		if (!isThenable(written)) return;
 		return written.catch(async (error: unknown) => {
 			await callback(error, args);
 			throw error;

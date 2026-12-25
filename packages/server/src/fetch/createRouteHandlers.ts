@@ -1,5 +1,9 @@
 import type { HttpMethod } from "@better-rest/core/contract";
-import type { EmptyObject, MaybePromise } from "@better-rest/core/utils";
+import {
+	isThenable,
+	type EmptyObject,
+	type MaybePromise,
+} from "@better-rest/core/utils";
 import { compileRouteTree } from "../pipeline/requestHandler.ts";
 import type {
 	CatchAllHandleOptions,
@@ -96,7 +100,7 @@ export function createRouteHandlers<TRouter extends RuntimeImplementationTree>(
 								handle(current, ...handleOptions),
 							)
 						: handle(request, ...handleOptions);
-					if (response instanceof Promise) {
+					if (isThenable(response)) {
 						response = response.catch(sendRouteError);
 					}
 				} catch (error) {

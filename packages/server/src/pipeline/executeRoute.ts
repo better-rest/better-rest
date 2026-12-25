@@ -20,7 +20,7 @@ import { invokeWithMiddleware } from "../builder/middleware.ts";
 import { isResponseEnvelope, respond, type RespondOptions } from "./respond.ts";
 import { fromRawEnvelope } from "./rawResponse.ts";
 import type { SseOptions } from "./sse.ts";
-import type { MaybePromise } from "@better-rest/core/utils";
+import { isThenable, type MaybePromise } from "@better-rest/core/utils";
 import type { CreateRouteHandlersOptions } from "./handleOptions.ts";
 
 export type RouteRequest = RequestSegments & { context?: object };
@@ -92,7 +92,7 @@ const normalizeDefinedResponse = (
 	};
 	if (disableResponseValidation) return toResult(envelope?.headers, body);
 	const valid = validateResponse(schema, envelope?.headers, body);
-	return valid instanceof Promise
+	return isThenable(valid)
 		? valid.then((response) => toResult(response.headers, response.body))
 		: toResult(valid.headers, valid.body);
 };
@@ -202,7 +202,7 @@ const runHandler = <TCaught>(
 	} catch (error) {
 		return catchError(error);
 	}
-	return result instanceof Promise
+	return isThenable(result)
 		? result.then((value) =>
 				normalizeHandlerResult(implementation, value, options),
 			)
@@ -229,7 +229,7 @@ export const executeRoute = <TCaught = never>(
 		request,
 		headersValidated,
 	);
-	return validated instanceof Promise
+	return isThenable(validated)
 		? validated.then(() =>
 				runHandler(implementation, request, options, catchError),
 			)

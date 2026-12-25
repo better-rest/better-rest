@@ -1,3 +1,4 @@
+import { isThenable } from "../utils/isThenable.ts";
 import type { MaybePromise } from "../utils/typeUtils.ts";
 import type { StandardSchemaV1 } from "./standardSchema.ts";
 
@@ -40,7 +41,7 @@ export function type<TInput, TOutput = TInput>(
 					? accept
 					: (value) => {
 							const mapped = map(value as TInput);
-							return mapped instanceof Promise
+							return isThenable(mapped)
 								? mapped.then((output) => ({ value: output }))
 								: { value: mapped };
 						},

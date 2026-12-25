@@ -3,7 +3,7 @@ import {
 	isAsyncIterable,
 	isJsonBody,
 } from "@better-rest/core/body";
-import type { MaybePromise } from "@better-rest/core/utils";
+import { isThenable, type MaybePromise } from "@better-rest/core/utils";
 import type { RouteResult } from "../pipeline/executeRoute.ts";
 import { cancelBody } from "../pipeline/headResponse.ts";
 import {
@@ -34,7 +34,7 @@ const toDirectStream = (body: AsyncIterable<unknown>) => {
 			for (let next = await iterator.next(); !next.done;) {
 				// A promise means the client hasn't taken the last chunk yet.
 				const written = controller.write(next.value);
-				if (written instanceof Promise) await written;
+				if (isThenable(written)) await written;
 				next = await iterator.next();
 			}
 			controller.close();

@@ -54,12 +54,6 @@ const isBinary = (value: unknown) =>
 	ArrayBuffer.isView(value) ||
 	value instanceof ReadableStream;
 
-const toJson = (value: unknown): string => {
-	const body = JSON.stringify(value);
-	if (body === undefined) throw new TypeError("Expected a JSON body");
-	return body;
-};
-
 // Follows `new Response()`, except that strings are data, so they are JSON.
 // Binary types are stated, since runtimes disagree on them.
 export const contentTypeFor = (
@@ -89,7 +83,11 @@ export const isJsonBody = (value: unknown, contentType: string): boolean =>
 // of `FormData`, since the runtime sets one with the boundary it generates.
 export const encodeBody = (value: unknown, contentType: string): BodyValue => {
 	if (isSentAsIs(value)) return value as BodyValue;
-	if (isJsonType(normalizeMediaType(contentType))) return toJson(value);
+	if (isJsonType(normalizeMediaType(contentType))) {
+		const json = JSON.stringify(value);
+		if (json === undefined) throw new TypeError("Expected a JSON body");
+		return json;
+	}
 	if (typeof value === "string") return value;
 	throw new TypeError(
 		`Cannot send ${value === null ? "null" : typeof value} as ${contentType}.`,

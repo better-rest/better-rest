@@ -111,8 +111,6 @@ type StreamDataOf<TResponse> = TResponse extends { body: infer TBody }
 		: never
 	: never;
 
-const STREAM_CONTENT_TYPE = "text/event-stream";
-
 // Joined `Set-Cookie` values cannot be split again, so they are read as
 // `cookies` instead of a header.
 const readHeaders = (rawResponse: Response) => ({
@@ -134,22 +132,14 @@ const readBody = async (rawResponse: Response, mediaType: string) => {
 	}
 };
 
-const readCode = (body: unknown) =>
-	typeof body === "object" &&
-	body !== null &&
-	"code" in body &&
-	typeof body.code === "string"
-		? body.code
-		: undefined;
-
 const readErrorResponse = async (
 	rawResponse: Response,
 	mediaType: string,
 ): Promise<Error> => {
 	const { status } = rawResponse;
 	const body = await readBody(rawResponse, mediaType);
-	const code = readCode(body);
-	if (code === undefined) {
+	const { code, message, data } = (body ?? {}) as Record<string, unknown>;
+	if (typeof code !== "string") {
 		// The cause mirrors the envelope of a successful response.
 		return new Error(`Request failed with status ${status}.`, {
 			cause: {
@@ -160,7 +150,6 @@ const readErrorResponse = async (
 		});
 	}
 
-	const { message, data } = body as { message?: unknown; data?: unknown };
 	return new RouteError(code, {
 		status,
 		message: typeof message === "string" ? message : code,
@@ -173,7 +162,7 @@ export const readResponse = async (rawResponse: Response) => {
 	const { status } = rawResponse;
 	const mediaType = normalizeMediaType(rawResponse.headers.get("content-type"));
 	if (!rawResponse.ok) throw await readErrorResponse(rawResponse, mediaType);
-	if (mediaType !== STREAM_CONTENT_TYPE) {
+	if (mediaType !== "text/event-stream") {
 		const body = await readBody(rawResponse, mediaType);
 		return { status, ...readHeaders(rawResponse), body };
 	}

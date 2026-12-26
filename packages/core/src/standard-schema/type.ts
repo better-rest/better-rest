@@ -2,8 +2,6 @@ import { isThenable } from "../utils/isThenable.ts";
 import type { MaybePromise } from "../utils/typeUtils.ts";
 import type { StandardSchemaV1 } from "./standardSchema.ts";
 
-const UNCHECKED_SCHEMA_VENDOR = "better-rest";
-
 // Shared by every `type<T>()`, so servers can recognize it and skip it.
 const accept = <T>(value: unknown): StandardSchemaV1.Result<T> => ({
 	value: value as T,
@@ -33,7 +31,7 @@ export function type<TInput, TOutput = TInput>(
 	return {
 		"~standard": {
 			version: 1,
-			vendor: UNCHECKED_SCHEMA_VENDOR,
+			vendor: "better-rest",
 			// Synchronous unless `map` returns a promise, so it can be an error's
 			// schema, which must be synchronous.
 			validate:

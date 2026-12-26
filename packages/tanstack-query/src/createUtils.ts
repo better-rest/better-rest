@@ -33,11 +33,6 @@ type TanstackQueryUtilFunctions = {
 	infiniteQueryKey: (request?: unknown) => QueryKey;
 };
 
-type FetchData = (
-	request: unknown,
-	fetchOptions: FetchOptions | undefined,
-) => Promise<unknown>;
-
 const createUtilsForRoute = ({
 	routePath,
 	call,
@@ -45,8 +40,10 @@ const createUtilsForRoute = ({
 	routePath: readonly unknown[];
 	call: ClientRoute;
 }): TanstackQueryUtilFunctions => {
-	const fetchData: FetchData = (request, fetchOptions) =>
-		call({ ...(request as object | undefined), fetchOptions });
+	const fetchData = (
+		request: unknown,
+		fetchOptions: FetchOptions | undefined,
+	) => call({ ...(request as object | undefined), fetchOptions });
 	// Infinite queries cache different data, so their keys add a segment. All
 	// keys still share the route path as a prefix.
 	const infinitePath = [...routePath, "~infinite"];
@@ -144,7 +141,8 @@ export function createTanstackQueryUtils<TClient extends TanstackQueryClient>(
 		prefix?: QueryKey;
 	} = {},
 ): TanstackQueryUtilsFor<TClient> {
-	return mapClientRoutes(client, [
-		...(options.prefix ?? []),
-	]) as TanstackQueryUtilsFor<TClient>;
+	return mapClientRoutes(
+		client,
+		options.prefix ?? [],
+	) as TanstackQueryUtilsFor<TClient>;
 }

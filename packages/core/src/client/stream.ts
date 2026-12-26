@@ -2,21 +2,15 @@ import type { SseEvent } from "../contract/sse.ts";
 
 // Events that cannot be decoded are part of the response, while errors of
 // reading the body are transport failures and propagate unchanged.
-const decodeError = (cause: unknown) =>
-	new Error("Event stream could not be decoded.", { cause });
-
-// Empty data is dispatched as "", which isn't JSON.
-const deserializeJson = (data: string): unknown =>
-	data === "" ? "" : JSON.parse(data);
-
 const decodeEvent = ({
 	data,
 	...metadata
 }: SseEvent<string>): SseEvent<unknown> => {
 	try {
-		return { ...metadata, data: deserializeJson(data) };
-	} catch (error) {
-		throw decodeError(error);
+		// Empty data is dispatched as "", which isn't JSON.
+		return { ...metadata, data: data === "" ? "" : JSON.parse(data) };
+	} catch (cause) {
+		throw new Error("Event stream could not be decoded.", { cause });
 	}
 };
 

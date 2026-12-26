@@ -1,7 +1,7 @@
 import type { Contract } from "./contract.ts";
-import type { RouteDefinition } from "./routeDefinition.ts";
 import { resolveRoutePath } from "./path.ts";
 import { mapContractRoutes } from "./traversal.ts";
+import { isObject } from "../standard-schema/jsonSchema.ts";
 
 /**
  * Reduces a route tree to the plain data a client needs, without server code.
@@ -33,21 +33,18 @@ export function extractContract<const TRouter extends Contract>(
 	})) as TRouter;
 }
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-	typeof value === "object" && value !== null && !Array.isArray(value);
-
-const isExtractedRoute = (value: unknown): value is RouteDefinition =>
-	isObject(value) &&
-	typeof value.method === "string" &&
-	typeof value.path === "string";
-
 const assertExtractedContract = (value: unknown, keys: string[]): void => {
 	const at = keys.length ? ` at "${keys.join(".")}"` : "";
 	if (!isObject(value)) {
 		throw new TypeError(`Expected an extracted contract${at}.`);
 	}
 	if ("~betterrest" in value) {
-		if (!isExtractedRoute(value["~betterrest"])) {
+		const route = value["~betterrest"];
+		if (
+			!isObject(route) ||
+			typeof route.method !== "string" ||
+			typeof route.path !== "string"
+		) {
 			throw new TypeError(
 				`Expected an extracted route with a method and path${at}.`,
 			);

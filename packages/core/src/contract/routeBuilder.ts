@@ -54,22 +54,6 @@ import type {
 
 type RouteBuilderState = Partial<RouteDefinition>;
 
-const appendSchema = <TSchema extends StandardSchemaV1>(
-	schemas: readonly TSchema[] | undefined,
-	schema: TSchema,
-) => [...(schemas ?? []), schema];
-
-// Errors are defined with `.error()`, so responses are successful.
-const assertSuccessStatus = (status: number) => {
-	if (!Number.isInteger(status) || status < 200 || status > 299) {
-		throw new Error(`Response status "${status}" must be from 200 to 299.`);
-	}
-};
-
-const mergeUnique = (current: string[] = [], next: string[] = []) => [
-	...new Set([...current, ...next]),
-];
-
 const mergeOpenApi = (
 	current: OpenApiRouteOptions | undefined,
 	next: OpenApiRouteOptions | undefined,
@@ -78,7 +62,7 @@ const mergeOpenApi = (
 	return {
 		...current,
 		...next,
-		tags: mergeUnique(current?.tags, next?.tags),
+		tags: [...new Set([...(current?.tags ?? []), ...(next?.tags ?? [])])],
 		extensions: { ...current?.extensions, ...next?.extensions },
 	};
 };
@@ -124,7 +108,7 @@ const addRequestSegment = (
 	...state,
 	request: {
 		...state.request,
-		[segment]: appendSchema(state.request?.[segment], schema),
+		[segment]: [...(state.request?.[segment] ?? []), schema],
 	},
 });
 
@@ -133,7 +117,10 @@ const addResponse = (
 	status: number,
 	schema: ResponseDefinition,
 ): RouteBuilderState => {
-	assertSuccessStatus(status);
+	// Errors are defined with `.error()`, so responses are successful.
+	if (!Number.isInteger(status) || status < 200 || status > 299) {
+		throw new Error(`Response status "${status}" must be from 200 to 299.`);
+	}
 	if ((status === 204 || status === 205) && (schema.body || schema.sse)) {
 		throw new Error(`Response status "${status}" can't have a body.`);
 	}

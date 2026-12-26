@@ -123,12 +123,15 @@ export function createApp(
 		const { method, path, staticResult } = route;
 		(routes[path] ??= {})[method] = staticResult
 			? toResponse(staticResult)
-			: (request, ...args) =>
-					app.serve(request, undefined, args, {
-						route,
-						// Bun's router attaches them.
-						params: (request as { params?: Record<string, string> }).params,
-					});
+			: path.endsWith("/*")
+				? // Bun's router doesn't attach what the wildcard matched.
+					(request, ...args) => app.serve(request, undefined, args)
+				: (request, ...args) =>
+						app.serve(request, undefined, args, {
+							route,
+							// Bun's router attaches them.
+							params: (request as { params?: Record<string, string> }).params,
+						});
 	}
 	return {
 		// Bun sends the requests its router doesn't match here too. Always a

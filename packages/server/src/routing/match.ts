@@ -3,7 +3,6 @@ import {
 	contractRouteEntries,
 	getPathParamNames,
 	getPathParamSegmentName,
-	isPathParamSegment,
 	type RouteDefinition,
 } from "@better-rest/core/contract";
 import type { RouteError } from "@better-rest/core";
@@ -141,7 +140,7 @@ const assertUniqueRoutes = (routes: readonly RuntimeImplementation[]) => {
 	const paths = new Map<string, string>();
 	for (const { route } of routes) {
 		const key = `${route.method} ${splitPath(route.path)
-			.map((segment) => (isPathParamSegment(segment) ? ":" : segment))
+			.map((segment) => (segment.startsWith(":") ? ":" : segment))
 			.join("/")}`;
 		const existing = paths.get(key);
 		if (existing !== undefined) {
@@ -209,6 +208,7 @@ const addRoute = <TRoute extends { method: string; path: string }>(
 	const paramNames: string[] = [];
 	for (const segment of splitPath(route.path)) {
 		if (segment === "*") {
+			paramNames.push(segment);
 			node.wildcards.set(route.method, { route, paramNames });
 			return;
 		}
@@ -251,21 +251,32 @@ const findLeaf = <TRoute>(
 	const end = slash === -1 ? path.length : slash;
 	// Only a wildcard matches an empty segment, as in `/posts//comments` or
 	// `/posts/`.
-	if (end === start) return leafFor(node.wildcards, method);
-	const segment = path.slice(start, end);
-	// Looking up a param value would hash it for nothing.
-	const staticChild =
-		node.staticChildren.size > 0 ? node.staticChildren.get(segment) : undefined;
-	const staticLeaf =
-		staticChild && findLeaf(staticChild, path, end + 1, method, values);
-	if (staticLeaf) return staticLeaf;
-	if (node.paramChild) {
-		values.push(segment);
-		const paramLeaf = findLeaf(node.paramChild, path, end + 1, method, values);
-		if (paramLeaf) return paramLeaf;
-		values.pop();
+	if (end > start) {
+		const segment = path.slice(start, end);
+		// Looking up a param value would hash it for nothing.
+		const staticChild =
+			node.staticChildren.size > 0
+				? node.staticChildren.get(segment)
+				: undefined;
+		const staticLeaf =
+			staticChild && findLeaf(staticChild, path, end + 1, method, values);
+		if (staticLeaf) return staticLeaf;
+		if (node.paramChild) {
+			values.push(segment);
+			const paramLeaf = findLeaf(
+				node.paramChild,
+				path,
+				end + 1,
+				method,
+				values,
+			);
+			if (paramLeaf) return paramLeaf;
+			values.pop();
+		}
 	}
-	return leafFor(node.wildcards, method);
+	const wildcard = leafFor(node.wildcards, method);
+	if (wildcard) values.push(path.slice(start));
+	return wildcard;
 };
 
 export function createRouteMatcher<

@@ -47,10 +47,8 @@ const list = route.get().handler(() => listPosts()); // GET, path from its keys
   `.head()` and `.options()`.
 - A `.params()` schema replaces the types inferred from the path.
 - A path is made of static segments and `:name` params, which the client fills
-  in and OpenAPI documents. It can end in a wildcard, such as `/files/*`, which
-  matches everything after `/files/`. Read it from the request's `url`.
-- A client can't fill in a wildcard. Leave such a route out of the router, and add
-  it where you serve the app: `createApp({ ...router, files })`.
+  in and OpenAPI documents. It can end in a wildcard, such as `/files/*`. What it
+  matches is the param `*`, with its slashes: `params["*"]`.
 - Static segments are made of ASCII letters, digits and `-._~@:`.
 
 ## Request

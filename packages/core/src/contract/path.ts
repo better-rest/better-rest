@@ -35,11 +35,13 @@ export const resolveRoutePath = (
 ): AbsolutePath =>
 	route.path ?? joinPrefix(route.prefix, `/${treePath.join("/")}`);
 
-export const getPathParamSegmentName = (segment: string) =>
-	segment.length > 1 && segment.startsWith(":") ? segment.slice(1) : undefined;
-
-export const isPathParamSegment = (segment: string) =>
-	getPathParamSegmentName(segment) !== undefined;
+// A wildcard is a param named `*`, whose value can have slashes.
+export const getPathParamSegmentName = (segment: string) => {
+	if (segment === "*") return segment;
+	return segment.length > 1 && segment.startsWith(":")
+		? segment.slice(1)
+		: undefined;
+};
 
 export const getPathParamNames = (path: string) =>
 	path.split("/").flatMap((segment) => {
@@ -52,7 +54,9 @@ type PathParamSegmentName<TSegment extends string> =
 		? TName extends ""
 			? never
 			: TName
-		: never;
+		: TSegment extends "*"
+			? TSegment
+			: never;
 
 export type PathParamNames<TPath> =
 	TPath extends `${infer TSegment}/${infer TRest}`

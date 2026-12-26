@@ -1,4 +1,4 @@
-import { respond, route, type } from "@better-rest/server";
+import { createClient, respond, route, type } from "@better-rest/server";
 import { postJson, runtimes } from "./runtimes.ts";
 
 describe.each(runtimes)("$name routing conformance", ({ serve }) => {
@@ -66,6 +66,23 @@ describe.each(runtimes)("$name routing conformance", ({ serve }) => {
 				"missing",
 			);
 			expect((await fetch(`${url}/other`)).status).toBe(404);
+		});
+	});
+
+	it("passes what a wildcard matches as a param, which clients fill in", async () => {
+		const routes = {
+			file: route.get("/:owner/files/*").handler(({ params }) => params),
+		};
+		await serve(routes, { mountPath: "/api" }, async (url) => {
+			const client = createClient(routes, { origin: url, mountPath: "/api" });
+			for (const path of ["a.txt", "2024/a b/ä?.txt", ""]) {
+				const params = { owner: "ada", "*": path };
+				const { body } = await client.file({ params });
+				expectTypeOf(body).toEqualTypeOf<{ owner: string; "*": string }>();
+				expect(body).toEqual(params);
+			}
+			const params = { owner: "ada", "*": "a/../../secret" };
+			await expect(client.file({ params })).rejects.toThrow(TypeError);
 		});
 	});
 

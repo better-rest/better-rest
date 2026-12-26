@@ -43,7 +43,6 @@ export {
 export {
 	getPathParamNames,
 	getPathParamSegmentName,
-	isPathParamSegment,
 	joinPrefix,
 	mountPrefix,
 	type PathParamNames,

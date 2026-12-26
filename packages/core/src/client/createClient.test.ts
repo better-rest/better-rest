@@ -1,7 +1,7 @@
 import { route } from "../contract/routeBuilder.ts";
 import { type } from "../standard-schema/type.ts";
 import { createClient } from "./createClient.ts";
-import { clientInterceptor } from "./interceptor.ts";
+import type { FetchLike } from "./request.ts";
 
 describe("createClient", () => {
 	it("mirrors nested contracts and resolves implicit paths", async () => {
@@ -57,23 +57,22 @@ describe("createClient", () => {
 		}
 	});
 
-	it("sends requests through interceptors in order, with the called route", async () => {
+	it("sends requests with a custom fetch, which receives the called route and can retry", async () => {
 		const calls: string[] = [];
-		const fetch = vi.fn(async (request: Request) =>
-			request.headers.get("authorization") === "Bearer fresh"
-				? Response.json("Ada")
-				: new Response(null, { status: 401 }),
-		);
-		const logging = clientInterceptor(async ({ request, next, route }) => {
-			calls.push(`${request.method} ${request.url} ${route.path}`);
-			return next();
-		});
-		const refreshOn401 = clientInterceptor(async ({ request, next }) => {
-			const response = await next(request.clone());
+		const signals: AbortSignal[] = [];
+		const fetch: FetchLike = async (request, init, route) => {
+			const send = async (request: Request) => {
+				calls.push(`${request.url} ${route?.path} ${await request.text()}`);
+				signals.push(request.signal);
+				return request.headers.get("authorization") === "Bearer fresh"
+					? Response.json(init?.credentials)
+					: new Response(null, { status: 401 });
+			};
+			const response = await send(request.clone());
 			if (response.status !== 401) return response;
 			request.headers.set("authorization", "Bearer fresh");
-			return next(request);
-		});
+			return send(request);
+		};
 		const contract = {
 			users: {
 				rename: route.body(type<string>()).response(type<string>()),
@@ -81,25 +80,18 @@ describe("createClient", () => {
 		};
 		const client = createClient(contract, {
 			origin: "https://example.test",
+			fetchOptions: { credentials: "include" },
 			fetch,
-			interceptors: [logging, refreshOn401],
 		});
 		const controller = new AbortController();
-		expect(
-			(
-				await client.users.rename({
-					body: "Ada",
-					fetchOptions: { signal: controller.signal },
-				})
-			).body,
-		).toBe("Ada");
-		expect(calls).toEqual([
-			"POST https://example.test/users/rename /users/rename",
-		]);
-		expect(fetch).toHaveBeenCalledTimes(2);
-		const sent = fetch.mock.calls[1]![0];
-		expect(await sent.text()).toBe('"Ada"');
+		const { body } = await client.users.rename({
+			body: "Ada",
+			fetchOptions: { signal: controller.signal },
+		});
+		expect(body).toBe("include");
+		const call = 'https://example.test/users/rename /users/rename "Ada"';
+		expect(calls).toEqual([call, call]);
 		controller.abort();
-		expect(sent.signal.aborted).toBe(true);
+		expect(signals[1]!.aborted).toBe(true);
 	});
 });

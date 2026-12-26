@@ -99,10 +99,6 @@ Content-Type: application/json
 - The error's headers and cookies are sent as response headers.
 - `cause` is never sent.
 
-An interceptor can send every error
-[in another format](/docs/server/interceptors#error-format), such as Problem
-Details, and the client still types them.
-
 ## Defined and Undefined Errors
 
 The client types only the errors a route defines. Any other `RouteError` is
@@ -145,14 +141,12 @@ untyped unless a route defines them:
 
 - `BAD_REQUEST` (`400`): the body can't be decoded, or request validation
   failed. A validation failure's `cause` has the issues by `body`, `query`,
-  `params` and `headers`. They aren't sent, since they can reveal details,
-  unless an interceptor
-  [sends validation issues](/docs/server/interceptors#send-validation-issues).
+  `params` and `headers`. They aren't sent, since they can reveal details.
 - `UNSUPPORTED_MEDIA_TYPE` (`415`): the route doesn't accept the request's
   content type.
-- `INTERNAL_SERVER_ERROR` (`500`): a response failed validation, or
-  `createApp` caught a thrown value that isn't a `RouteError`.
-- `ROUTE_NOT_FOUND` (`404`): no route matches, with `createApp`.
+- `INTERNAL_SERVER_ERROR` (`500`): a response failed validation, or the thrown
+  value isn't a `RouteError`.
+- `ROUTE_NOT_FOUND` (`404`): no route matches.
 
 Add a built-in error to a route for the client to type it:
 
@@ -166,14 +160,73 @@ const create = route
 	.handler(({ body }) => createPost(body));
 ```
 
-## Other Thrown Errors
+## Report Errors
 
-When code throws something other than a `RouteError`, such as a plain `Error`,
-[interceptors](/docs/server/interceptors) receive it and can log it. Then:
+The app's `onError` option receives each error as it was thrown, such as to log
+it. It only observes, and can't change the response:
 
-- `createApp` sends it as `INTERNAL_SERVER_ERROR`.
-- [Framework handlers](/docs/server/framework-integration) reject with it, and
-  the framework handles it.
+```ts
+import { createApp, RouteError } from "@better-rest/server";
+
+export default createApp(router, {
+	onError: (error, { request, route }) => {
+		if (error instanceof RouteError && error.status < 500) return;
+		logger.error({ method: request.method, path: route?.path, error });
+	},
+});
+```
+
+- It receives expected errors too, such as a `404`, so filter by status.
+- It also receives the errors of requests that match no route, of the `context`
+  function, and of a [stream of events](/docs/server-sent-events) that fails after
+  the response started. On Node, it also reports other streams, such as a file
+  download.
+- When a response fails validation, the error's `cause` has the issues by `body`
+  and `headers`.
+
+To change an error instead, catch it in
+[middleware](/docs/middleware-and-context#respond-and-catch).
+
+## Send Validation Issues
+
+To send each request validation issue's message and path, such as for a form to
+show next to its fields, throw an error of your own with them:
+
+```ts
+import {
+	BadRequest,
+	RequestValidationIssues,
+	route,
+	toSentIssues,
+	type,
+	type SentRequestValidationIssues,
+} from "@better-rest/server";
+
+export const base = route
+	.error("VALIDATION_FAILED", {
+		status: 400,
+		data: type<SentRequestValidationIssues>(),
+	})
+	.useBeforeValidation(async ({ errors, next }) => {
+		try {
+			return await next();
+		} catch (error) {
+			if (
+				error instanceof BadRequest &&
+				error.cause instanceof RequestValidationIssues
+			) {
+				throw errors.VALIDATION_FAILED({
+					message: error.message,
+					data: toSentIssues(error.cause),
+				});
+			}
+			throw error;
+		}
+	});
+```
+
+The client types the issues on every route built from `base`. Messages come from
+the schema library, and some quote the input.
 
 ## Handle Errors on the Client
 
@@ -297,8 +350,9 @@ class RouteError extends Error {
 
 These responses reject with a plain `Error`:
 
-- An error response without a JSON `code`, such as a proxy's error page. The
-  error's `cause` holds the response.
+- An error response without a JSON `code`, such as a proxy's error page, or any
+  error of a `HEAD` route, which has no body. The error's `cause` holds the
+  response.
 - A response whose body can't be decoded.
 
 When there's no response, such as on a network failure, timeout or abort, the

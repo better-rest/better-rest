@@ -15,19 +15,58 @@ describe.each(runtimes)("$name routing conformance", ({ serve }) => {
 					);
 				}),
 		};
-		await serve(
-			routes,
-			{ handleOptions: { mountPath: "/api" } },
-			async (url) => {
-				const response = await postJson(`${url}/api/users/42`, {
-					name: "Ada",
+		await serve(routes, { mountPath: "/api" }, async (url) => {
+			const response = await postJson(`${url}/api/users/42`, {
+				name: "Ada",
+			});
+			expect(response.status).toBe(201);
+			expect(response.headers.get("x-route")).toBe("create");
+			expect(response.headers.get("x-count")).toBe("1");
+			expect(await response.json()).toEqual({ id: "42", name: "Ada" });
+		});
+	});
+
+	it("answers preflights with an OPTIONS wildcard, and HEAD with its own route", async () => {
+		const allow = { "access-control-allow-origin": "*" };
+		const cors = route.middleware(async ({ next }) => {
+			const response = await next();
+			return { ...response, headers: { ...response.headers, ...allow } };
+		});
+		const base = route.useBeforeValidation(cors);
+		const headers = type<{ etag: string }>();
+		const routes = {
+			preflight: base
+				.options("/*")
+				.handler(() => respond(undefined, { status: 204 })),
+			get: base
+				.get("/posts/:id")
+				.response(type<string>(), { headers })
+				.handler(({ params, respond }) =>
+					respond(params.id, { headers: { etag: "get" } }),
+				),
+			head: base
+				.head("/posts/:id")
+				.handler(() => respond(undefined, { headers: { etag: "head" } })),
+			missing: base.get("/*").handler(() => "missing"),
+		};
+		await serve(routes, { mountPath: "/api" }, async (url) => {
+			for (const path of ["/posts/1", "/other/path"]) {
+				const preflight = await fetch(`${url}/api${path}`, {
+					method: "OPTIONS",
 				});
-				expect(response.status).toBe(201);
-				expect(response.headers.get("x-route")).toBe("create");
-				expect(response.headers.get("x-count")).toBe("1");
-				expect(await response.json()).toEqual({ id: "42", name: "Ada" });
-			},
-		);
+				expect(preflight.status).toBe(204);
+				expect(preflight.headers.get("access-control-allow-origin")).toBe("*");
+			}
+			const get = await fetch(`${url}/api/posts/1`);
+			expect(await get.json()).toBe("1");
+			expect(get.headers.get("access-control-allow-origin")).toBe("*");
+			const head = await fetch(`${url}/api/posts/1`, { method: "HEAD" });
+			expect(head.headers.get("etag")).toBe("head");
+			expect(await (await fetch(`${url}/api/posts/1/more`)).json()).toBe(
+				"missing",
+			);
+			expect((await fetch(`${url}/other`)).status).toBe(404);
+		});
 	});
 
 	it("passes params of dynamic path segments without a params schema as strings", async () => {
@@ -53,23 +92,6 @@ describe.each(runtimes)("$name routing conformance", ({ serve }) => {
 		});
 	});
 
-	it("leaves unmatched requests to the host", async () => {
-		const routes = {
-			current: route.get("/current").handler(() => ({ name: "Ada" })),
-		};
-		await serve(
-			routes,
-			{ handleOptions: { mountPath: "/api" } },
-			async (url) => {
-				for (const path of ["/current", "/api/missing"]) {
-					const response = await fetch(`${url}${path}`);
-					expect(response.status).toBe(404);
-					expect(await response.text()).toBe("unmatched");
-				}
-			},
-		);
-	});
-
 	it("serves routes without a path at their tree keys", async () => {
 		const routes = {
 			users: {
@@ -87,22 +109,5 @@ describe.each(runtimes)("$name routing conformance", ({ serve }) => {
 			const current = await fetch(`${url}/users/current`);
 			expect(await current.json()).toEqual({ name: "Ada" });
 		});
-	});
-
-	it("uses parsed params instead of reading the request URL", async () => {
-		const routes = {
-			user: route
-				.get("/users/:id")
-				.params(type<{ id: string }>())
-				.handler(({ params }) => params.id),
-		};
-		await serve(
-			routes,
-			{ handleOptions: { params: { id: "parsed" } } },
-			async (url) => {
-				const response = await fetch(`${url}/users/raw`);
-				expect(await response.json()).toBe("parsed");
-			},
-		);
 	});
 });

@@ -33,6 +33,8 @@ import type {
 	ServerRouteBuilderState,
 	ValidHandlerResult,
 	ValidStaticResult,
+	WithoutInput,
+	WithUnknownInput,
 } from "./routeBuilder.types.ts";
 // The root defaults to POST.
 type HandlerRoute<TState extends BuilderState> = DefinitionWithMethod<
@@ -103,13 +105,25 @@ export type StaticMethodFor<
 	): HandledRoute<TRoute, TInitial, TContext, TResult>;
 };
 
-// The core builder's steps leave `static()` out of routes with request input,
-// and `.use()` leaves it out here.
-type WithoutStatic<TState extends BuilderState> = {
+type WithoutMethods<TState extends BuilderState, TName extends string> = {
 	[TKey in keyof BuilderState]: TKey extends "omit"
-		? TState["omit"] | "static"
+		? TState["omit"] | TName
 		: TState[TKey];
 };
+
+// The core builder's steps leave `static()` out of routes with request input,
+// and middleware leaves it out here.
+type AfterUseBeforeValidation<TState extends BuilderState> = WithoutMethods<
+	TState,
+	"static"
+>;
+
+// Middleware before validation would otherwise be typed with context that
+// `.use()` injects later.
+type AfterUse<TState extends BuilderState> = WithoutMethods<
+	TState,
+	"static" | "useBeforeValidation"
+>;
 
 /** Maps a builder state to the server route builder type. */
 export interface ServerRouteBuilderKind<
@@ -120,6 +134,15 @@ export interface ServerRouteBuilderKind<
 		? ServerRouteBuilder<TState, TInitial, TContext>
 		: never;
 }
+
+export const appendMiddleware = (
+	state: ServerRouteBuilderState,
+	phase: "beforeValidation" | "middleware",
+	middleware: (request: never) => unknown,
+): ServerRouteBuilderState => ({
+	...state,
+	[phase]: [...(state[phase] ?? []), middleware as RuntimeRouteHandler],
+});
 
 /** The route builder, with handlers and middleware. */
 export class ServerRouteBuilder<
@@ -147,7 +170,7 @@ export class ServerRouteBuilder<
 		return this.clone({ ...defaultRouteState(this["~betterrest"]), handler });
 	}
 
-	/** Completes the route with a response that never changes, serialized once at startup. The route can't have request input or middleware. @see {@link https://better-rest.dev/docs/route-builder#static-responses} */
+	/** Completes the route with a response that never changes, validated once at startup. The route can't have request input or middleware. @see {@link https://better-rest.dev/docs/route-builder#static-responses} */
 	static<const TResult extends AllowedHandlerResult<HandlerRoute<TState>>>(
 		this: AvailableCheck<TState, "static"> & this,
 		value: TResult & ValidStaticResult<HandlerRoute<TState>, TResult>,
@@ -157,6 +180,50 @@ export class ServerRouteBuilder<
 			handler: () => value,
 			static: true,
 		});
+	}
+
+	/** Adds middleware that runs before the request's input is read and validated, wherever the schemas are defined. It receives no input. Add it before `.use()`. @see {@link https://better-rest.dev/docs/middleware-and-context#before-validation} */
+	useBeforeValidation<TResult extends MaybePromise<MiddlewareResponse>>(
+		this: AvailableCheck<TState, "useBeforeValidation"> & this,
+		middleware: (
+			request: WithoutInput<MiddlewareRequest<HandlerRoute<TState>, TContext>>,
+		) => TResult,
+	): [TResult] extends [unknown]
+		? BuilderFor<
+				ServerRouteBuilderKind<
+					TInitial,
+					ContextAfterInline<TContext, Awaited<TResult>>
+				>,
+				AfterUseBeforeValidation<TState>
+			>
+		: never;
+	/** Adds middleware defined with `route.middleware()` before validation. It can't read input. @see {@link https://better-rest.dev/docs/middleware-and-context#reuse-middleware} */
+	useBeforeValidation<TMiddleware extends AnyReusableMiddleware>(
+		this: AvailableCheck<TState, "useBeforeValidation"> & this,
+		middleware: TMiddleware &
+			NoInfer<
+				(
+					request: WithUnknownInput<
+						MiddlewareRequest<
+							HandlerRoute<TState>,
+							ContextAfterReusable<TContext, TMiddleware>
+						>
+					>,
+				) => unknown
+			>,
+	): [TMiddleware] extends [unknown]
+		? BuilderFor<
+				ServerRouteBuilderKind<
+					InitialAfterReusable<TInitial, TContext, TMiddleware>,
+					ContextAfterReusable<TContext, TMiddleware>
+				>,
+				AfterUseBeforeValidation<TState>
+			>
+		: never;
+	useBeforeValidation(middleware: (request: never) => unknown): never {
+		return this.clone(
+			appendMiddleware(this["~betterrest"], "beforeValidation", middleware),
+		);
 	}
 
 	/** Adds middleware, which runs after the request is validated and returns the response of `next()` or `respond()`. @see {@link https://better-rest.dev/docs/middleware-and-context#add-middleware} */
@@ -170,7 +237,7 @@ export class ServerRouteBuilder<
 					TInitial,
 					ContextAfterInline<TContext, Awaited<TResult>>
 				>,
-				WithoutStatic<TState>
+				AfterUse<TState>
 			>
 		: never;
 	/** Adds middleware defined with `route.middleware()`. The server must provide the context that it reads and the route lacks. @see {@link https://better-rest.dev/docs/middleware-and-context#reuse-middleware} */
@@ -190,18 +257,13 @@ export class ServerRouteBuilder<
 					InitialAfterReusable<TInitial, TContext, TMiddleware>,
 					ContextAfterReusable<TContext, TMiddleware>
 				>,
-				WithoutStatic<TState>
+				AfterUse<TState>
 			>
 		: never;
 	use(middleware: (request: never) => unknown): never {
-		const state: ServerRouteBuilderState = this["~betterrest"];
-		return this.clone({
-			...state,
-			middleware: [
-				...(state.middleware ?? []),
-				middleware as RuntimeRouteHandler,
-			],
-		});
+		return this.clone(
+			appendMiddleware(this["~betterrest"], "middleware", middleware),
+		);
 	}
 
 	/** Defines middleware once to add to many routes, typed by what this builder declares. @see {@link https://better-rest.dev/docs/middleware-and-context#reuse-middleware} */

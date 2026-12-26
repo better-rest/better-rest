@@ -1,6 +1,9 @@
 import type { Contract } from "../contract/contract.ts";
-import type { AbsolutePath } from "../contract/routeDefinition.ts";
-import type { RouteDefinition } from "../contract/routeDefinition.ts";
+import type {
+	AbsolutePath,
+	CalledRoute,
+	RouteDefinition,
+} from "../contract/routeDefinition.ts";
 import { mapContractRoutes } from "../contract/traversal.ts";
 import { mountPrefix, resolveRoutePath } from "../contract/path.ts";
 import {
@@ -11,7 +14,6 @@ import {
 	executeRequest,
 } from "./request.ts";
 import { readResponse } from "./response.ts";
-import type { ClientInterceptor } from "./interceptor.ts";
 import type {
 	ClientRouteError,
 	DefinedClientResponse,
@@ -62,7 +64,10 @@ export type CreateClientOptions<
 	origin?: string;
 	/** The path the routes are served under, the same as the server's. */
 	mountPath?: AbsolutePath;
-	/** Sends each request. Defaults to the global `fetch`. */
+	/**
+	 * Sends each request, such as to add logging, retries or a timeout around
+	 * `fetch`. Defaults to the global `fetch`.
+	 */
 	fetch?: FetchLike;
 	/** Fetch options for every request. Per-call options override them. */
 	fetchOptions?: ClientFetchOptions;
@@ -72,8 +77,6 @@ export type CreateClientOptions<
 	 * calls.
 	 */
 	headers?: TClientHeaders;
-	/** Functions that run around each request. */
-	interceptors?: readonly ClientInterceptor[];
 };
 
 // A path belongs in `mountPath`, so it throws.
@@ -109,7 +112,7 @@ export function createClient<
 		const resolvedRoute = {
 			...node,
 			path: resolveRoutePath(node, routePath),
-		};
+		} as CalledRoute;
 		return async (...args: FetchArgs) =>
 			readResponse(
 				await executeRequest(resolvedRoute, args[0], requestOptions),

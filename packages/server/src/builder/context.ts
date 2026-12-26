@@ -19,3 +19,13 @@ export type InjectContext<
 	TContext extends object,
 	TInjected extends object,
 > = Merge<Omit<TContext, keyof TInjected> & TInjected>;
+
+export type ContextOption<TContext extends object> = object extends TContext
+	? {
+			/** The initial context the routes require. */
+			context?: TContext;
+		}
+	: {
+			/** The initial context the routes require. */
+			context: TContext;
+		};

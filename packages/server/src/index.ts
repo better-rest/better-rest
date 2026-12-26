@@ -4,6 +4,8 @@ export type {
 	ContractImplementerLeaf,
 	ContractImplementerNode,
 	ContractImplementerRoot,
+	ImplementerLeafBeforeValidation,
+	ImplementerRootBeforeValidation,
 	ImplementerRootMethods,
 } from "./builder/implement.types.ts";
 export {
@@ -56,32 +58,11 @@ export {
 	type SseOptions,
 	type SseServerEvent,
 } from "./pipeline/sse.ts";
+export { createApp, type App, type CreateAppOptions } from "./app/createApp.ts";
+export type { AppOptions, ErrorInfo } from "./app/serveRoutes.ts";
+export type { HttpRequest } from "./builder/httpRequest.ts";
+export { call, type CallInput, type RequestOption } from "./pipeline/call.ts";
 export {
-	createRouteHandlers,
-	createCatchAllHandler,
-	type FetchRoute,
-	type FetchRouteHandlerResult,
-	type FetchRouteHandlersOptions,
-} from "./fetch/createRouteHandlers.ts";
-export type {
-	CatchAllHandleOptions,
-	CreateRouteHandlersOptions,
-	HandleOptions,
-} from "./pipeline/handleOptions.ts";
-export {
-	createApp,
-	type App,
-	type CreateAppOptions,
-} from "./fetch/createApp.ts";
-export {
-	errorResponse,
-	interceptor,
-	onError,
-	type Interceptor,
-} from "./fetch/interceptor.ts";
-export { call, type CallInput } from "./pipeline/call.ts";
-export {
-	clientInterceptor,
 	createClient,
 	createOpenApiDocument,
 	extractContract,
@@ -96,11 +77,11 @@ export {
 } from "@better-rest/core";
 export type {
 	AbsolutePath,
+	CalledRoute,
 	ClientFor,
 	CreateClientOptions,
 	ClientRouteValue,
 	ClientHeaders,
-	ClientInterceptor,
 	ClientPromise,
 	Contract,
 	CreateOpenApiDocumentOptions,
@@ -112,7 +93,7 @@ export type {
 	InferClientRequest,
 	InferClientResponse,
 	InferClientStreamData,
-	InterceptedRoute,
+	ResolvedRoute,
 	OpenApiDocument,
 	RawResponse,
 	ResponseOptions,

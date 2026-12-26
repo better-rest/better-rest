@@ -43,11 +43,14 @@ const get = route
 const list = route.get().handler(() => listPosts()); // GET, path from its keys
 ```
 
-- The methods are `.get()`, `.post()`, `.put()`, `.patch()` and `.delete()`.
+- The methods are `.get()`, `.post()`, `.put()`, `.patch()`, `.delete()`,
+  `.head()` and `.options()`.
 - A `.params()` schema replaces the types inferred from the path.
 - A path is made of static segments and `:name` params, which the client fills
-  in and OpenAPI documents. Wildcards, optional params and regular expressions
-  aren't supported, even when a framework's router has them.
+  in and OpenAPI documents. It can end in a wildcard, such as `/files/*`, which
+  matches everything after `/files/`. Read it from the request's `url`.
+- A client can't fill in a wildcard. Leave such a route out of the router, and add
+  it where you serve the app: `createApp({ ...router, files })`.
 - Static segments are made of ASCII letters, digits and `-._~@:`.
 
 ## Request
@@ -171,8 +174,7 @@ help with:
 
 - A redirect, or another status that is neither a success nor an error, such as
   `304`.
-- An error that isn't JSON, such as an HTML page. To change the JSON of every
-  error, use an [interceptor](/docs/server/interceptors#error-format).
+- An error that isn't JSON, such as an HTML page.
 - A response that a library creates for its own client, such as an
   [AI SDK chat](/docs/agents/ai-sdk#chat):
 
@@ -217,7 +219,7 @@ route
 ```
 
 :::warning
-Static routes skip middleware and interceptors, so use them only for public
+Static routes skip middleware, so use them only for public
 content. Put headers such as CORS in the response itself.
 :::
 
@@ -267,6 +269,8 @@ type HandlerArgs = {
 	query: Query;
 	headers: Headers;
 	body: Body;
+	/** The request as it was sent: `method`, `url` and `headers`. */
+	request: HttpRequest;
 	/** Values from the host and from middleware. */
 	context: Context;
 	/** The route's definition: `method`, `path` and `meta`. */
@@ -278,7 +282,7 @@ type HandlerArgs = {
 };
 ```
 
-To use the native request, put it in the
+To use the runtime's own request, put it in the
 [context](/docs/middleware-and-context#context).
 
 Outside handlers, read a route's definition from `get["~betterrest"]`. A route

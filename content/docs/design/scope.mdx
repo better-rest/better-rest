@@ -31,7 +31,7 @@ checking a role. An option for each case would be more API to learn, and would
 still miss what your project needs. An agent writes this code in seconds, and you
 can read and change all of it.
 
-The [interceptor recipes](/docs/server/interceptors#recipes) are examples of it.
+The [middleware recipes](/docs/middleware-and-context#recipes) are examples of it.
 They show where the code goes and aren't complete solutions.
 
 ## No Architecture to Follow
@@ -45,9 +45,8 @@ split however you like. Most APIs don't need layers, modules or dependency
 injection decided for them. A project that does can add its own conventions.
 
 Fewer layers also make it clearer where a library fits. It's called from the
-handler, from [middleware](/docs/middleware-and-context) or from an
-[interceptor](/docs/server/interceptors), with plain values or the runtime's own
-request, so it rarely needs an adapter for better-rest.
+handler or from [middleware](/docs/middleware-and-context), with plain values or
+the runtime's own request, so it rarely needs an adapter for better-rest.
 
 ## Framework or Library
 
@@ -57,12 +56,12 @@ what serves it, so it can be [served either way](/docs/server/serving-routes).
 
 That it can run inside a framework doesn't mean that it's a good fit for it:
 
-- **Express and Fastify** fit well. They provide the server and middleware, and
+- **Express** fits well. It provides the server and middleware, and
   better-rest adds the types, the client and OpenAPI.
 - **Next.js** fits well if you prefer an ordinary HTTP API over Server Actions. Its own
   API routes are simple functions from a request to a response, and better-rest adds
   validation, typed errors, the client and OpenAPI, all from one
-  [file route](/docs/server/framework-integration#file-routes).
+  [file route](/docs/server/framework-integration#fetch-frameworks).
 - **Hono and Elysia** already have types from the server to the client, and a more
   mature ecosystem around them. I wouldn't add better-rest to a new app in either.
   It makes sense when you have an existing app and prefer better-rest's

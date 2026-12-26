@@ -1,32 +1,28 @@
-import {
-	contentTypeFor,
-	isAsyncIterable,
-	normalizeMediaType,
-} from "@better-rest/core/body";
-import type {
-	ResponseDefinition,
-	RouteDefinition,
-} from "@better-rest/core/contract";
+import { contentTypeFor, isAsyncIterable } from "@better-rest/core/body";
 import { isUncheckedSchema } from "@better-rest/core/standard-schema";
-import type { RuntimeRouteHandler } from "../builder/routeBuilder.types.ts";
 import type { RuntimeImplementation } from "../routing/match.ts";
 import {
 	type RequestSegments,
-	validateRequestSegments,
 	validateResponse,
 	validateResponseStreamChunks,
 } from "./validation.ts";
+import type { HttpRequest } from "../builder/httpRequest.ts";
+import { runHandler, runWithMiddleware } from "../builder/middleware.ts";
 import {
-	invokeWithMiddleware,
-	toMiddlewareResponse,
-} from "../builder/middleware.ts";
-import { isResponseEnvelope, respond, type RespondOptions } from "./respond.ts";
+	isResponseEnvelope,
+	type RespondOptions,
+	type ResponseEnvelope,
+} from "./respond.ts";
 import { fromRawEnvelope } from "./rawResponse.ts";
 import type { SseOptions } from "./sse.ts";
 import { isThenable, type MaybePromise } from "@better-rest/core/utils";
-import type { CreateRouteHandlersOptions } from "./handleOptions.ts";
+import type { AppOptions } from "../app/serveRoutes.ts";
+import { isEventStreamType } from "./response.ts";
 
-export type RouteRequest = RequestSegments & { context?: object };
+export type PipelineOptions = Pick<
+	AppOptions,
+	"disableRequestValidation" | "disableResponseValidation" | "sse"
+>;
 
 export type RouteResult = {
 	status: number;
@@ -36,20 +32,6 @@ export type RouteResult = {
 		| { value: unknown; contentType: string }
 		// Sent as Server-Sent Events.
 		| { stream: AsyncIterable<unknown>; sse?: SseOptions };
-};
-
-const getResponseSchema = (
-	route: RouteDefinition,
-	status: number,
-): ResponseDefinition => {
-	const response = route.responses[status];
-	if (!response) {
-		throw new Error(
-			`Route response for "${route.method} ${route.path}" returned status ${status}, which it does not define.`,
-		);
-	}
-
-	return response;
 };
 
 const contentTypeOf = (headers: Record<string, unknown> | undefined) => {
@@ -62,9 +44,15 @@ const normalizeDefinedResponse = (
 	envelope: RespondOptions | undefined,
 	body: unknown,
 	status: number,
-	{ disableResponseValidation, sse }: CreateRouteHandlersOptions,
+	{ disableResponseValidation, sse }: PipelineOptions,
 ): MaybePromise<RouteResult> => {
-	const schema = getResponseSchema(implementation.route, status);
+	const { route } = implementation;
+	const schema = route.responses[status];
+	if (!schema) {
+		throw new Error(
+			`Route response for "${route.method} ${route.path}" returned status ${status}, which it does not define.`,
+		);
+	}
 	const toResult = (
 		headers: Record<string, unknown> | undefined,
 		value: unknown,
@@ -100,15 +88,6 @@ const normalizeDefinedResponse = (
 		: toResult(valid.headers, valid.body);
 };
 
-// Errors are thrown, so inferred statuses are successful.
-const assertImplicitStatus = (status: number) => {
-	if (!Number.isInteger(status) || status < 200 || status > 299) {
-		throw new Error(
-			`Inferred response status "${status}" must be from 200 to 299.`,
-		);
-	}
-};
-
 // Async iterables are SSE streams unless a `content-type` header sends them
 // as plain chunks. A `ReadableStream` is sent as it is.
 const isEventStream = (
@@ -117,8 +96,7 @@ const isEventStream = (
 ): body is AsyncIterable<unknown> =>
 	isAsyncIterable(body) &&
 	!(body instanceof ReadableStream) &&
-	(contentType === undefined ||
-		normalizeMediaType(contentType) === "text/event-stream");
+	(contentType === undefined || isEventStreamType(contentType));
 
 const normalizeImplicitResponse = (
 	envelope: RespondOptions | undefined,
@@ -126,12 +104,17 @@ const normalizeImplicitResponse = (
 	sse: SseOptions | undefined,
 ): RouteResult => {
 	const status = envelope?.status ?? 200;
-	assertImplicitStatus(status);
+	// Errors are thrown, so inferred statuses are successful.
+	if (!Number.isInteger(status) || status < 200 || status > 299) {
+		throw new Error(
+			`Inferred response status "${status}" must be from 200 to 299.`,
+		);
+	}
 	const headers = envelope?.headers;
 	const cookies = envelope?.cookies;
 	// `undefined` has no JSON representation, so it is sent without a body.
 	if (body === undefined) return { status, headers, cookies };
-	// Node would send it as an empty response, and Fetch fails.
+	// `new Response()` rejects it with a less helpful error.
 	if (status === 204 || status === 205) {
 		throw new Error(`Inferred response status "${status}" can't have a body.`);
 	}
@@ -149,12 +132,14 @@ const normalizeImplicitResponse = (
 export const normalizeHandlerResult = (
 	implementation: RuntimeImplementation,
 	handlerResult: unknown,
-	options: CreateRouteHandlersOptions,
+	options: PipelineOptions,
 ): MaybePromise<RouteResult | Response> => {
 	if (handlerResult instanceof Response) return handlerResult;
-	const envelope = isResponseEnvelope(handlerResult)
-		? handlerResult
-		: undefined;
+	// Middleware always returns a response, never a body.
+	const envelope =
+		implementation.middleware.length > 0 || isResponseEnvelope(handlerResult)
+			? (handlerResult as ResponseEnvelope<unknown, RespondOptions>)
+			: undefined;
 	const body = envelope ? envelope.body : handlerResult;
 	// After middleware, a `Response` body is sent with the envelope's other fields.
 	if (body instanceof Response) {
@@ -177,73 +162,31 @@ export const normalizeHandlerResult = (
 
 const emptyContext = Object.freeze({});
 
-const reject = (error: unknown) => Promise.reject<never>(error);
-
-const normalizeResult = (
+// Runs a route, and validates what it returns. Each step runs synchronously when
+// it can, which avoids microtask hops, so it checks for a promise instead of
+// awaiting. Only routes with middleware pay for running it.
+export const executeRoute = (
 	implementation: RuntimeImplementation,
-	result: unknown,
-	options: CreateRouteHandlersOptions,
-) =>
-	normalizeHandlerResult(
-		implementation,
-		implementation.middleware?.length ? toMiddlewareResponse(result) : result,
-		options,
-	);
-
-const runHandler = <TCaught>(
-	implementation: RuntimeImplementation,
-	request: RouteRequest,
-	options: CreateRouteHandlersOptions,
-	catchError: (error: unknown) => MaybePromise<TCaught>,
-): MaybePromise<RouteResult | Response | TCaught> => {
-	let result: MaybePromise<unknown>;
-	try {
-		result = invokeWithMiddleware(
-			implementation.middleware,
-			implementation.handler as RuntimeRouteHandler,
-			{
-				body: request.body,
-				query: request.query,
-				params: request.params,
-				headers: request.headers,
-				context: request.context ?? emptyContext,
-				route: implementation.route,
-				errors: implementation.errorFactories,
-				respond,
-			},
-			implementation.defaultStatus ?? 200,
+	request: HttpRequest,
+	context: object = emptyContext,
+	readInput: () => MaybePromise<RequestSegments>,
+	options: PipelineOptions = {},
+): MaybePromise<RouteResult | Response> => {
+	const finish = (value: unknown) =>
+		normalizeHandlerResult(implementation, value, options);
+	if (implementation.middleware.length > 0) {
+		const result = runWithMiddleware(
+			implementation,
+			request,
+			context,
+			readInput,
 		);
-	} catch (error) {
-		return catchError(error);
+		return isThenable(result) ? result.then(finish) : finish(result);
 	}
-	return isThenable(result)
-		? result.then((value) => normalizeResult(implementation, value, options))
-		: normalizeResult(implementation, result, options);
-};
-
-// Validates the request, runs the middleware and handler, and validates what
-// they return. `catchError` receives what a synchronous handler throws, once its
-// middleware has seen it. Everything else throws or rejects.
-export const executeRoute = <TCaught = never>(
-	implementation: RuntimeImplementation,
-	request: RouteRequest,
-	options: CreateRouteHandlersOptions = {},
-	headersValidated = false,
-	catchError: (error: unknown) => MaybePromise<TCaught> = reject,
-): MaybePromise<RouteResult | Response | TCaught> => {
-	const { requestSchemas } = implementation;
-	if (!requestSchemas || options.disableRequestValidation) {
-		return runHandler(implementation, request, options, catchError);
-	}
-	// Replaces the segments in `request` with their validated values.
-	const validated = validateRequestSegments(
-		requestSchemas,
-		request,
-		headersValidated,
-	);
-	return isThenable(validated)
-		? validated.then(() =>
-				runHandler(implementation, request, options, catchError),
-			)
-		: runHandler(implementation, request, options, catchError);
+	const handle = (input: RequestSegments) => {
+		const result = runHandler(implementation, input, request, context);
+		return isThenable(result) ? result.then(finish) : finish(result);
+	};
+	const input = readInput();
+	return isThenable(input) ? input.then(handle) : handle(input);
 };

@@ -13,8 +13,6 @@ import {
 	responseValidationFailed,
 } from "./errors.ts";
 
-const validationFailed = "Request validation failed.";
-
 export type RequestSegments = {
 	body?: unknown;
 	query?: Record<string, unknown>;
@@ -137,7 +135,7 @@ const applyValidated = (
 ): RequestSegments => {
 	if (body?.issues || query?.issues || params?.issues || headers?.issues) {
 		throw new BadRequest({
-			message: validationFailed,
+			message: "Request validation failed.",
 			cause: new RequestValidationIssues({
 				body: body?.issues ?? noIssues,
 				query: query?.issues ?? noIssues,
@@ -153,37 +151,15 @@ const applyValidated = (
 	return segments;
 };
 
-// Runs before the body is decoded, since the headers declare its content type.
-export async function validateRequestHeaders(
-	schemas: RequestSchemas["headers"],
-	headers: Record<string, string | undefined>,
-): Promise<RequestSegments["headers"]> {
-	const result = await validateRequestSegment(schemas, headers);
-	if (!result) return headers;
-	if (!result.issues) return result.value as RequestSegments["headers"];
-	throw new BadRequest({
-		message: validationFailed,
-		cause: new RequestValidationIssues({
-			body: noIssues,
-			query: noIssues,
-			params: noIssues,
-			headers: result.issues,
-		}),
-	});
-}
-
 // Replaces the segments with their validated values, in the object it's given.
 export function validateRequestSegments(
 	schemas: RequestSchemas,
 	segments: RequestSegments,
-	headersValidated = false,
 ): MaybePromise<RequestSegments> {
 	const body = validateRequestSegment(schemas.body, segments.body);
 	const query = validateRequestSegment(schemas.query, segments.query);
 	const params = validateRequestSegment(schemas.params, segments.params);
-	const headers = headersValidated
-		? undefined
-		: validateRequestSegment(schemas.headers, segments.headers);
+	const headers = validateRequestSegment(schemas.headers, segments.headers);
 	if (
 		isThenable(body) ||
 		isThenable(query) ||
@@ -212,15 +188,14 @@ const toValidResponse = (
 	}
 	return {
 		headers: headers
-			? (headers.value as ResponseParts["headers"])
+			? { ...response.headers, ...(headers.value as object) }
 			: response.headers,
 		body: body ? body.value : response.body,
 	};
 };
 
-// The headers and body are validated together, so a failure reports both. A
-// response without a headers schema declares no contract for its headers, so
-// it sends the ones it was given.
+// The headers and body are validated together, so a failure reports both. Headers
+// that the schema leaves out are sent too, such as those middleware adds.
 export const validateResponse = (
 	schema: ResponseDefinition,
 	headers: ResponseParts["headers"],

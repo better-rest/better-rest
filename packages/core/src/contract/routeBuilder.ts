@@ -225,6 +225,22 @@ export class RouteBuilder<
 		return this.clone(httpState(this["~betterrest"], "DELETE", path));
 	}
 
+	/** Defines a HEAD route, instead of answering HEAD with the GET route. @see {@link https://better-rest.dev/docs/route-builder} */
+	head<const TPath extends AbsolutePath | undefined = undefined>(
+		this: AvailableCheck<TState, "head"> & this,
+		path?: TPath & RoutePathCheck<TPath>,
+	): BuilderFor<TKind, WithHttpMethod<TState, "HEAD", TPath>> {
+		return this.clone(httpState(this["~betterrest"], "HEAD", path));
+	}
+
+	/** Defines an OPTIONS route, such as to answer CORS preflights. @see {@link https://better-rest.dev/docs/route-builder} */
+	options<const TPath extends AbsolutePath | undefined = undefined>(
+		this: AvailableCheck<TState, "options"> & this,
+		path?: TPath & RoutePathCheck<TPath>,
+	): BuilderFor<TKind, WithHttpMethod<TState, "OPTIONS", TPath>> {
+		return this.clone(httpState(this["~betterrest"], "OPTIONS", path));
+	}
+
 	/** Defines the request body, which is JSON or `multipart/form-data` unless the headers schema declares a `content-type`. @see {@link https://better-rest.dev/docs/route-builder#request} */
 	body<const TSchema extends StandardSchemaV1>(
 		this: AvailableCheck<TState, "body"> & this,

@@ -16,7 +16,7 @@ describe("implement", () => {
 	it("should apply root middleware to every route without changing the contract", async () => {
 		const calls: string[] = [];
 		const implementation = implement(contract)
-			.use(({ next }) => {
+			.useBeforeValidation(({ next }) => {
 				calls.push("first");
 				return next();
 			})
@@ -45,5 +45,8 @@ describe("implement", () => {
 			implement(get.handler(() => respond({ name: "Ada" }))),
 		).toThrow();
 		expect(() => implement(get.use(({ next }) => next()))).toThrow();
+		expect(() =>
+			implement(get.useBeforeValidation(({ next }) => next())),
+		).toThrow();
 	});
 });

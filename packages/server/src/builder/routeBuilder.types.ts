@@ -1,3 +1,4 @@
+import type { HttpRequest } from "./httpRequest.ts";
 import type {
 	DefaultMeta,
 	IsNonSuccessStatus,
@@ -198,6 +199,7 @@ export type RuntimeRouteHandler = (
 
 export type ServerRouteBuilderState = Partial<RouteDefinition> & {
 	readonly handler?: unknown;
+	readonly beforeValidation?: readonly RuntimeRouteHandler[];
 	readonly middleware?: readonly RuntimeRouteHandler[];
 	readonly static?: true;
 };
@@ -287,6 +289,8 @@ export type RouteRequest<
 		route: TRoute;
 		context: Merge<Readonly<TContext>>;
 		errors: ErrorsOf<TRoute>;
+		/** The request as it was sent. `headers` are the validated ones. */
+		request: HttpRequest;
 		/** Builds a response with a status, headers or cookies. */
 		respond: RouteRespond<RespondStatusFor<TRoute>>;
 	}
@@ -440,8 +444,8 @@ export type InferServerResponse<TRoute extends HandlerTree> = HandlerResponses<
 declare const injectedContext: unique symbol;
 
 /**
- * A response middleware may return: the one from `next()`, a `respond()`
- * result, or an object of the same shape.
+ * A response middleware may return: the one from `next()` or a `respond()`
+ * result.
  */
 export type MiddlewareResponse = RespondOptions & { readonly body?: unknown };
 
@@ -479,11 +483,14 @@ type Controls = {
 	) => MaybePromise<NextResponse<TInjected>>;
 };
 
-type UnknownRequest = {
+type UnknownInput = {
 	params: unknown;
 	headers: unknown;
 	body: unknown;
 	query: unknown;
+};
+
+type UnknownRequest = UnknownInput & {
 	errors: Readonly<Record<string, unknown>>;
 };
 
@@ -509,6 +516,12 @@ export type MiddlewareRequest<
 	TContext extends object,
 > = RouteRequest<MiddlewareRoute<TRoute>, TContext> & UnknownRequest & Controls;
 
+export type WithoutInput<TRequest> = Omit<TRequest, keyof UnknownInput>;
+
+// Reusable middleware may also be added after validation, so its type has the
+// input, which it can't rely on here.
+export type WithUnknownInput<TRequest> = WithoutInput<TRequest> & UnknownInput;
+
 /** The request reusable middleware receives. */
 export type ReusableMiddlewareRequest<
 	TRequest extends RequestFields,
@@ -523,6 +536,8 @@ export type ReusableMiddlewareRequest<
 			readonly meta?: Partial<TMetaShape>;
 		};
 		context: Readonly<TContext>;
+		/** The request as it was sent. */
+		request: HttpRequest;
 		/** Builds a response with a status, headers or cookies. */
 		respond: RouteRespond;
 	} & Controls;

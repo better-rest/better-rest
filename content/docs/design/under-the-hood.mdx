@@ -12,7 +12,7 @@ definition. Everything else reads the same definition:
 ```mermaid
 flowchart LR
   R["Route definition<br/>method, path, schemas,<br/>responses, errors, meta"]
-  R --> S["createApp, route handlers<br/>serve it over HTTP"]
+  R --> S["createApp()<br/>serves it over HTTP"]
   R --> C["extractContract()<br/>method, path"]
   C --> CL["createClient()<br/>typed calls"]
   CL --> Q["createTanstackQueryUtils()<br/>query and mutation options"]
@@ -32,8 +32,7 @@ flowchart LR
 
 ## Request Pipeline
 
-`createApp`, the catch-all handler and route handlers all run the same
-pipeline. Only reading the request and writing the response differ per
+`createApp` runs the same pipeline on every runtime. Only reading the request and writing the response differ per
 runtime. The core of it is
 [`requestHandler.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/requestHandler.ts),
 which reads the request and decodes its body, and
@@ -43,12 +42,12 @@ which validates it, runs the route and turns the result into a response:
 ```mermaid
 flowchart TD
   REQ([HTTP request]) --> MATCH[Match route and params]
-  MATCH --> INT[Interceptors]
+  MATCH --> BEFORE[Middleware before validation]
   subgraph adapter [Runtime adapter: Fetch or Node]
     READ["Read URL, headers and body"]
     WRITE["Write the response"]
   end
-  INT --> READ
+  BEFORE --> READ
   READ -- with a body schema --> HEADERS["Validate headers"]
   HEADERS --> DECODE["Decode body<br/>by its content type"]
   READ -- without --> VAL["Validate the other parts"]
@@ -60,7 +59,7 @@ flowchart TD
   RVAL --> ENC["Encode body<br/>by its value and content type"]
   ENC --> WRITE
   WRITE --> RES([HTTP response])
-  INT -. ROUTE_NOT_FOUND without a route .-> ERR[JSON error response]
+  MATCH -. ROUTE_NOT_FOUND .-> ERR[JSON error response]
   HEADERS -. BAD_REQUEST .-> ERR
   DECODE -. "UNSUPPORTED_MEDIA_TYPE,<br/>BAD_REQUEST" .-> ERR
   VAL -. BAD_REQUEST .-> ERR
@@ -68,15 +67,9 @@ flowchart TD
   RVAL -. INTERNAL_SERVER_ERROR .-> ERR
 ```
 
-The route is matched before interceptors run. Bun's native `routes` and a
-framework's router match before any app code runs, so `fetch` matches first
-too, and interceptors always know the route.
-
-In `createApp`, interceptors also run for unmatched requests, with `route` as
-`undefined`. A CORS preflight has no route of its own, and logging and rate
-limits should see requests that match no route. Framework handlers leave
-unmatched requests to the framework, so their interceptors run only for
-matched ones.
+A request that matches no route has no middleware to run, so it gets
+`ROUTE_NOT_FOUND` at once. The app's `onError` sees every error on its way to the
+response.
 
 ### Reading the Request
 
@@ -111,7 +104,7 @@ When a route has a body schema:
 
 Params, query and body are validated together, along with the headers when
 there's no body schema. One `BAD_REQUEST` error holds the issues of all of them
-as its `cause`, for interceptors to read. The client doesn't receive them.
+as its `cause`, for middleware and `onError` to read. The client doesn't receive them.
 Stacked schemas for the same part run in order, and their outputs merge.
 
 ### Middleware and Handler
@@ -131,19 +124,20 @@ and the body is [encoded by its value](/docs/http-behavior/wire-format#bodies) a
 ### Errors
 
 [Errors](/docs/errors) can be thrown from anywhere in the pipeline. They pass back
-through the interceptors first, which can report or replace them.
+through the middleware first, which can catch or replace them, and then to
+`onError`.
 
 ## Performance
 
 Every route is data that's known before the first request arrives, so the
 pipeline works out ahead of time what each request needs and skips the rest:
 
-- The route tree is compiled once, when the app or handlers are created.
+- The route tree is compiled once, when the app is created.
 - Routes are matched by walking a tree of path segments, where static segments
   come before params. Matching takes about as long with thousands of routes as
   with ten.
 - `.static()` responses are validated and encoded once, at startup, and then
-  sent without running interceptors or any later step.
+  sent without running middleware or any other step.
 - A route reads only what it declares. The query is parsed only when there's
   a `.query()` schema, and headers are read only when there's a `.headers()`
   schema.
@@ -187,8 +181,7 @@ The client runs the same steps in reverse:
 ## Local Calls
 
 [`call()`](/docs/client/local-calls) runs every step from validation to
-response validation, but skips interceptors, the adapter, encoding and
-decoding.
+response validation, but skips the adapter, encoding and decoding.
 
 ## Source Code
 

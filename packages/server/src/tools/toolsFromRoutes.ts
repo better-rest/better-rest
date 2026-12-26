@@ -20,14 +20,14 @@ import {
 } from "@better-rest/core/standard-schema";
 import type { EmptyObject } from "@better-rest/core/utils";
 import { toToolResult } from "./toolResult.ts";
-import { asRouteError } from "../pipeline/asRouteError.ts";
-import { call } from "../pipeline/call.ts";
+import { call, type RequestOption } from "../pipeline/call.ts";
 import {
+	asRouteError,
 	InternalServerError,
 	RequestValidationIssues,
 	toSentIssues,
 } from "../pipeline/errors.ts";
-import type { ContextOption, OptionsArgs } from "../pipeline/handleOptions.ts";
+import type { ContextOption } from "../builder/context.ts";
 import type {
 	ImplementedRoute,
 	RuntimeImplementationTree,
@@ -126,7 +126,7 @@ export type ToolResult = {
  * @see {@link https://better-rest.dev/docs/agents/tools#call-options}
  */
 export type ToolCallOptions<TContext extends object = EmptyObject> =
-	ContextOption<TContext>;
+	ContextOption<TContext> & RequestOption;
 
 /**
  * A tool: its definition and a function that calls it.
@@ -142,7 +142,9 @@ export type AgentTool<TContext extends object = EmptyObject> = {
 	 */
 	call: (
 		args: Record<string, unknown>,
-		...options: OptionsArgs<TContext, ToolCallOptions<TContext>>
+		...options: object extends TContext
+			? [options?: ToolCallOptions<TContext>]
+			: [options: ToolCallOptions<TContext>]
 	) => Promise<ToolResult>;
 };
 
@@ -166,10 +168,6 @@ export type CreateToolsFromRoutesOptions = {
 };
 
 type Converter = NonNullable<CreateToolsFromRoutesOptions["schemaConverter"]>;
-
-// Hosts accept tool names of letters, digits, `_` and `-`.
-const toToolName = (routePath: readonly string[]) =>
-	routePath.join("_").replace(/[^A-Za-z0-9_-]/g, "_");
 
 // The schema of one argument, such as `body`. A `$ref` such as `#/$defs/Post`
 // starts at the root of the tool's schema, so it's extended with the place the
@@ -276,7 +274,8 @@ const createToolDefinition = (
 
 	const { summary, description } = route.openApi ?? {};
 	return {
-		name: toToolName(routePath),
+		// Hosts accept tool names of letters, digits, `_` and `-`.
+		name: routePath.join("_").replace(/[^A-Za-z0-9_-]/g, "_"),
 		...(summary && { title: summary }),
 		description: description ?? summary ?? `${route.method} ${route.path}`,
 		inputSchema: {
@@ -338,6 +337,7 @@ const createCall =
 				},
 				body,
 				context: options.context,
+				request: options.request,
 			} as never);
 			return await toToolResult(result, name);
 		} catch (error) {

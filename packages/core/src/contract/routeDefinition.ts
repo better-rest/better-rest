@@ -3,7 +3,14 @@ import type { RecordSchema } from "./request.ts";
 import type { ResponseOptions, RouteResponses } from "./response.ts";
 import type { RouteErrorDefinition } from "./routeError.ts";
 
-export type HttpMethod = "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
+export type HttpMethod =
+	| "GET"
+	| "POST"
+	| "PUT"
+	| "DELETE"
+	| "PATCH"
+	| "HEAD"
+	| "OPTIONS";
 
 /** An absolute URL path that begins with a slash. */
 export type AbsolutePath = `/${string}`;
@@ -77,3 +84,19 @@ export type RouteDefinition = {
 	metaShape?: RouteMeta;
 	openApi?: OpenApiRouteOptions;
 };
+
+/**
+ * A route as it's served or called, with its full path. It may not set every
+ * `meta` key.
+ */
+export type ResolvedRoute = RouteDefinition & {
+	path: AbsolutePath;
+	meta?: Partial<DefaultMeta>;
+};
+
+/**
+ * The route a client calls. Only a full contract has more than the method and
+ * path.
+ */
+export type CalledRoute = Pick<ResolvedRoute, "method" | "path"> &
+	Partial<ResolvedRoute>;

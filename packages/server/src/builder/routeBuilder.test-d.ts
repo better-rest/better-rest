@@ -9,6 +9,7 @@ import {
 	type InferClientStreamData,
 	type RouteError,
 } from "@better-rest/core";
+import type { HttpRequest } from "./httpRequest.ts";
 import { respond } from "../pipeline/respond.ts";
 import { sseEvent } from "../pipeline/sse.ts";
 import type { DefaultContext, ExtendContext } from "./context.ts";
@@ -548,6 +549,69 @@ describe("route metadata", () => {
 	});
 });
 
+describe("middleware before validation", () => {
+	const Unauthorized = routeError("UNAUTHORIZED", { status: 401 });
+
+	it("receives everything but the input, and types what runs after it", () => {
+		route
+			.$context<{ db: string }>()
+			.error(Unauthorized)
+			.post("/orgs/:org")
+			.body(type<{ title: string }>())
+			.useBeforeValidation(({ request, context, errors, next, ...rest }) => {
+				expectTypeOf(request).toEqualTypeOf<HttpRequest>();
+				expectTypeOf(rest).not.toHaveProperty("params");
+				expectTypeOf(rest).not.toHaveProperty("body");
+				if (!context.db) throw errors.UNAUTHORIZED();
+				// @ts-expect-error It has only what every runtime shares.
+				void new Request(request);
+				return next({ context: { user: 1 } });
+			})
+			.use(({ context, body, params, next }) => {
+				expectTypeOf(context.user).toEqualTypeOf<number>();
+				expectTypeOf(body).toEqualTypeOf<{ title: string }>();
+				return next({ context: { org: params.org } });
+			})
+			.handler(({ context, request }) => {
+				expectTypeOf(request).toEqualTypeOf<HttpRequest>();
+				expectTypeOf(context.user).toEqualTypeOf<number>();
+				return context.org;
+			});
+	});
+
+	it("can't be added after use(), whose context it wouldn't have", () => {
+		const used = route.use(({ next }) => next());
+		// @ts-expect-error It runs before `.use()`.
+		used.useBeforeValidation(({ next }) => next());
+		const contract = { get: contractRoute.get("/").response(type<string>()) };
+		const tree = implement(contract).use(({ next }) => next());
+		// @ts-expect-error It runs before `.use()`.
+		void tree.useBeforeValidation;
+		// @ts-expect-error It runs before `.use()`.
+		void tree.get.useBeforeValidation;
+	});
+
+	it("accepts reusable middleware that reads no input", () => {
+		const attachUser = route
+			.$context<{ db: string }>()
+			.middleware(({ next }) => next({ context: { user: 1 } }));
+		const get = route
+			.useBeforeValidation(attachUser)
+			.get("/")
+			.handler(({ context }) => context.user);
+		expectTypeOf<InitialContextOf<(typeof get)["~betterrest"]>>().toEqualTypeOf<
+			ExtendContext<DefaultContext, { db: string }>
+		>();
+		const readsHeaders = route
+			.headers(type<{ authorization: string }>())
+			.middleware(({ next }) => next());
+		route
+			.headers(type<{ authorization: string }>())
+			// @ts-expect-error The headers aren't validated yet.
+			.useBeforeValidation(readsHeaders);
+	});
+});
+
 describe("middleware responses", () => {
 	type User = { id: string };
 	const user: User = { id: "1" };
@@ -590,16 +654,6 @@ describe("middleware responses", () => {
 				expectTypeOf(context.user).toEqualTypeOf<User>();
 				return "ok";
 			});
-	});
-
-	it("accepts objects of the response shape without respond()", () => {
-		route.use(() => ({ status: 200, body: "cached" }));
-		route.use(async ({ next }) => {
-			const { body, status } = await next();
-			return { status, body };
-		});
-		// @ts-expect-error An object without response fields is not a response.
-		route.use(() => ({ id: "1" }));
 	});
 
 	it("receives respond limited to the statuses the route defines", () => {
@@ -668,5 +722,8 @@ describe("middleware responses", () => {
 		const withMiddleware = route.use(({ next }) => next()).get("/");
 		// @ts-expect-error The route runs middleware.
 		withMiddleware.static("ok");
+		const before = route.useBeforeValidation(({ next }) => next()).get("/");
+		// @ts-expect-error The route runs middleware.
+		before.static("ok");
 	});
 });

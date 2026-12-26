@@ -1,52 +1,30 @@
 import { isAsyncIterable } from "@better-rest/core/body";
-import { isThenable, type MaybePromise } from "@better-rest/core/utils";
+import { isThenable } from "@better-rest/core/utils";
 import type { RuntimeImplementation } from "../routing/match.ts";
-import type { CreateRouteHandlersOptions } from "./handleOptions.ts";
-import { normalizeHandlerResult, type RouteResult } from "./executeRoute.ts";
 import {
-	serializeResult,
-	type SerializedHttpResponse,
-} from "./serializeResponse.ts";
+	normalizeHandlerResult,
+	type PipelineOptions,
+	type RouteResult,
+} from "./executeRoute.ts";
+import { toResponse } from "./response.ts";
 
 // Runs when the routes are compiled, so failures throw then instead of on a
 // request.
-export const prepareStaticResponse = (
+export const prepareStaticResult = (
 	implementation: RuntimeImplementation,
-	options: CreateRouteHandlersOptions,
-): SerializedHttpResponse | Response => {
-	const { method, path } = implementation.route;
-	const name = `"${method} ${path}"`;
-	// Each step must complete synchronously, so failures throw here.
-	const prepare = <T>(step: () => MaybePromise<T>): T => {
-		let value: MaybePromise<T>;
-		try {
-			value = step();
-		} catch (error) {
-			throw new Error(`Static response of route ${name} is invalid.`, {
-				cause: error,
-			});
-		}
-		if (!isThenable(value)) return value;
-		value.catch(() => {});
-		throw new Error(
-			`Static response of route ${name} must validate synchronously. Use .handler() for async response schemas.`,
-		);
-	};
-
-	// The handler of a static route returns its value without reading the request.
-	const value = (implementation.handler as () => unknown)();
-	// A `Response` is cloned for every request, so the original is never read.
-	if (value instanceof Response) return value;
-	const result = prepare(() =>
-		normalizeHandlerResult(implementation, value, options),
-	) as RouteResult;
-	const parts = prepare(() => serializeResult(result));
-	const { body } = parts;
-	// Other bodies are read again for every response, but a stream only once.
-	if (body instanceof ReadableStream || isAsyncIterable(body)) {
-		throw new Error(
-			`Static response of route ${name} cannot be a stream, which can be sent only once.`,
-		);
+	options: PipelineOptions,
+): RouteResult | Response => {
+	// The handler of a static route returns its value without its arguments.
+	const value = implementation.handler(undefined as never);
+	const result = normalizeHandlerResult(implementation, value, options);
+	if (isThenable(result)) {
+		throw new Error("Static responses must validate synchronously.");
 	}
-	return parts;
+	if (result instanceof Response) return result;
+	const { body } = result;
+	if (body && ("stream" in body || isAsyncIterable(body.value))) {
+		throw new Error("Static responses can't be streams.");
+	}
+	toResponse(result);
+	return result;
 };

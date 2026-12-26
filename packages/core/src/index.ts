@@ -2,8 +2,6 @@ export type {
 	ClientFor,
 	CreateClientOptions,
 	ClientHeaders,
-	ClientInterceptor,
-	InterceptedRoute,
 	InferClientError,
 	InferClientErrors,
 	InferClientRequest,
@@ -13,7 +11,6 @@ export type {
 	FetchOptions,
 } from "./client/index.ts";
 export {
-	clientInterceptor,
 	createClient,
 	safe,
 	type ClientPromise,
@@ -21,8 +18,10 @@ export {
 } from "./client/index.ts";
 export type {
 	AbsolutePath,
+	CalledRoute,
 	Contract,
 	DefaultMeta,
+	ResolvedRoute,
 	RouteDefinition,
 } from "./contract/index.ts";
 export { contractFromJson, extractContract } from "./contract/extract.ts";

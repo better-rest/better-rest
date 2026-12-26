@@ -2,14 +2,18 @@ import {
 	encodeBody,
 	isAsyncIterable,
 	isJsonBody,
+	normalizeMediaType,
 } from "@better-rest/core/body";
-import { isThenable, type MaybePromise } from "@better-rest/core/utils";
-import type { RouteResult } from "../pipeline/executeRoute.ts";
-import { cancelBody } from "../pipeline/headResponse.ts";
-import {
-	serializeResult,
-	type SerializedHttpResponse,
-} from "../pipeline/serializeResponse.ts";
+import { isThenable } from "@better-rest/core/utils";
+import { asRouteError } from "./errors.ts";
+import type { RouteResult } from "./executeRoute.ts";
+import { frameSseStream, type ReportError } from "./sse.ts";
+
+export const eventStreamType = "text/event-stream";
+
+export const isEventStreamType = (contentType: unknown): boolean =>
+	typeof contentType === "string" &&
+	normalizeMediaType(contentType) === eventStreamType;
 
 const encodeChunks = async function* (
 	body: AsyncIterable<unknown>,
@@ -44,36 +48,22 @@ const toDirectStream = (body: AsyncIterable<unknown>) => {
 	} as unknown as ConstructorParameters<typeof ReadableStream>[0]);
 };
 
+type BodyInit = ConstructorParameters<typeof Response>[0];
+
 // Views may be of a `SharedArrayBuffer`, which `BodyInit` omits.
-export const toBodyInit = (value: unknown) =>
-	(!isAsyncIterable(value) || value instanceof ReadableStream
-		? value
-		: isBun
-			? toDirectStream(value)
-			: ReadableStream.from(encodeChunks(value))) as ConstructorParameters<
-		typeof Response
-	>[0];
+export const toBodyInit = (value: unknown): BodyInit => {
+	if (!isAsyncIterable(value) || value instanceof ReadableStream) {
+		return value as BodyInit;
+	}
+	return (
+		isBun ? toDirectStream(value) : ReadableStream.from(encodeChunks(value))
+	) as BodyInit;
+};
 
 // Setting headers on a `Response` costs less than creating it with them, on Bun
 // and Node. Bun is also faster without options.
-const createResponse = (
-	body: ConstructorParameters<typeof Response>[0],
-	status: number,
-) => (status === 200 ? new Response(body) : new Response(body, { status }));
-
-export const toFetchResponse = ({
-	status,
-	headers: values,
-	body,
-}: SerializedHttpResponse): Response => {
-	const response = createResponse(toBodyInit(body), status);
-	for (const name in values) {
-		const value = values[name]!;
-		if (typeof value === "string") response.headers.set(name, value);
-		else for (const item of value) response.headers.append(name, item);
-	}
-	return response;
-};
+const createResponse = (body: BodyInit, status: number) =>
+	status === 200 ? new Response(body) : new Response(body, { status });
 
 const createBodyResponse = (
 	{ value, contentType }: { value: unknown; contentType: string },
@@ -105,44 +95,62 @@ const createBodyResponse = (
 	return response;
 };
 
-export const serializeFetchResult = (
-	result: RouteResult | Response,
+const createEventStreamResponse = (
+	{ stream, sse }: Extract<RouteResult["body"], { stream: unknown }>,
+	status: number,
+	report: ReportError | undefined,
 ): Response => {
-	if (result instanceof Response) return result;
-	const { status, headers, cookies, body } = result;
-	if (body && "stream" in body) {
-		return toFetchResponse(serializeResult(result));
-	}
-	const response = body
-		? createBodyResponse(body, status)
-		: createResponse(null, status);
+	const response = createResponse(
+		toBodyInit(frameSseStream(stream, sse, report)),
+		status,
+	);
+	response.headers.set("content-type", eventStreamType);
+	// Keeps proxies from caching or buffering the stream, unless the handler sets
+	// its own.
+	response.headers.set("cache-control", "no-cache");
+	return response;
+};
+
+// Calls `add` with each header, except the content type of the body. The cookies
+// replace a `set-cookie` in `headers`.
+export const addHeaders = (
+	{ headers, cookies, body }: RouteResult,
+	add: (name: string, value: string) => void,
+) => {
 	for (const name in headers) {
 		const value = headers[name];
-		// The body's content type is already set.
 		if (value === undefined || (body && name === "content-type")) continue;
-		response.headers.set(name, String(value));
+		if (cookies?.length && name === "set-cookie") continue;
+		add(name, String(value));
 	}
-	cookies?.forEach((cookie, index) => {
-		// The first replaces a `set-cookie` in `headers`.
-		if (index === 0) response.headers.set("set-cookie", cookie);
-		else response.headers.append("set-cookie", cookie);
+	for (const cookie of cookies ?? []) add("set-cookie", cookie);
+};
+
+export const toResponse = (
+	result: RouteResult | Response,
+	report?: ReportError,
+): Response => {
+	if (result instanceof Response) return result;
+	const { status, body } = result;
+	const response = !body
+		? createResponse(null, status)
+		: "stream" in body
+			? createEventStreamResponse(body, status, report)
+			: createBodyResponse(body, status);
+	addHeaders(result, (name, value) => {
+		if (name === "set-cookie") response.headers.append(name, value);
+		else response.headers.set(name, value);
 	});
 	return response;
 };
 
-const withoutBody = async (
-	pending: MaybePromise<Response>,
-): Promise<Response> => {
-	const response = await pending;
-	void cancelBody(response.body);
-	return new Response(null, response);
+export const toErrorResult = (error: unknown): RouteResult => {
+	const { status, headers, cookies, code, message, data } = asRouteError(error);
+	return {
+		status,
+		headers: headers as Record<string, unknown> | undefined,
+		cookies,
+		// JSON leaves out `data` when it's undefined.
+		body: { value: { code, message, data }, contentType: "application/json" },
+	};
 };
-
-// A `HEAD` request runs the `GET` route. Its body is dropped only where a
-// response leaves better-rest, so interceptors see the same responses for both
-// methods.
-export const respondTo = (
-	request: Request,
-	response: MaybePromise<Response>,
-): MaybePromise<Response> =>
-	request.method === "HEAD" ? withoutBody(response) : response;

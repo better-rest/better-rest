@@ -29,5 +29,11 @@ export async function Post({ id }: { id: string }) {
 type CallInput = Request & {
 	/** The initial context the route declares. Required when it declares any. */
 	context?: object;
+	/**
+	 * The `request` that middleware and the handler receive, such as to pass on
+	 * the headers of the one being served. It isn't read as input. Defaults to
+	 * a request with the route's method and path, without headers.
+	 */
+	request?: HttpRequest;
 };
 ```

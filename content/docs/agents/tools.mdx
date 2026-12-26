@@ -89,13 +89,18 @@ const agentTools = tools.filter(({ route }) => route.meta?.access !== "admin");
 type ToolCallOptions = {
 	/** The initial context the routes require, such as the framework's user. */
 	context?: object;
+	/**
+	 * The `request` that middleware and the handler receive, such as to pass on
+	 * the headers of the one being served. It isn't read as input.
+	 */
+	request?: HttpRequest;
 };
 ```
 
-A tool call runs the route's middleware with the context it's given, so the
-middleware that authorizes HTTP requests authorizes tool calls too. Read
-credentials from context: a header in a route's headers schema becomes a tool
-argument, which the model would have to supply.
+A tool call runs the route's middleware with the context and request it's given,
+so the middleware that authorizes HTTP requests authorizes tool calls too. Read
+credentials from `request.headers`: a header in a route's headers schema becomes a
+tool argument, which the model would have to supply.
 
 ## Results
 

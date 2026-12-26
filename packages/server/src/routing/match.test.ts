@@ -2,8 +2,6 @@ import { type } from "@better-rest/core";
 import {
 	createRouteMatcher,
 	flattenRouteImplementations,
-	parsePathParams,
-	readPathParams,
 	resolveImplementationPath,
 	type RuntimeImplementationTree,
 } from "./match.ts";
@@ -38,10 +36,16 @@ describe("match", () => {
 			paths.map((path) => [path, route.get(path).handler(() => path)]),
 		);
 		const match = createRouteMatcher(compile(tree));
-		expect(match("GET", "/users/me/edit")?.route.path).toBe("/users/me/edit");
-		expect(match("GET", "/users/42/edit")?.route.path).toBe("/users/:id/edit");
-		expect(match("GET", "/teams/42/edit")?.route.path).toBe("/:group/:id/edit");
-		expect(match("POST", "/users/me/edit")).toBeUndefined();
+		expect(match("GET", "http://localhost/users/me/edit")?.route.path).toBe(
+			"/users/me/edit",
+		);
+		expect(match("GET", "http://localhost/users/42/edit")?.route.path).toBe(
+			"/users/:id/edit",
+		);
+		expect(match("GET", "http://localhost/teams/42/edit")?.route.path).toBe(
+			"/:group/:id/edit",
+		);
+		expect(match("POST", "http://localhost/users/me/edit")).toBeUndefined();
 	});
 
 	it("matches complete paths only", () => {
@@ -51,11 +55,12 @@ describe("match", () => {
 				root: route.get("/").handler(() => "root"),
 			}),
 		);
-		const matchPath = (path: string) => match("GET", path);
+		const matchPath = (path: string) => match("GET", `http://localhost${path}`);
 		expect(matchPath("/files/a%20b/v1.0")).toMatchObject({
 			route: { path: "/files/:name/v1.0" },
 			params: { name: "a b" },
 		});
+		expect(matchPath("/files/50%/v1.0")?.params).toEqual({ name: "50%" });
 		expect(matchPath("/files/a/v1x0")).toBeUndefined();
 		expect(matchPath("/files/a/v1.0/extra")).toBeUndefined();
 		expect(matchPath("/files//v1.0")).toBeUndefined();
@@ -64,13 +69,6 @@ describe("match", () => {
 			route: { path: "/" },
 			params: undefined,
 		});
-	});
-});
-
-describe("readPathParams", () => {
-	it("keeps params with malformed escapes as they are", () => {
-		const path = parsePathParams("/posts/:id");
-		expect(readPathParams(path, "/posts/50%")).toEqual({ id: "50%" });
 	});
 });
 

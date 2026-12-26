@@ -2,12 +2,7 @@ import { contentTypeFor, encodeBody } from "../body.ts";
 import type { RouteDefinition } from "../contract/routeDefinition.ts";
 import { joinPrefix, replacePathParams } from "../contract/path.ts";
 import type { ClientTypeSource } from "./response.ts";
-import type { AbsolutePath, HttpMethod } from "../contract/routeDefinition.ts";
-import {
-	intercept,
-	type ClientInterceptor,
-	type CalledRoute,
-} from "./interceptor.ts";
+import type { AbsolutePath, CalledRoute } from "../contract/routeDefinition.ts";
 import type { ClientRequestForDefinition } from "../contract/request.ts";
 
 /**
@@ -24,11 +19,20 @@ export type ClientFetchOptions = Omit<FetchOptions, "signal">;
  * A function that sends requests, such as `fetch` or an app's `fetch`. Like
  * `fetch`, it receives fetch options as the second argument.
  *
+ * @remarks It returns the response before the client reads it, error responses
+ * included. A body can be sent once, so to retry, send a clone of the request
+ * first.
+ *
  * @see {@link https://better-rest.dev/docs/client/fetch-client#custom-fetch}
  */
 export type FetchLike = (
 	request: Request,
 	init?: RequestInit,
+	/**
+	 * The called route's definition. With an extracted contract, it has only the
+	 * method and path.
+	 */
+	route?: CalledRoute,
 ) => Promise<Response>;
 
 /**
@@ -112,12 +116,6 @@ type GroupedRequestInput = {
 	fetchOptions?: FetchOptions;
 };
 
-// All a client reads of a route, and all an extracted contract has.
-export type ClientRequestRoute = {
-	method: HttpMethod;
-	path: string;
-};
-
 // Names are lowercase, so a call's header replaces the client's.
 const setHeaders = (
 	headers: Record<string, string>,
@@ -129,7 +127,7 @@ const setHeaders = (
 };
 
 const serializeParams = (
-	route: ClientRequestRoute,
+	route: CalledRoute,
 	params: Record<string, unknown> | undefined,
 ) =>
 	replacePathParams(route.path, (key) => {
@@ -171,7 +169,7 @@ const serializeQuery = (query: unknown) => {
 
 const buildUrl = (
 	{ origin = "", mountPath }: ExecuteRequestOptions,
-	route: ClientRequestRoute,
+	route: CalledRoute,
 	input: GroupedRequestInput | undefined,
 ) => {
 	const path = serializeParams(route, input?.params) as AbsolutePath;
@@ -185,7 +183,6 @@ export type ExecuteRequestOptions = {
 	fetch?: FetchLike;
 	fetchOptions?: ClientFetchOptions;
 	headers?: ClientHeaders;
-	interceptors?: readonly ClientInterceptor[];
 };
 
 const resolveHeaders = async (headers: ClientHeaders) =>
@@ -216,7 +213,7 @@ const toRequest = (url: string, init: RequestInit, origin?: string) => {
 };
 
 export const executeRequest = async (
-	route: ClientRequestRoute,
+	route: CalledRoute,
 	input: GroupedRequestInput | undefined,
 	options: ExecuteRequestOptions,
 ): Promise<Response> => {
@@ -247,11 +244,9 @@ export const executeRequest = async (
 	};
 	const fetch: FetchLike =
 		options.fetch ?? ((request, init) => globalThis.fetch(request, init));
-	const send = Object.keys(sendOptions).length
-		? (request: Request) => fetch(request, sendOptions)
-		: (request: Request) => fetch(request);
-	const request = toRequest(url, init, options.origin);
-	return options.interceptors?.length
-		? intercept(options.interceptors, route as CalledRoute, request, send)
-		: send(request);
+	return fetch(
+		toRequest(url, init, options.origin),
+		Object.keys(sendOptions).length ? sendOptions : undefined,
+		route,
+	);
 };

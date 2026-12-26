@@ -1,4 +1,4 @@
-import { routeError } from "@better-rest/core";
+import { RouteError, routeError } from "@better-rest/core";
 import { InternalServerError } from "@better-rest/core/contract";
 
 import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
@@ -43,7 +43,7 @@ export class RequestValidationIssues {
  * The issues of a request that failed validation, by part, with only each
  * issue's `message` and the keys of its `path`.
  *
- * @see {@link https://better-rest.dev/docs/server/interceptors#send-validation-issues}
+ * @see {@link https://better-rest.dev/docs/errors#send-validation-issues}
  */
 export type SentRequestValidationIssues = {
 	[TPart in keyof RequestValidationIssues]: {
@@ -65,7 +65,7 @@ const toSentIssue = ({ message, path }: ValidationIssue) => ({
  * input and values JSON can't encode, such as a bigint. Some messages quote
  * the input too.
  *
- * @see {@link https://better-rest.dev/docs/server/interceptors#send-validation-issues}
+ * @see {@link https://better-rest.dev/docs/errors#send-validation-issues}
  */
 export function toSentIssues(
 	issues: RequestValidationIssues,
@@ -81,7 +81,7 @@ export function toSentIssues(
 /**
  * The built-in error sent when the request body cannot be decoded or request
  * validation fails. A validation failure has the issues as its `cause`, which
- * isn't sent. Send them with {@link toSentIssues} in an interceptor.
+ * isn't sent. Send them with {@link toSentIssues}, from middleware.
  *
  * @remarks Add it to a route with `.error()` for the client to type it.
  *
@@ -123,3 +123,8 @@ export const responseValidationFailed = (
 	body: readonly ValidationIssue[] = [],
 	headers: readonly ValidationIssue[] = [],
 ) => new InternalServerError({ cause: { body, headers } });
+
+export const asRouteError = (error: unknown): RouteError =>
+	error instanceof RouteError
+		? error
+		: new InternalServerError({ cause: error });

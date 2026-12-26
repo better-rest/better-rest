@@ -1,17 +1,11 @@
 import { isThenable, type MaybePromise } from "@better-rest/core/utils";
+import type { RequestSegments } from "../pipeline/validation.ts";
 import { toRawEnvelope } from "../pipeline/rawResponse.ts";
 import { isResponseEnvelope, respond } from "../pipeline/respond.ts";
-import type { RuntimeRouteHandler } from "./routeBuilder.types.ts";
+import type { RuntimeImplementation } from "../routing/match.ts";
+import type { HttpRequest } from "./httpRequest.ts";
 
 type NextOptions = { context?: object };
-
-// Any response object is accepted, such as one restored from a cache, and
-// branded so later steps read it as a response rather than a body.
-export const toMiddlewareResponse = (result: unknown): unknown => {
-	if (isResponseEnvelope(result)) return result;
-	const { body, ...options } = result as { body?: unknown };
-	return respond(body, options);
-};
 
 // Middleware receives the handler result as an envelope with its status set.
 const toResponse = (result: unknown, status: number): unknown => {
@@ -20,60 +14,78 @@ const toResponse = (result: unknown, status: number): unknown => {
 	return result.status === undefined ? { ...result, status } : result;
 };
 
-type HandlerRequest = Readonly<
-	Record<"body" | "query" | "params" | "headers" | "route" | "errors", unknown>
-> & { readonly context: object; readonly respond: typeof respond };
+export const runHandler = (
+	{ route, handler, errorFactories: errors }: RuntimeImplementation,
+	{ body, query, params, headers }: RequestSegments,
+	request: HttpRequest,
+	context: object,
+): unknown =>
+	handler({
+		body,
+		query,
+		params,
+		headers,
+		request,
+		context,
+		route,
+		errors,
+		respond,
+	});
 
-// The first middleware's result is returned as it is, so that the caller converts
-// it with `toMiddlewareResponse()` where it already waits for the result.
-export const invokeWithMiddleware = (
-	middleware: readonly RuntimeRouteHandler[] | undefined,
-	handler: RuntimeRouteHandler,
-	request: HandlerRequest,
-	defaultStatus: number,
+// Runs the middleware and the handler, and reads the input between the
+// middleware before validation and the rest.
+export const runWithMiddleware = (
+	implementation: RuntimeImplementation,
+	request: HttpRequest,
+	initialContext: object,
+	readInput: () => MaybePromise<RequestSegments>,
 ): MaybePromise<unknown> => {
-	if (!middleware?.length) return handler(request);
-	// Listed in each call below, which is faster than spreading `request`.
-	const { body, query, params, headers, route, errors } = request;
-	const dispatch = (index: number, context: object): MaybePromise<unknown> => {
+	const {
+		route,
+		middleware,
+		validateAt,
+		errorFactories: errors,
+		defaultStatus = 200,
+	} = implementation;
+	// A body can be read once, so a repeated `next()` reuses the input.
+	let input: MaybePromise<RequestSegments> | undefined;
+
+	const run = (index: number, context: object): MaybePromise<unknown> => {
 		const callback = middleware[index];
-		if (!callback) {
-			const result = handler({
+		const next = (options?: NextOptions) =>
+			run(
+				index + 1,
+				options?.context ? { ...context, ...options.context } : context,
+			);
+		if (callback && index < validateAt) {
+			return callback({ request, context, route, errors, respond, next });
+		}
+		input ??= readInput();
+		if (isThenable(input)) {
+			return input.then((value) => {
+				input = value;
+				return run(index, context);
+			});
+		}
+		if (callback) {
+			const { body, query, params, headers } = input;
+			return callback({
 				body,
 				query,
 				params,
 				headers,
+				request,
 				context,
 				route,
 				errors,
 				respond,
+				next,
 			});
-			return isThenable(result)
-				? result.then((value) => toResponse(value, defaultStatus))
-				: toResponse(result, defaultStatus);
 		}
-		const next = (options?: NextOptions): MaybePromise<unknown> => {
-			const injected = options?.context;
-			return dispatch(
-				index + 1,
-				injected ? { ...context, ...injected } : context,
-			);
-		};
-		const result = callback({
-			body,
-			query,
-			params,
-			headers,
-			context,
-			route,
-			errors,
-			respond,
-			next,
-		});
-		if (index === 0) return result;
+		const result = runHandler(implementation, input, request, context);
 		return isThenable(result)
-			? result.then(toMiddlewareResponse)
-			: toMiddlewareResponse(result);
+			? result.then((value) => toResponse(value, defaultStatus))
+			: toResponse(result, defaultStatus);
 	};
-	return dispatch(0, request.context);
+	return run(0, initialContext);
 };

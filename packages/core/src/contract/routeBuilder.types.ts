@@ -70,11 +70,13 @@ type UnavailableReason<
 		? "Routes with request input, path params or middleware cannot be static."
 		: TMethod extends "prefix"
 			? "Add the prefix before the method, whose path includes it."
-			: TMethod extends "body"
-				? "GET routes cannot define a body."
-				: "post" extends TState["omit"]
-					? "The route already has a method."
-					: "GET routes cannot define a body.";
+			: TMethod extends "useBeforeValidation"
+				? "Add middleware that runs before validation before .use(), as it runs."
+				: TMethod extends "body"
+					? "GET routes cannot define a body."
+					: "post" extends TState["omit"]
+						? "The route already has a method."
+						: "GET routes cannot define a body.";
 
 // Gives packages that extend the builder their own type back.
 export interface BuilderKind {
@@ -123,7 +125,14 @@ export type DefinitionWithMethod<
 			: EmptyObject)
 >;
 
-type HttpMethodName = "get" | "post" | "put" | "patch" | "delete";
+type HttpMethodName =
+	| "get"
+	| "post"
+	| "put"
+	| "patch"
+	| "delete"
+	| "head"
+	| "options";
 
 type JoinPrefix<
 	TPrefix extends AbsolutePath | undefined,
@@ -152,7 +161,8 @@ export type WithPrefix<
 	}
 >;
 
-// GET routes cannot define a body, so `get` and `body` exclude each other. A
+// GET, HEAD and OPTIONS routes cannot define a body, so they and `body` exclude
+// each other. A
 // method path includes the prefix, so no prefix can be added after it.
 export type WithHttpMethod<
 	TState extends BuilderState,
@@ -169,7 +179,7 @@ export type WithHttpMethod<
 			| TState["omit"]
 			| HttpMethodName
 			| "prefix"
-			| (TMethod extends "GET" ? "body" : never)
+			| (TMethod extends "GET" | "HEAD" | "OPTIONS" ? "body" : never)
 			| StaticWithPath<TPath>;
 	}
 >;
@@ -203,7 +213,7 @@ export type WithBody<TState extends BuilderState, TSchema> = NextState<
 	TState,
 	{
 		method: DefaultMethod<TState>;
-		omit: TState["omit"] | "get" | "static";
+		omit: TState["omit"] | "get" | "head" | "options" | "static";
 		request: AppendRequest<TState["request"], "body", TSchema>;
 	}
 >;

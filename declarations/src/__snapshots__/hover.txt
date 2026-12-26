@@ -345,7 +345,7 @@ type ServerRequest = {
         };
         readonly metaShape?: DefaultMeta | undefined;
     };
-    ... 4 more ...;
+    ... 5 more ...;
     query: ...;
 }
 

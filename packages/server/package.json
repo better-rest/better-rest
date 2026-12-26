@@ -1,7 +1,7 @@
 {
 	"name": "@better-rest/server",
 	"version": "0.7.0",
-	"description": "Type-safe HTTP routes that are server handlers, typed clients, and MCP server and agent SDK tools, for Fetch and Node runtimes.",
+	"description": "Type-safe HTTP routes that are server handlers, typed clients, and MCP server and agent SDK tools, for any runtime with the Fetch API.",
 	"keywords": [
 		"agent-tools",
 		"better-rest",
@@ -17,7 +17,6 @@
 		"model-context-protocol",
 		"node",
 		"rest",
-		"route-handlers",
 		"server",
 		"server-sent-events",
 		"standard-schema",

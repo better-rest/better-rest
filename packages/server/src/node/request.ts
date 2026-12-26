@@ -1,5 +1,7 @@
 import type { IncomingBody } from "@better-rest/core/body";
-import type { IncomingMessage } from "node:http";
+import type { IncomingHttpHeaders, IncomingMessage } from "node:http";
+import type { TLSSocket } from "node:tls";
+import type { HttpRequest } from "../builder/httpRequest.ts";
 import {
 	bodyAlreadyRead,
 	type RequestReader,
@@ -12,9 +14,9 @@ const hasBody = (request: IncomingMessage) =>
 	(request.headers["transfer-encoding"] !== undefined ||
 		Number(request.headers["content-length"]) > 0);
 
-// Express removes the mount path from `req.url` and keeps the full request
-// target in `originalUrl`.
-export const readRequestTarget = (request: IncomingMessage) =>
+// Frameworks like Express can remove the mount path from `url`, and keep the full
+// one in `originalUrl`.
+const readTarget = (request: IncomingMessage) =>
 	(request as IncomingMessage & { originalUrl?: string }).originalUrl ??
 	request.url ??
 	"/";
@@ -83,29 +85,81 @@ class NodeBody implements IncomingBody {
 	}
 }
 
-const readNodeBody = (request: IncomingMessage, contentType: string) => {
-	if (request.readableDidRead || request.readableEnded) {
-		throw bodyAlreadyRead();
-	}
-	return new NodeBody(request, contentType);
-};
+const wasRead = (request: IncomingMessage) =>
+	request.readableDidRead || request.readableEnded;
 
 // Node joins repeated headers itself, except `set-cookie`, which is an array.
-const readNodeHeaders = (request: IncomingMessage) => {
-	const headers: Record<string, string> = {};
-	const values = request.headers;
-	for (const name in values) {
-		const value = values[name];
-		if (value !== undefined) {
-			headers[name] = typeof value === "string" ? value : value.join(", ");
+const joinHeader = (value: string | string[]) =>
+	typeof value === "string" ? value : value.join(", ");
+
+class NodeHeaders {
+	#values: IncomingHttpHeaders;
+
+	constructor(values: IncomingHttpHeaders) {
+		this.#values = values;
+	}
+
+	get(name: string): string | null {
+		const key = name.toLowerCase();
+		return Object.hasOwn(this.#values, key)
+			? joinHeader(this.#values[key]!)
+			: null;
+	}
+
+	has(name: string): boolean {
+		return Object.hasOwn(this.#values, name.toLowerCase());
+	}
+
+	*[Symbol.iterator](): IterableIterator<[string, string]> {
+		for (const name in this.#values) {
+			yield [name, joinHeader(this.#values[name]!)];
 		}
 	}
-	return headers;
-};
+}
 
-export const nodeRequestReader: RequestReader<IncomingMessage> = {
-	url: readRequestTarget,
+// Each part is read only when it's used.
+class NodeHttpRequest implements HttpRequest {
+	#request: IncomingMessage;
+
+	constructor(request: IncomingMessage) {
+		this.#request = request;
+	}
+
+	get method(): string {
+		return this.#request.method ?? "GET";
+	}
+
+	get url(): string {
+		const target = readTarget(this.#request);
+		if (!target.startsWith("/")) return target;
+		const { headers, socket } = this.#request;
+		const protocol = (socket as TLSSocket).encrypted ? "https" : "http";
+		return `${protocol}://${headers.host ?? "localhost"}${target}`;
+	}
+
+	get headers(): NodeHeaders {
+		return new NodeHeaders(this.#request.headers);
+	}
+}
+
+export const nodeReader: RequestReader<IncomingMessage> = {
+	method: (request) => request.method ?? "GET",
+	url: readTarget,
 	contentType: (request) => request.headers["content-type"] ?? "",
-	headers: readNodeHeaders,
-	body: readNodeBody,
+	headers: (request) => {
+		const headers: Record<string, string> = {};
+		for (const name in request.headers) {
+			headers[name] = joinHeader(request.headers[name]!);
+		}
+		return headers;
+	},
+	// A framework can set `body` without parsing one, so it's used only when
+	// something read the request.
+	parsedBody: (request: IncomingMessage & { body?: unknown }) =>
+		wasRead(request) ? request.body : undefined,
+	body: (request, contentType) => {
+		if (wasRead(request)) throw bodyAlreadyRead();
+		return new NodeBody(request, contentType);
+	},
+	toHttpRequest: (request) => new NodeHttpRequest(request),
 };

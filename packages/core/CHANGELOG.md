@@ -1,5 +1,13 @@
 # @better-rest/core
 
+## 0.8.0
+
+### Patch Changes
+
+- 6b1dde3: Await any thenable, not only instances of `Promise`.
+- bacb406: General performance improvements.
+- 6b1dde3: Named and recursive schemas, such as Zod schemas with an `id`, resolve in OpenAPI documents and tools. In documents, their definitions move to `components.schemas`.
+
 ## 0.7.0
 
 ### Minor Changes

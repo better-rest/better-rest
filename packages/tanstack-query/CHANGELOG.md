@@ -1,5 +1,11 @@
 # @better-rest/tanstack-query
 
+## 0.8.0
+
+### Patch Changes
+
+- 6b1dde3: `mutationOptions()` infers the `onMutate` result argument of `onError`, `onSuccess` and `onSettled` instead of typing it `unknown`.
+
 ## 0.7.0
 
 No changes in this release.

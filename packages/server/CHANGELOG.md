@@ -1,5 +1,22 @@
 # @better-rest/server
 
+## 0.8.0
+
+### Minor Changes
+
+- b9c5b8a: `mergeTools()` returns `searchTools`, `callReadTool` and `callWriteTool` instead of `findRoutes` and `callRoute`, so a host can run reads without asking the user. The call tools take `name` and `arguments`. A search that matches nothing lists every tool, and the new `search` option replaces it.
+
+### Patch Changes
+
+- 6b1dde3: Await any thenable, not only instances of `Promise`.
+- 6b1dde3: On Bun, a stream whose cleanup fails after the client disconnected no longer causes an unhandled rejection.
+- c9d5fcd: Errors thrown by synchronous handlers are sent faster in apps without interceptors.
+- bacb406: General performance improvements.
+- 6b1dde3: On Node, `onError` no longer reports a stream that stops with an `AbortError` because the client disconnected. A stream that fails for another reason after the disconnect is reported with its own error instead of an `AggregateError`.
+- 6b1dde3: Named and recursive schemas, such as Zod schemas with an `id`, resolve in OpenAPI documents and tools. In documents, their definitions move to `components.schemas`.
+- 6b1dde3: A handler that returns `respond()` with the same body but different options, such as `respond(post, { status: 201 })` or `respond(post)`, keeps every status in the inferred response type. Only one was kept before.
+- 6b1dde3: An inferred response header that only some responses of a status send is typed as possibly `undefined` instead of always present.
+
 ## 0.7.0
 
 ### Minor Changes

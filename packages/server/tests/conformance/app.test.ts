@@ -81,6 +81,11 @@ describe.each(runtimes)("$name app conformance", ({ serve }) => {
 			badHeader: route
 				.get("/bad-header")
 				.handler(() => respond("ok", { headers: { "x-name": "a\nb" } })),
+			badStreamHeader: route
+				.get("/bad-stream-header")
+				.handler(() =>
+					respond(new Blob(["ok"]), { headers: { "x-name": "a\nb" } }),
+				),
 			invalid: route
 				.get("/invalid")
 				.response(invalid)
@@ -102,10 +107,12 @@ describe.each(runtimes)("$name app conformance", ({ serve }) => {
 				400,
 			);
 			expect((await fetch(`${url}/unsendable`)).status).toBe(500);
-			const badHeader = await fetch(`${url}/bad-header`);
-			expect(await badHeader.json()).toMatchObject({
-				code: "INTERNAL_SERVER_ERROR",
-			});
+			for (const path of ["bad-header", "bad-stream-header"]) {
+				const badHeader = await fetch(`${url}/${path}`);
+				expect(await badHeader.json()).toMatchObject({
+					code: "INTERNAL_SERVER_ERROR",
+				});
+			}
 			expect((await fetch(`${url}/invalid`)).status).toBe(500);
 			expect((await fetch(`${url}/gone`)).status).toBe(410);
 			expect((await fetch(`${url}/missing`)).status).toBe(404);
@@ -113,6 +120,7 @@ describe.each(runtimes)("$name app conformance", ({ serve }) => {
 		expect(reported).toEqual([
 			failure,
 			expect.objectContaining({ code: "BAD_REQUEST" }),
+			expect.any(Error),
 			expect.any(Error),
 			expect.any(Error),
 			expect.objectContaining({
@@ -142,6 +150,42 @@ describe.each(runtimes)("$name app conformance", ({ serve }) => {
 			).rejects.toThrow();
 		});
 		await vi.waitFor(() => expect(reported).toEqual([failure]));
+	});
+
+	it("doesn't report a stream that stops because the client left", async () => {
+		let stopped = false;
+		const routes = {
+			events: route.get("/events").handler(async function* () {
+				try {
+					yield 1;
+					// Rejects after the client left, like a wait that takes the
+					// request's signal.
+					await new Promise((_resolve, reject) => {
+						setTimeout(reject, 50, new DOMException("Aborted", "AbortError"));
+					});
+				} finally {
+					stopped = true;
+				}
+			}),
+		};
+		const onError = vi.fn();
+		await serve(routes, { onError }, async (url) => {
+			const response = await fetch(`${url}/events`);
+			const reader = response.body!.getReader();
+			await reader.read();
+			await reader.cancel();
+			await vi.waitFor(() => expect(stopped).toBe(true));
+			await new Promise((resolve) => setTimeout(resolve, 20));
+		});
+		expect(onError).not.toHaveBeenCalled();
+	});
+
+	it("sends the error when an async onError rejects", async () => {
+		// The run fails on an unhandled rejection.
+		const onError = () => Promise.reject(new Error("logger failed"));
+		await serve({ user }, { onError }, async (url) => {
+			expect((await fetch(`${url}/missing`)).status).toBe(404);
+		});
 	});
 
 	it("handles a stream whose cleanup fails after the client left", async () => {

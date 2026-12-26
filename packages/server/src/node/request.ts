@@ -101,18 +101,21 @@ class NodeHeaders {
 
 	get(name: string): string | null {
 		const key = name.toLowerCase();
-		return Object.hasOwn(this.#values, key)
-			? joinHeader(this.#values[key]!)
-			: null;
+		const value = Object.hasOwn(this.#values, key)
+			? this.#values[key]
+			: undefined;
+		return value === undefined ? null : joinHeader(value);
 	}
 
 	has(name: string): boolean {
-		return Object.hasOwn(this.#values, name.toLowerCase());
+		return this.get(name) !== null;
 	}
 
 	*[Symbol.iterator](): IterableIterator<[string, string]> {
 		for (const name in this.#values) {
-			yield [name, joinHeader(this.#values[name]!)];
+			const value = this.#values[name];
+			// A framework can remove a header by setting it to `undefined`.
+			if (value !== undefined) yield [name, joinHeader(value)];
 		}
 	}
 }
@@ -149,7 +152,8 @@ export const nodeReader: RequestReader<IncomingMessage> = {
 	headers: (request) => {
 		const headers: Record<string, string> = {};
 		for (const name in request.headers) {
-			headers[name] = joinHeader(request.headers[name]!);
+			const value = request.headers[name];
+			if (value !== undefined) headers[name] = joinHeader(value);
 		}
 		return headers;
 	},

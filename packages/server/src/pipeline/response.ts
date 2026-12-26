@@ -117,8 +117,9 @@ export const addHeaders = (
 	{ headers, cookies, body }: RouteResult,
 	add: (name: string, value: string) => void,
 ) => {
-	for (const name in headers) {
-		const value = headers[name];
+	for (const key in headers) {
+		const name = key.toLowerCase();
+		const value = headers[key];
 		if (value === undefined || (body && name === "content-type")) continue;
 		if (cookies?.length && name === "set-cookie") continue;
 		add(name, String(value));

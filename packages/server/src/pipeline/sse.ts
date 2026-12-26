@@ -3,6 +3,19 @@ import type { SseEvent } from "@better-rest/core";
 // Receives an error that happens after the response started.
 export type ReportError = (error: unknown) => void;
 
+export const reportStreamError = (
+	error: unknown,
+	report: ReportError | undefined,
+) => {
+	// Such as a wait that takes the request's signal, when the client leaves.
+	if ((error as Error | undefined)?.name === "AbortError") return;
+	try {
+		report?.(error);
+	} catch {
+		// The response has started, so an error from `onError` can't be sent.
+	}
+};
+
 const sseBrand = Symbol("better-rest.sse");
 
 /** An event created with {@link sseEvent}. */
@@ -104,7 +117,7 @@ async function* frameEvents(
 	try {
 		for await (const value of body) yield formatSseEvent(value);
 	} catch (error) {
-		report?.(error);
+		reportStreamError(error, report);
 		throw error;
 	}
 }

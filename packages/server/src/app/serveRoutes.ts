@@ -160,11 +160,14 @@ export const serveRoutes = <TRequest, TTarget, TOutput>(
 		const httpRequest = runtime.toHttpRequest(request);
 		const report =
 			onError &&
-			((error: unknown) =>
-				onError(error, {
+			((error: unknown) => {
+				const reported: unknown = onError(error, {
 					request: httpRequest,
 					route: match?.route.implementation.route as ResolvedRoute | undefined,
-				}));
+				});
+				// Nothing awaits it, so a rejection would end the Node process.
+				if (isThenable(reported)) reported.then(undefined, () => {});
+			});
 		try {
 			if (!match) throw new RouteNotFound();
 			const { route, params } = match;

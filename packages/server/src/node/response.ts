@@ -9,23 +9,17 @@ import { pipeline } from "node:stream/promises";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import type { RouteResult } from "../pipeline/executeRoute.ts";
 import { addHeaders, eventStreamType } from "../pipeline/response.ts";
-import { frameSseStream, type ReportError } from "../pipeline/sse.ts";
+import {
+	frameSseStream,
+	reportStreamError,
+	type ReportError,
+} from "../pipeline/sse.ts";
 
-const writeStream = async (
+const pipeStream = async (
 	response: ServerResponse,
-	status: number,
-	headers: OutgoingHttpHeaders,
 	stream: AsyncIterable<unknown>,
-	report?: ReportError,
+	report: ReportError | undefined,
 ) => {
-	response.writeHead(status, headers);
-	// A stream may not send for a while, so the client receives the headers first.
-	response.flushHeaders();
-	if (response.req.method === "HEAD") {
-		if (stream instanceof ReadableStream) stream.cancel().catch(() => {});
-		response.end();
-		return;
-	}
 	try {
 		// With a web stream, `pipeline()` only notices that the client left at the
 		// next chunk. It destroys a Node stream at once, which cancels the web stream.
@@ -37,9 +31,36 @@ const writeStream = async (
 		);
 	} catch (error) {
 		// The response is closed, either since the stream failed or the client left.
-		const { code } = error as NodeJS.ErrnoException;
-		if (code !== "ERR_STREAM_PREMATURE_CLOSE") report?.(error);
+		// A stream that fails because the client left gives both errors.
+		const errors: unknown[] =
+			error instanceof AggregateError ? error.errors : [error];
+		for (const cause of errors) {
+			const { code } = cause as NodeJS.ErrnoException;
+			if (code !== "ERR_STREAM_PREMATURE_CLOSE") {
+				reportStreamError(cause, report);
+			}
+		}
 	}
+};
+
+// Not async, so headers that Node rejects throw before the response starts.
+const writeStream = (
+	response: ServerResponse,
+	status: number,
+	headers: OutgoingHttpHeaders,
+	stream: AsyncIterable<unknown>,
+	report?: ReportError,
+): void | Promise<void> => {
+	response.writeHead(status, headers);
+	// A stream may not send for a while, so the client receives the headers first.
+	response.flushHeaders();
+	// The client may have left while the handler ran.
+	if (response.req.method === "HEAD" || response.destroyed) {
+		if (stream instanceof ReadableStream) stream.cancel().catch(() => {});
+		response.end();
+		return;
+	}
+	return pipeStream(response, stream, report);
 };
 
 // Sends each body as a Fetch `Response` would.

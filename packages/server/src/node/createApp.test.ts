@@ -142,6 +142,41 @@ describe.skipIf("Bun" in globalThis)("Node createApp", () => {
 		});
 	});
 
+	it("cancels a stream returned after the client left, without reporting it", async () => {
+		let isCancelled = false;
+		const routes = {
+			late: route.get("/late").handler(async ({ context }) => {
+				await (context as { left: Promise<void> }).left;
+				return new ReadableStream({
+					cancel: () => {
+						isCancelled = true;
+					},
+				});
+			}),
+		};
+		const onError = vi.fn();
+		const controller = new AbortController();
+		const app = createApp(routes, {
+			onError,
+			context: (_request, left: Promise<void>) => ({ left }),
+		});
+		await serve(
+			(request, response) => {
+				const left = new Promise<void>((resolve) =>
+					response.once("close", resolve),
+				);
+				void app(request, response, left);
+				controller.abort();
+			},
+			async (url) => {
+				const { signal } = controller;
+				await expect(fetch(`${url}/late`, { signal })).rejects.toThrow();
+				await vi.waitFor(() => expect(isCancelled).toBe(true));
+			},
+		);
+		expect(onError).not.toHaveBeenCalled();
+	});
+
 	it("gives routes the parts of a request that Fetch has", async () => {
 		const echo = route.get("/echo").handler(({ request }) => {
 			const { method, url, headers } = request;

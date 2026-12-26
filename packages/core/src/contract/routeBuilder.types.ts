@@ -73,10 +73,10 @@ type UnavailableReason<
 			: TMethod extends "useBeforeValidation"
 				? "Add middleware that runs before validation before .use(), as it runs."
 				: TMethod extends "body"
-					? "GET routes cannot define a body."
+					? "GET, HEAD and OPTIONS routes cannot define a body."
 					: "post" extends TState["omit"]
 						? "The route already has a method."
-						: "GET routes cannot define a body.";
+						: "GET, HEAD and OPTIONS routes cannot define a body.";
 
 // Gives packages that extend the builder their own type back.
 export interface BuilderKind {
@@ -162,8 +162,8 @@ export type WithPrefix<
 >;
 
 // GET, HEAD and OPTIONS routes cannot define a body, so they and `body` exclude
-// each other. A
-// method path includes the prefix, so no prefix can be added after it.
+// each other. A method path includes the prefix, so no prefix can be added after
+// it.
 export type WithHttpMethod<
 	TState extends BuilderState,
 	TMethod extends HttpMethod,

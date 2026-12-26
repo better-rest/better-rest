@@ -20,7 +20,6 @@ import { tools } from "./tools.ts";
 
 const mcp = createMcpHandler(({ requestInfo }) => {
 	const server = new McpServer({ name: "blog", version: "1.0.0" });
-	const context = { headers: new Headers(requestInfo?.headers) };
 	for (const { definition, call } of tools) {
 		const { name, inputSchema, outputSchema, ...config } = definition;
 		server.registerTool(
@@ -30,15 +29,13 @@ const mcp = createMcpHandler(({ requestInfo }) => {
 				inputSchema: fromJsonSchema<Record<string, unknown>>(inputSchema),
 				...(outputSchema && { outputSchema: fromJsonSchema(outputSchema) }),
 			},
-			(args) => call(args, { context }),
+			(args) => call(args, { request: requestInfo }),
 		);
 	}
 	return server;
 });
 
-const app = createApp(router, {
-	context: (request) => ({ headers: request.headers }),
-});
+const app = createApp(router);
 
 export default {
 	fetch: (request: Request) =>
@@ -48,8 +45,8 @@ export default {
 };
 ```
 
-The MCP handler is served next to the app, so the app's interceptors and
-middleware don't run for the MCP request itself. Each tool call still runs its
+The MCP handler is served next to the app, so no middleware
+runs for the MCP request itself. Each tool call still runs its
 route's middleware.
 
 A tool result is already an MCP `CallToolResult`, so images, audio and files
@@ -57,8 +54,8 @@ reach the client as MCP content.
 
 ## Authentication
 
-The example passes the MCP request's headers as context, so the middleware
-that reads `authorization` over HTTP reads it from the MCP request.
+The example passes the MCP request to each tool call, so the middleware that
+reads `authorization` over HTTP reads it from the MCP request.
 
 Middleware rejects calls that the caller isn't allowed to make. To also hide
 those tools from the caller's tool list, filter them while registering. Here,

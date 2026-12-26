@@ -6,21 +6,21 @@ import { once } from "node:events";
 import { mkdirSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { fetchStacks } from "./interceptors.ts";
 
 const base = "http://127.0.0.1:3737";
 const json = ["-H", "content-type: application/json"];
-type Case = { args: string[]; status?: "4xx"; stack?: string; context?: true };
-// Cases expect 2xx responses unless they set `status`, run without
-// interceptors unless they set a `stack` from interceptors.ts, and serve a
-// context function only when they set `context`.
+type Case = { args: string[]; status?: "4xx"; context?: true };
+// Cases expect 2xx responses unless they set `status`, and serve
+// a context function only when they set it.
 const allCases: Record<string, Case> = {
 	text: { args: [`${base}/`] },
 	"params + query": { args: [`${base}/id/1?name=bun`] },
 	"json body": {
 		args: ["-m", "POST", ...json, "-b", '{"hello":"world"}', `${base}/json`],
 	},
+	"handler only": { args: [`${base}/ready`] },
 	middleware: { args: [`${base}/middleware`] },
+	"middleware before validation": { args: [`${base}/middleware/before`] },
 	"context function": { args: [`${base}/context`], context: true },
 	validated: {
 		args: [
@@ -35,6 +35,10 @@ const allCases: Record<string, Case> = {
 		],
 	},
 	error: { args: [`${base}/posts/1`], status: "4xx" },
+	stream: { args: [`${base}/stream`] },
+	"header in middleware": {
+		args: ["-H", "authorization: Bearer token", `${base}/auth`],
+	},
 	"variant / text + header": { args: [`${base}/text/header`] },
 	"variant / text + cookies": { args: [`${base}/text/cookies`] },
 	"variant / text empty": { args: [`${base}/text/empty`] },
@@ -49,12 +53,6 @@ const allCases: Record<string, Case> = {
 	},
 	"variant / encoded query": { args: [`${base}/id/1?name=bun%20js`] },
 	"variant / named events": { args: [`${base}/stream/named`] },
-	...Object.fromEntries(
-		Object.keys(fetchStacks).flatMap((stack) => [
-			[`ready / ${stack}`, { args: [`${base}/ready`], stack }],
-			[`stream / ${stack}`, { args: [`${base}/stream`], stack }],
-		]),
-	),
 };
 // Arguments select the cases whose name includes any of them, such as
 // `pnpm bench:http query middleware`.
@@ -70,14 +68,13 @@ if (Object.keys(cases).length === 0)
 
 const entry = (name: string) =>
 	fileURLToPath(new URL(`./${name}`, import.meta.url));
-// `BENCH_RUNTIME` selects how the routes are served: with createApp on Bun's
-// native router, or with `@better-rest/server/node` on Node or on Bun.
+// `BENCH_RUNTIME` selects how the app is served: on Bun's native router, or on
+// Node with `@better-rest/server/node`.
 // `BENCH_SERVER` runs an executable built from http.ts instead, such as with
 // `bun compile`.
 const servers: Record<string, string[]> = {
 	bun: ["bun", entry("http.ts")],
 	node: ["node", entry("node.ts")],
-	"bun-node": ["bun", entry("node.ts")],
 };
 if (!process.env.BENCH_SERVER && !servers[process.env.BENCH_RUNTIME ?? "bun"])
 	throw new Error(
@@ -100,7 +97,7 @@ const profileArgs = (name: string) => {
 	];
 };
 
-const startServer = async (name: string, { stack = "none", context }: Case) => {
+const startServer = async (name: string, { context }: Case) => {
 	// A server left running would answer in place of the new one.
 	if (await fetch(base).catch(() => undefined))
 		throw new Error(`${base} is already in use.`);
@@ -112,7 +109,6 @@ const startServer = async (name: string, { stack = "none", context }: Case) => {
 			...process.env,
 			PORT: "3737",
 			NODE_ENV: "production",
-			BENCH_STACK: stack,
 			BENCH_CONTEXT: context ? "1" : "",
 		},
 		stdio: ["ignore", "inherit", "inherit"],

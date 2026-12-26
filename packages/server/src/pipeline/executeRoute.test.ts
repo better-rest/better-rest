@@ -2,8 +2,7 @@ import { noBody, routeError, sse, type } from "@better-rest/core";
 import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import { route } from "../builder/routeBuilder.ts";
 import type { RuntimeImplementationTree } from "../routing/match.ts";
-import { createRouteHandlers } from "../fetch/createRouteHandlers.ts";
-import { createApp, type CreateAppOptions } from "../fetch/createApp.ts";
+import { createApp, type CreateAppOptions } from "../app/createApp.ts";
 import { respond } from "./respond.ts";
 import { sseEvent } from "./sse.ts";
 
@@ -40,6 +39,68 @@ describe("route pipeline", () => {
 			context: { count: 0 },
 		});
 		expect(await response.json()).toEqual({ count: 2, step: "outer" });
+	});
+
+	it("runs middleware before validation first, wherever the schemas are, and validates once", async () => {
+		const calls: string[] = [];
+		const validate = vi.fn((value: { page: string }) => {
+			calls.push("validate");
+			return value;
+		});
+		const implementation = route
+			.get("/")
+			.query(type(validate))
+			.useBeforeValidation(async ({ next, ...rest }) => {
+				calls.push("before");
+				expect(rest).not.toHaveProperty("query");
+				await next({ context: { step: 1 } });
+				return next({ context: { step: 2 } });
+			})
+			.use(({ context, query, next }) => {
+				calls.push(`use ${context.step} ${query.page}`);
+				return next();
+			})
+			.handler(({ context }) => context.step);
+		const response = await createApp({ route: implementation }).fetch(
+			new Request("http://localhost/?page=1"),
+		);
+		expect(await response.json()).toBe(2);
+		expect(calls).toEqual(["before", "validate", "use 1 1", "use 2 1"]);
+	});
+
+	it("rejects in middleware before validation without reading the body", async () => {
+		const implementation = route
+			.post("/")
+			.body(rejected)
+			.error("UNAUTHORIZED", { status: 401 })
+			.useBeforeValidation(({ errors }) => {
+				throw errors.UNAUTHORIZED();
+			})
+			.handler(() => "ok");
+		const request = new Request("http://localhost/", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: "{}",
+		});
+		const response = await createApp({ route: implementation }).fetch(request);
+		expect(response.status).toBe(401);
+		expect(request.bodyUsed).toBe(false);
+	});
+
+	it("passes validation errors to middleware before validation", async () => {
+		const implementation = route
+			.post("/")
+			.body(rejected)
+			.error("INVALID", { status: 422 })
+			.useBeforeValidation(async ({ errors, next }) => {
+				try {
+					return await next();
+				} catch (cause) {
+					throw errors.INVALID({ cause });
+				}
+			})
+			.handler(() => "ok");
+		expect((await send(implementation, { method: "POST" })).status).toBe(422);
 	});
 
 	it("collects query arrays with or without brackets when the schema's JSON Schema has them", async () => {
@@ -174,7 +235,7 @@ describe("route pipeline", () => {
 		]);
 	});
 
-	it("sends transformed defined bodies and headers unless response validation is disabled, and every header without a headers schema", async () => {
+	it("sends transformed defined bodies and headers unless response validation is disabled, and headers without a schema as they are", async () => {
 		const implementation = route
 			.get("/")
 			.response(
@@ -198,8 +259,8 @@ describe("route pipeline", () => {
 			expect(response.headers.get("count")).toBe(count);
 			expect(await response.json()).toBe(body);
 		}
-		// The headers schema's output is sent, without the headers it strips.
-		expect((await send(implementation)).headers.get("x-undeclared")).toBeNull();
+		// Headers the schema leaves out are sent too, such as those of middleware.
+		expect((await send(implementation)).headers.get("x-undeclared")).toBe("1");
 
 		// Without a headers schema, the handler's and middleware's headers are sent.
 		const withoutSchema = route
@@ -420,12 +481,10 @@ describe("route pipeline", () => {
 	it.each([199, 300])(
 		"rejects the inferred status %s outside 2xx",
 		async (status) => {
-			const [compiled] = createRouteHandlers({
-				route: route.get("/").handler(() => respond(undefined, { status })),
-			});
-			await expect(
-				compiled!.handle(new Request("http://localhost/")),
-			).rejects.toThrow();
+			const response = await send(
+				route.get("/").handler(() => respond(undefined, { status })),
+			);
+			expect(response.status).toBe(500);
 		},
 	);
 
@@ -444,17 +503,5 @@ describe("route pipeline", () => {
 		);
 		expect(await problem.json()).toEqual({ title: "Missing" });
 		expect((await sendAs("text/csv")).status).toBe(500);
-	});
-
-	it("rejects with ordinary handler errors", async () => {
-		const error = new Error("handler failed");
-		const [compiled] = createRouteHandlers({
-			route: route.get("/").handler((): string => {
-				throw error;
-			}),
-		});
-		await expect(
-			compiled!.handle(new Request("http://localhost/")),
-		).rejects.toBe(error);
 	});
 });

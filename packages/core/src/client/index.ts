@@ -19,9 +19,3 @@ export {
 	type InferClientStreamData,
 } from "./response.ts";
 export { safe, type ClientPromise, type SafeResult } from "./safe.ts";
-export {
-	clientInterceptor,
-	type ClientInterceptor,
-	type CalledRoute,
-	type InterceptedRoute,
-} from "./interceptor.ts";

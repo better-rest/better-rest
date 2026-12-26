@@ -12,6 +12,10 @@ describe("route tool types", () => {
 		// @ts-expect-error the routes require `context`
 		void tools[0]!.call({});
 		void tools[0]!.call({}, { context: { user: "ada" } });
+		void tools[0]!.call(
+			{},
+			{ context: { user: "ada" }, request: new Request("http://localhost") },
+		);
 	});
 
 	it("makes options optional when the routes require no context", () => {

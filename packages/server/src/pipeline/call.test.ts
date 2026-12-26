@@ -98,6 +98,20 @@ describe("call", () => {
 		await expect(call(implementation, { body: { id: 1 } })).rejects.toBe(gone);
 	});
 
+	it("passes the request it's given, or one without headers", async () => {
+		const implementation = route
+			.get("/me")
+			.useBeforeValidation(({ request, next }) =>
+				next({ context: { user: request.headers.get("authorization") } }),
+			)
+			.handler(({ context }) => context.user);
+		const request = new Request("http://localhost/", {
+			headers: { authorization: "Ada" },
+		});
+		expect((await call(implementation, { request })).body).toBe("Ada");
+		expect((await call(implementation)).body).toBeNull();
+	});
+
 	it("receives an omitted query and headers as empty objects, as over HTTP", async () => {
 		const implementation = route
 			.get("/items")

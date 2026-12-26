@@ -25,8 +25,8 @@ validation, responses, typed errors, and a client that knows all of them.
 - **Type-safe on both sides.** A call must match the route's request, and a
   handler must return a response the route defines, if it defines any. Serving
   routes without the context they need is a type error too.
-- **Fits what you have.** Serve routes with `createApp`, or from Hono, Express
-  or Fastify. It works with the runtime's own `Request` and `Response`, and has
+- **Fits what you have.** Serve routes with `createApp`, or from Hono, Next.js
+  or Express. It works with the runtime's own `Request` and `Response`, and has
   no server abstraction of its own.
 - **Small.** The packages have no dependencies beyond each other, and the client,
   OpenAPI and agent tools stay out of a server's bundle unless you import them.
@@ -92,12 +92,9 @@ They weren't enough for me, for three reasons:
   `client.posts.$get()`. [TanStack Query](/docs/client/tanstack-query) options come
   from the same tree, while for Hono and Elysia they come from community packages.
 - **Living in another framework.** Hono and Elysia can run inside one that passes
-  them the request, but as a whole app: the framework sees one catch-all route.
-  better-rest can be served that way too, or
-  [route by route](/docs/server/framework-integration#route-handlers). The
-  framework's own router then matches each route, its middleware can apply to only
-  some of them, and it passes in values such as the user. On Node, routes take
-  Express's or Fastify's own request, and a body that it already parsed.
+  them a Fetch `Request`. better-rest also takes
+  [Express's own request](/docs/server/framework-integration#express), a body that
+  it already parsed, and typed values such as the user.
 
 Hono 5 comes closer to the first one. Its `defineHandler()` keeps a handler's
 validation, middleware and response schema together, typed in any file. The method,

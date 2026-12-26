@@ -93,9 +93,9 @@ queryClient.setQueryData(
 ```
 
 - A key holds the route's path in the tree, then the request, including its
-  headers. Set headers that change on every request, such as a trace ID, in an
-  [interceptor](/docs/client/fetch-client#interceptors) to keep them out of the
-  key.
+  headers. Set headers that change on every request, such as a trace ID, in the
+  client's [`headers`](/docs/client/fetch-client#client-options) to keep them out of
+  the key.
 - Called without a request, these return a key that matches every query of
   that kind for the route.
 - Pass `queryKey` in the options to use your own key instead.

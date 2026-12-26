@@ -28,8 +28,7 @@ server code.
 A [client](/docs/client/fetch-client#custom-fetch) whose `fetch` is the app's
 runs the whole app in the same process.
 
-- The app's [interceptors](/docs/server/interceptors) run, and bodies are
-  encoded and decoded, so a result is what the browser receives.
+- Bodies are encoded and decoded, so a result is what the browser receives.
 - There's no network, but each call still creates a `Request` and a
   `Response`.
 
@@ -41,8 +40,9 @@ the browser calls the same route over the API. When server code uses what the
 API serves, calling the route uses the route's checks, such as authorization,
 so it and the API can't drift apart.
 
-- The caller provides the route's initial context, such as the request's
-  headers, as `context`, which the app would otherwise provide.
-- The app's interceptors don't run.
+- The caller provides the route's initial context as `context`, which the app
+  would otherwise provide.
+- Pass the `request` being served when middleware reads its headers, such as for
+  authentication.
 - Nothing is encoded, so a `Date` stays a `Date`. A framework that sends the
   data to the browser serializes it its own way.

@@ -1,6 +1,6 @@
 import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import { route } from "../builder/routeBuilder.ts";
-import { createRouteHandlers } from "../fetch/createRouteHandlers.ts";
+import { createApp } from "../app/createApp.ts";
 
 const schema = (
 	validate: StandardSchemaV1["~standard"]["validate"],
@@ -14,11 +14,11 @@ describe("static routes", () => {
 			.get("/invalid")
 			.response(schema(() => ({ issues: [{ message: "invalid" }] })))
 			.static({ id: 1 });
-		expect(() => createRouteHandlers({ invalid })).toThrow();
+		expect(() => createApp({ invalid })).toThrow();
 		const async = route
 			.get("/async")
 			.response(schema(async (value) => ({ value })))
 			.static({ id: 1 });
-		expect(() => createRouteHandlers({ async })).toThrow();
+		expect(() => createApp({ async })).toThrow();
 	});
 });

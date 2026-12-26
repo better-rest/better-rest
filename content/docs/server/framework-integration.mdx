@@ -1,30 +1,24 @@
 ---
 title: Framework Integration
-description: Serve routes from Express, Fastify, Next.js, Hono or another framework.
+description: Serve routes from Express, Next.js, Hono or another framework.
 ---
 
-There's no adapter per framework, only two kinds of request. Import from
-`@better-rest/server` for frameworks built on Fetch `Request`, such as Next.js,
-Astro and Hono, and from `@better-rest/server/node` for ones built on Node's
-`IncomingMessage`, such as Express and Fastify.
+There's no adapter per framework, only two kinds of request. Import `createApp`
+from `@better-rest/server` for frameworks built on Fetch `Request`, such as
+Next.js, Astro and Hono, and from `@better-rest/server/node` for ones built on
+Node's `IncomingMessage`, such as Express.
 
-Then choose who matches the requests:
+Then pass the app every request under one path, such as `/api`, and set the same
+path as `mountPath`.
 
-- **better-rest, under one path**: use a catch-all handler, or `createApp` in a
-  framework with file routes.
-- **The framework**: use route handlers, so its middleware can apply per route.
-
-## File Routes
-
-In a framework with file routes, export an [app](/docs/server/serving-routes) from
-a file that matches every path under `/api`:
+## Fetch Frameworks
 
 <Tabs>
 <Tab title="Next.js">
 
 ```ts app/api/[...path]/route.ts
 import { createApp } from "@better-rest/server";
-import { router } from "../../../router";
+import { router } from "./router.ts";
 
 const app = createApp(router, { mountPath: "/api" });
 
@@ -38,7 +32,7 @@ export const POST = app.fetch;
 ```ts src/pages/api/[...path].ts
 import type { APIRoute } from "astro";
 import { createApp } from "@better-rest/server";
-import { router } from "../../router";
+import { router } from "./router.ts";
 
 const app = createApp(router, { mountPath: "/api" });
 
@@ -47,181 +41,78 @@ export const ALL: APIRoute = ({ request }) => app.fetch(request);
 ```
 
 </Tab>
-</Tabs>
-
-The same works in other frameworks whose file routes receive a Fetch `Request`, such
-as SvelteKit and TanStack Start.
-
-In Next.js, export each method that the routes use. A request that reaches the app
-and matches no route gets `ROUTE_NOT_FOUND`.
-
-## Route Handlers
-
-`createRouteHandlers()` returns one handler per route, to register on the
-framework's router. Use it when the framework should see each route, such as
-to apply its middleware per route. It needs a router that you add routes to in
-code, so it doesn't fit file routes:
-
-<Tabs>
-<Tab title="Express">
-
-```ts server.ts
-import express from "express";
-import { createRouteHandlers } from "@better-rest/server/node";
-import { router } from "./router.ts";
-
-const app = express();
-
-for (const route of createRouteHandlers(router)) {
-	const method = route.method.toLowerCase() as
-		"get" | "post" | "put" | "patch" | "delete";
-	app[method](route.path, (req, res) => route.handle(req, res));
-}
-```
-
-</Tab>
 <Tab title="Hono">
 
 ```ts server.ts
 import { Hono } from "hono";
-import { createRouteHandlers } from "@better-rest/server";
+import { createApp } from "@better-rest/server";
 import { router } from "./router.ts";
 
-const app = new Hono();
+const api = createApp(router, { mountPath: "/api" });
 
-for (const route of createRouteHandlers(router)) {
-	app.on(route.method, route.path, (c) =>
-		route.handle(c.req.raw, { context: { user: c.var.user } }),
-	);
-}
+const app = new Hono();
+app.all("/api/*", (c) => api.fetch(c.req.raw));
+
+export default app;
 ```
 
 </Tab>
 </Tabs>
 
-```ts
-type RouteHandler = {
-	method: HttpMethod;
-	/** The full path, with params as `:name`. */
-	path: string;
-	/** On Node: `(req, res, options?) => void | Promise<void>`, writing to `res`. */
-	handle: (
-		request: Request,
-		options?: HandleOptions,
-	) => Response | Promise<Response>;
-	/** For `.static()` routes, the same response every time. */
-	staticResponse?: Response;
-};
-```
+The same works in other frameworks that pass a Fetch `Request`, such as SvelteKit
+and TanStack Start. In Next.js, export each method that the routes use.
 
-- Routes with static segments come first, so a router that matches in order,
-  such as Express's, matches `/posts/latest` before `/posts/:id`.
-- Paths use better-rest's syntax, so rewrite what the framework's router writes
-  differently, such as `:name` params.
-- The framework's router matches the request, so case, trailing slashes and
-  malformed URLs follow its rules.
-- The framework's router answers `HEAD`, `OPTIONS` and methods that no route
-  uses.
-
-## Catch-All Handler
-
-`createCatchAllHandler()` handles every request under one framework route. It
-passes the requests it doesn't match back to the framework, such as a request
-whose method no route at its path uses:
-
-<Tabs>
-<Tab title="Express">
+## Express
 
 ```ts server.ts
 import express from "express";
-import { createCatchAllHandler } from "@better-rest/server/node";
+import { createApp } from "@better-rest/server/node";
 import { router } from "./router.ts";
 
-const app = express();
-const handler = createCatchAllHandler(router);
+const api = createApp(router, { mountPath: "/api" });
 
-app.use("/api", (req, res, next) => {
-	handler(req, res, { mountPath: "/api" }).then(
-		({ matched }) => matched || next(),
-		next,
-	);
+const app = express();
+app.use("/api", (req, res) => api(req, res));
+app.listen(3000);
+```
+
+A body that a parser such as `express.json()` already read is taken from
+`req.body`, and still validated. Otherwise the app reads it.
+
+## Pass Values to Routes
+
+Pass what the framework's middleware found, such as the user, after the request,
+or after the response on Node. The `context` function receives it:
+
+<Tabs>
+<Tab title="Hono">
+
+```ts
+const api = createApp(router, {
+	mountPath: "/api",
+	context: (_request, user: User) => ({ user }),
 });
+
+app.all("/api/*", (c) => api.fetch(c.req.raw, c.var.user));
 ```
 
 </Tab>
-<Tab title="Hono">
+<Tab title="Express">
 
-```ts server.ts
-import { Hono } from "hono";
-import { createCatchAllHandler } from "@better-rest/server";
-import { router } from "./router.ts";
-
-const app = new Hono();
-const handler = createCatchAllHandler(router);
-
-app.all("/api/*", async (c) => {
-	const result = await handler(c.req.raw, {
-		mountPath: "/api",
-		context: { user: c.var.user },
-	});
-	return result.matched ? result.response : c.notFound();
+```ts
+const api = createApp(router, {
+	mountPath: "/api",
+	context: (_request, user: User) => ({ user }),
 });
+
+app.use("/api", (req, res) => api(req, res, req.user));
 ```
 
 </Tab>
 </Tabs>
 
-- Pass the full path the handler is mounted under as `mountPath`. On Node, the
-  handler reads the URL from `req.originalUrl`, which Express keeps.
-- The Fetch handler resolves to `{ matched: true, response }` or
-  `{ matched: false }`. The Node one writes to `res` and resolves to
-  `{ matched }`.
+## Errors
 
-## Handle Options
-
-Both kinds of handler take these options on each request:
-
-```ts
-type HandleOptions = {
-	/** The initial context the routes require, such as the framework's user. */
-	context?: TContext;
-	/** Only for the catch-all handler: the path it's mounted under. */
-	mountPath?: `/${string}`;
-	/**
-	 * Path params, for when the URL doesn't contain the route path, such as
-	 * after a rewrite. By default they're read from the framework, such as
-	 * `req.params`, or the URL.
-	 */
-	params?: Record<string, string>;
-	/**
-	 * A body the framework already parsed, such as with `express.json()`. It's
-	 * still validated.
-	 */
-	body?: unknown;
-};
-```
-
-:::warning
-A body can be read only once, so if a body parser such as `express.json()` runs
-first, the handler rejects. Either don't run the parser for these routes, and
-better-rest reads the body itself, or pass the parser's result as `body`.
-:::
-
-When you create them, both take the same `interceptors`, validation and `sse`
-options as [`createApp`](/docs/server/serving-routes#options).
-
-## Errors and Interceptors
-
-- [Route errors](/docs/errors) are sent as error responses.
-- Anything else thrown rejects `handle` or the catch-all handler, and the
-  framework's error handling takes over. An app made with `createApp`, such as in a
-  file route, sends it as `INTERNAL_SERVER_ERROR` instead.
-- Framework middleware sees only the error response. To log the errors
-  themselves, add [interceptors](/docs/server/interceptors), which run around
-  each matched route:
-
-```ts
-const handlers = createRouteHandlers(router, {
-	interceptors: [onError((error) => logger.error(error))],
-});
-```
+The app sends every error itself, so the framework's error handling doesn't see
+them, and a request under its path that matches no route gets `ROUTE_NOT_FOUND`.
+Log errors with [`onError`](/docs/errors#report-errors).

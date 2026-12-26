@@ -68,9 +68,7 @@ Context and middleware belong to the server, so add them to the
 route in it:
 
 ```ts
-const posts = implement(contract.posts)
-	.$context<{ headers: Headers }>()
-	.use(authenticate); // adds `user` to the context
+const posts = implement(contract.posts).useBeforeValidation(authenticate); // adds `user` to the context
 
 export const router = {
 	posts: {
@@ -83,8 +81,8 @@ export const router = {
 ```
 
 :::error[Reserved keys]
-`use` and `$context` can't be top-level keys of a contract tree passed to
-`implement()`. Using them is a type error.
+`use`, `useBeforeValidation` and `$context` can't be top-level keys of a contract
+tree passed to `implement()`. Using them is a type error.
 :::
 
 ## Call It

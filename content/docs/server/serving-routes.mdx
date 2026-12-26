@@ -5,20 +5,15 @@ description: Serve routes with any framework or none, on Fetch runtimes or Node.
 
 Routes are the same however you serve them, so you can switch later:
 
-- **Without a framework**: `createApp` serves the routes. Write CORS, body
-  limits, rate limiting and other app-wide needs as
-  [interceptors](/docs/server/interceptors#recipes).
-- **From a framework** such as Express or Next.js, whose middleware applies too:
-  - A [catch-all handler](/docs/server/framework-integration#catch-all-handler)
-    serves the requests under one of its routes, such as `/api/*`.
-  - [Route handlers](/docs/server/framework-integration#route-handlers)
-    register each route on the framework's router, so its middleware can
-    apply per route.
-  - A [file route](/docs/server/framework-integration#file-routes) exports an
-    app made with `createApp`.
+- **Without a framework**: `createApp` serves the routes. App-wide needs, such as
+  CORS and rate limits, are [middleware](/docs/middleware-and-context#recipes) on
+  the builder that the routes share.
+- **From a framework** such as Express or Next.js: the same app
+  [serves the requests](/docs/server/framework-integration) under one of its
+  paths, such as `/api/*`, after the framework's own middleware.
 
-Start with `createApp` for a new API. Serve from a framework when you already have
-an app in it, or need its middleware. Not every framework is
+Start without a framework for a new API. Serve from one when you already have an
+app in it, or need its middleware. Not every framework is
 [a good fit](/docs/design/scope#framework-or-library).
 
 Use a better-rest route when something uses what it declares, such as a typed
@@ -54,7 +49,8 @@ createServer(createApp(router)).listen(3000);
 
 - [Route errors](/docs/errors) are sent as error responses, and anything else thrown
   as `INTERNAL_SERVER_ERROR`.
-- Requests that match no route get `ROUTE_NOT_FOUND`.
+- Requests that match no route get `ROUTE_NOT_FOUND`. Middleware belongs to
+  routes, so none runs for them.
 - On Node, an error after the response started, such as in a failing stream,
   closes the response instead.
 
@@ -78,13 +74,14 @@ Bun.serve({
 });
 ```
 
-Bun answers the routes added next to `app.routes` itself, so the app's
-interceptors and middleware don't run for them.
+Bun answers the routes added next to `app.routes` itself, so no
+middleware runs for them.
 
 ### Node
 
 `createApp` from `@better-rest/server/node` returns a request listener for
-`http.createServer()` or `https.createServer()`.
+`http.createServer()` or `https.createServer()`. It uses Node's request and
+response directly, without converting them to Fetch ones.
 
 ## Options
 
@@ -102,14 +99,24 @@ type CreateAppOptions = {
 	context?:
 		| TContext
 		| ((request: Request, ...args: TArgs) => TContext | Promise<TContext>);
-	/** Functions that run around every request. */
-	interceptors?: readonly Interceptor[];
+	/**
+	 * Called with each error, such as for logging. It can't change the response,
+	 * and async work in it isn't awaited.
+	 */
+	onError?: (error: unknown, info: ErrorInfo) => void;
 	/** Skips request validation. The types stay as if the schemas ran. */
 	disableRequestValidation?: boolean;
 	/** Skips response validation. The types stay as if the schemas ran. */
 	disableResponseValidation?: boolean;
 	/** Options of event streams. */
 	sse?: SseOptions;
+};
+
+type ErrorInfo = {
+	/** The request as it was sent. */
+	request: HttpRequest;
+	/** The route's definition, or `undefined` when none matches. */
+	route: ResolvedRoute | undefined;
 };
 ```
 
@@ -134,10 +141,11 @@ export default createApp(router, {
   doesn't match `/posts`.
 - A request whose method has no route at its path gets `ROUTE_NOT_FOUND`, not
   `405 Method Not Allowed`.
-- A `HEAD` request is answered by the `GET` route, without the body.
-- An `OPTIONS` request matches no route, so it gets `ROUTE_NOT_FOUND` unless an
-  interceptor answers it, as the [CORS recipe](/docs/server/interceptors#cors)
-  does.
+- A wildcard such as `/files/*` matches last, after static segments and params.
+- A `HEAD` request is answered by the `GET` route, without the body, unless the
+  path has a `.head()` route.
+- An `OPTIONS` request needs an `.options()` route, as in the
+  [CORS recipe](/docs/middleware-and-context#cors).
 
 `mountPath` is removed before matching, and isn't part of the routes. Put a
 path that clients and OpenAPI should see on every route, such as `/v1`, in the

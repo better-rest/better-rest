@@ -53,7 +53,7 @@ describe("implement types", () => {
 
 	it("passes handler fields and transformed requests through middleware", () => {
 		implementation
-			.use(({ context, next }) => {
+			.useBeforeValidation(({ context, next }) => {
 				expectTypeOf(context.requestId).toEqualTypeOf<string>();
 				return next({ context: { tenant: "t" } });
 			})
@@ -124,5 +124,8 @@ describe("implement types", () => {
 		const tree = implement(api).use(({ next }) => next());
 		// @ts-expect-error The tree runs middleware.
 		tree.health.static({ ok: true });
+		const before = implement(api).useBeforeValidation(({ next }) => next());
+		// @ts-expect-error The tree runs middleware.
+		before.health.static({ ok: true });
 	});
 });

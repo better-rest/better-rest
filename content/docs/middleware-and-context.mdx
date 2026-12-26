@@ -12,31 +12,25 @@ values to the handler through `context`.
 ## Add Middleware
 
 ```ts
-const profile = route
-	.$context<{ headers: Headers }>()
-	.get("/profile")
-	.error("UNAUTHORIZED", { status: 401 })
-	.use(async ({ next }) => {
+const list = route
+	.get("/posts")
+	.query(z.object({ author: z.string().optional() }))
+	.use(async ({ query, next }) => {
 		const started = performance.now();
 		try {
 			return await next();
 		} finally {
-			console.log(performance.now() - started);
+			console.log(query.author, performance.now() - started);
 		}
 	})
-	.use(async ({ context, errors, next }) => {
-		const user = await authenticate(context.headers.get("authorization"));
-		if (!user) throw errors.UNAUTHORIZED();
-		return next({ context: { user } });
-	})
-	.handler(({ context }) => context.user);
+	.handler(({ query }) => findPosts(query.author));
 ```
 
 - Middleware runs after the request is validated, in the order it's added.
 - `next()` runs the rest of the chain and returns its response. Calling it
   again runs the rest again, such as to retry.
 - Return the response from `next()`, or `respond()` to answer without running
-  the handler. Returning anything else is a type error.
+  the handler.
 - Middleware sees the types of the request schemas and errors defined before
   its `.use()`.
 - Errors thrown later in the chain come out of `next()`, so `try`/`finally`
@@ -47,41 +41,70 @@ A streamed body is sent after the chain returns, so code after `next()` runs
 before a stream finishes.
 :::
 
-## Middleware or Interceptor
+## Before Validation
 
-Both wrap a request, at different points:
+Add middleware with `.useBeforeValidation()` when it should run before the
+request is read, such as authentication. A caller who isn't signed in then gets
+a `401`, even when their request is also invalid:
 
-|          | Middleware                              | [Interceptor](/docs/server/interceptors)  |
-| -------- | --------------------------------------- | ----------------------------------------- |
-| Runs for | the routes it's added to                | every request, unmatched ones included    |
-| Runs     | after the request is validated          | before the request is validated           |
-| Receives | the handler's arguments, typed          | the Fetch `Request` and the matched route |
-| Can      | add `context`, throw the route's errors | answer early, change the response         |
-| Suits    | auth, transactions, anything typed      | CORS, logging, rate limits                |
+```ts
+const authenticated = route
+	.error("UNAUTHORIZED", { status: 401 })
+	.useBeforeValidation(async ({ request, errors, next }) => {
+		const user = await authenticate(request.headers.get("authorization"));
+		if (!user) throw errors.UNAUTHORIZED();
+		return next({ context: { user } });
+	});
 
-An invalid request gets a `400` even when middleware would have thrown a more
-fitting error, since validation comes first. An interceptor can throw it
-earlier, but runs before `context` is created.
+const create = authenticated
+	.post("/posts")
+	.body(z.object({ title: z.string(), body: z.string() }))
+	.handler(({ body, context }) => createPost(body, context.user));
+```
+
+It receives what other middleware does, except `params`, `query`, `headers` and
+`body`. Add it before any `.use()`. It runs before validation wherever the
+schemas are defined.
+
+## Request
+
+Middleware and handlers receive the `request` as it was sent:
+
+```ts
+type HttpRequest = {
+	method: string;
+	url: string;
+	/** The headers as they were sent, before validation. Also iterable. */
+	headers: Pick<Headers, "get" | "has">;
+};
+```
+
+It's the same on every runtime. For anything else, such as the client's address
+or an abort signal, pass the runtime's own request through
+`context`.
 
 ## Context
 
 `context` holds two kinds of values:
 
 - **Initial context**: values the server provides for every request, such as a
-  database client or the native request. Declare them with `$context<T>()`.
+  database client or the runtime's own request. Declare them with
+  `$context<T>()`.
 - **Injected context**: values middleware adds with `next({ context })`,
   typed for everything after it.
 
 ```ts
-const base = route.$context<{ db: Db; headers: Headers }>();
+const base = route.$context<{ db: Db }>();
 
-const withSession = base.use(async ({ context, next }) => {
-	const user = await findSession(
-		context.db,
-		context.headers.get("authorization"),
-	);
-	return next({ context: { user } }); // user: User | undefined
-});
+const withSession = base.useBeforeValidation(
+	async ({ context, request, next }) => {
+		const user = await findSession(
+			context.db,
+			request.headers.get("authorization"),
+		);
+		return next({ context: { user } }); // user: User | undefined
+	},
+);
 
 const profile = withSession
 	.get("/profile")
@@ -92,14 +115,17 @@ The server provides initial context through its `context` option, either as an
 object or as a function of the request:
 
 ```ts
+createApp(router, { context: { db } });
+
 createApp(router, {
-	context: async (request) => ({ db, headers: request.headers }),
+	context: (request) => ({ db, signal: request.signal }),
 });
 ```
 
 - The option is required, and type-checked, when any route declares initial
   context.
-- [Framework handlers](/docs/server/framework-integration) take it per request.
+- In a [framework](/docs/server/framework-integration#pass-values-to-routes), the
+  function also receives what you pass after the request.
 
 To require the same initial context on every route, augment `DefaultContext`:
 
@@ -222,3 +248,108 @@ declare module "@better-rest/server" {
 	}
 }
 ```
+
+## Recipes
+
+These recipes show where the code goes. They're simplified, not complete
+solutions.
+
+### CORS
+
+Browsers ask for permission with a
+[preflight](https://developer.mozilla.org/en-US/docs/Glossary/Preflight_request)
+`OPTIONS` request before some calls from another origin. A
+[wildcard route](/docs/route-builder#method-and-path) answers those, and
+middleware adds the header to the other responses:
+
+```ts
+import { InternalServerError, route, RouteError } from "@better-rest/server";
+
+const allowOrigin = {
+	"access-control-allow-origin": "https://app.example.com",
+};
+
+export const base = route.useBeforeValidation(async ({ next }) => {
+	try {
+		const response = await next();
+		return { ...response, headers: { ...response.headers, ...allowOrigin } };
+	} catch (error) {
+		// Browsers hide an error response that lacks the header.
+		const sent =
+			error instanceof RouteError
+				? error
+				: new InternalServerError({ cause: error });
+		Object.assign(sent.headers, allowOrigin);
+		throw sent;
+	}
+});
+
+export const preflight = base.options("/*").handler(({ respond }) =>
+	respond(undefined, {
+		status: 204,
+		headers: {
+			"access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE",
+			"access-control-allow-headers": "authorization, content-type",
+		},
+	}),
+);
+```
+
+Build every route from `base`, and add `preflight` only where you serve the app,
+since clients and OpenAPI don't need it:
+
+```ts
+export default createApp({ ...router, preflight });
+```
+
+A request that matches no route, or a response that fails validation, gets an error
+without the header.
+
+### Rate Limit
+
+```ts
+import { route, routeError } from "@better-rest/server";
+
+const TooManyRequests = routeError("TOO_MANY_REQUESTS", { status: 429 });
+
+const counts = new Map<string, number>();
+setInterval(() => counts.clear(), 60_000);
+
+export const base = route.useBeforeValidation(({ request, next }) => {
+	const client = request.headers.get("x-forwarded-for") ?? "";
+	const count = (counts.get(client) ?? 0) + 1;
+	counts.set(client, count);
+	if (count > 100) throw new TooManyRequests();
+	return next();
+});
+```
+
+`x-forwarded-for` holds the client's address when a proxy in front of the
+server sets it. The counts are in one process's memory, so for several instances,
+use a rate limiting library with a shared store.
+
+### Body Size Limit
+
+A body is read into memory before the handler runs. If neither the runtime nor a
+framework limits its size, check the declared length, and refuse bodies that
+don't declare one:
+
+```ts
+import { route, routeError } from "@better-rest/server";
+
+const LengthRequired = routeError("LENGTH_REQUIRED", { status: 411 });
+const PayloadTooLarge = routeError("PAYLOAD_TOO_LARGE", { status: 413 });
+
+export const base = route.useBeforeValidation(({ request, next }) => {
+	const length = request.headers.get("content-length");
+	// Only requests with a content type have their body read.
+	if (length === null && request.headers.has("content-type")) {
+		throw new LengthRequired();
+	}
+	if (Number(length) > 1_048_576) throw new PayloadTooLarge();
+	return next();
+});
+```
+
+Browsers declare the length of JSON, forms and files. Clients and proxies that
+stream a body, with `transfer-encoding: chunked`, don't.

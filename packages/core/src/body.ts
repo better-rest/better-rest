@@ -1,4 +1,4 @@
-// Values Fetch and Node send as they are. Only servers send async iterables.
+// Values Fetch sends as they are. Only servers send async iterables.
 export type BodyValue =
 	| string
 	| ArrayBuffer

@@ -1,46 +1,25 @@
-import type { MaybePromise } from "@better-rest/core/utils";
+import {
+	encodeBody,
+	isAsyncIterable,
+	type BodyValue,
+} from "@better-rest/core/body";
 import type { OutgoingHttpHeaders, ServerResponse } from "node:http";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import type { RouteResult } from "../pipeline/executeRoute.ts";
-import { cancelBody, toHeadResponse } from "../pipeline/headResponse.ts";
-import { fromFetchResponse } from "../pipeline/rawResponse.ts";
+import { addHeaders, eventStreamType } from "../pipeline/response.ts";
 import {
-	serializeResult,
-	type SerializedHttpResponse,
-} from "../pipeline/serializeResponse.ts";
+	frameSseStream,
+	reportStreamError,
+	type ReportError,
+} from "../pipeline/sse.ts";
 
-// Sends each body as a Fetch `Response` would. The content type is already in
-// the headers, except for `FormData`, whose multipart boundary Fetch generates.
-
-const toBytes = (body: ArrayBuffer | ArrayBufferView): Uint8Array =>
-	ArrayBuffer.isView(body)
-		? Buffer.from(body.buffer, body.byteOffset, body.byteLength)
-		: Buffer.from(body);
-
-const writeBytes = (
+const pipeStream = async (
 	response: ServerResponse,
-	status: number,
-	headers: OutgoingHttpHeaders,
-	bytes: string | Uint8Array,
-) => {
-	headers["content-length"] =
-		typeof bytes === "string" ? Buffer.byteLength(bytes) : bytes.byteLength;
-	response.writeHead(status, headers);
-	response.end(bytes);
-};
-
-const writeStream = async (
-	response: ServerResponse,
-	status: number,
-	headers: OutgoingHttpHeaders,
 	stream: AsyncIterable<unknown>,
+	report: ReportError | undefined,
 ) => {
-	response.writeHead(status, headers);
-	// Streams such as server-sent events may not write for a while, so the
-	// client receives the headers first.
-	response.flushHeaders();
 	try {
 		// With a web stream, `pipeline()` only notices that the client left at the
 		// next chunk. It destroys a Node stream at once, which cancels the web stream.
@@ -51,81 +30,113 @@ const writeStream = async (
 			response,
 		);
 	} catch (error) {
-		// A client that disconnects ends the pipeline early, which is not a failure.
-		// If the stream then throws too, the pipeline fails with both errors.
-		const errors: NodeJS.ErrnoException[] =
+		// The response is closed, either since the stream failed or the client left.
+		// A stream that fails because the client left gives both errors.
+		const errors: unknown[] =
 			error instanceof AggregateError ? error.errors : [error];
-		const isClosed = (cause: NodeJS.ErrnoException) =>
-			cause.code === "ERR_STREAM_PREMATURE_CLOSE";
-		if (!errors.some(isClosed)) throw error;
-		const failure = errors.find(
-			(cause) => !isClosed(cause) && cause.name !== "AbortError",
-		);
-		if (failure) throw failure;
+		for (const cause of errors) {
+			const { code } = cause as NodeJS.ErrnoException;
+			if (code !== "ERR_STREAM_PREMATURE_CLOSE") {
+				reportStreamError(cause, report);
+			}
+		}
 	}
 };
 
-// Asynchronous only for streams and `HEAD`.
-export const writeNodeResponse = (
+// Not async, so headers that Node rejects throw before the response starts.
+const writeStream = (
 	response: ServerResponse,
-	parts: SerializedHttpResponse,
-): MaybePromise<void> =>
-	response.req.method === "HEAD"
-		? toHeadResponse(parts).then((head) => writeParts(response, head))
-		: writeParts(response, parts);
+	status: number,
+	headers: OutgoingHttpHeaders,
+	stream: AsyncIterable<unknown>,
+	report?: ReportError,
+): void | Promise<void> => {
+	response.writeHead(status, headers);
+	// A stream may not send for a while, so the client receives the headers first.
+	response.flushHeaders();
+	// The client may have left while the handler ran.
+	if (response.req.method === "HEAD" || response.destroyed) {
+		if (stream instanceof ReadableStream) stream.cancel().catch(() => {});
+		response.end();
+		return;
+	}
+	return pipeStream(response, stream, report);
+};
 
-const writeParts = (
+// Sends each body as a Fetch `Response` would.
+const writeBody = (
 	response: ServerResponse,
-	{ status, headers, body }: SerializedHttpResponse,
-): MaybePromise<void> => {
-	if (response.destroyed) return cancelBody(body);
+	status: number,
+	headers: OutgoingHttpHeaders,
+	body: BodyValue | null,
+	report?: ReportError,
+): void | Promise<void> => {
+	if (body instanceof Blob) {
+		headers["content-length"] = body.size;
+		return writeStream(response, status, headers, body.stream(), report);
+	}
+	if (body instanceof FormData || body instanceof URLSearchParams) {
+		const encoded = new Response(body);
+		// It has the boundary that Fetch generates.
+		if (body instanceof FormData) {
+			headers["content-type"] = encoded.headers.get("content-type")!;
+		}
+		return writeStream(response, status, headers, encoded.body!);
+	}
+	if (isAsyncIterable(body)) {
+		return writeStream(response, status, headers, body, report);
+	}
 	if (body === null) {
 		response.writeHead(status, headers);
 		response.end();
 		return;
 	}
-	if (typeof body === "string") {
-		return writeBytes(response, status, headers, body);
+	const bytes =
+		typeof body === "string"
+			? body
+			: ArrayBuffer.isView(body)
+				? Buffer.from(body.buffer, body.byteOffset, body.byteLength)
+				: Buffer.from(body);
+	headers["content-length"] = Buffer.byteLength(bytes);
+	response.writeHead(status, headers);
+	response.end(bytes);
+};
+
+export const writeResult = (
+	result: RouteResult | Response,
+	response: ServerResponse,
+	report: ReportError | undefined,
+): void | Promise<void> => {
+	// Such as by a framework's timeout.
+	if (response.headersSent) return;
+	if (result instanceof Response) {
+		const headers: OutgoingHttpHeaders = Object.fromEntries(result.headers);
+		const cookies = result.headers.getSetCookie();
+		if (cookies.length) headers["set-cookie"] = cookies;
+		return writeBody(response, result.status, headers, result.body, report);
 	}
-	if (body instanceof ArrayBuffer || ArrayBuffer.isView(body)) {
-		return writeBytes(response, status, headers, toBytes(body));
+	const { status, body } = result;
+	const headers: OutgoingHttpHeaders = {};
+	addHeaders(result, (name, value) => {
+		if (name !== "set-cookie") headers[name] = value;
+		else ((headers[name] ??= []) as string[]).push(value);
+	});
+	if (!body) return writeBody(response, status, headers, null);
+	if ("stream" in body) {
+		headers["content-type"] = eventStreamType;
+		// Keeps proxies from caching or buffering the stream.
+		headers["cache-control"] ??= "no-cache";
+		const stream = frameSseStream(body.stream, body.sse, report);
+		// Its framing reports a failure.
+		return writeBody(response, status, headers, stream);
 	}
-	if (body instanceof URLSearchParams) {
-		return writeBytes(response, status, headers, body.toString());
-	}
-	if (body instanceof Blob) {
-		return writeStream(
-			response,
-			status,
-			{ ...headers, "content-length": body.size },
-			body.stream(),
-		);
-	}
-	if (body instanceof FormData) {
-		const encoded = new Response(body);
-		return writeStream(
-			response,
-			status,
-			{ ...headers, "content-type": encoded.headers.get("content-type")! },
-			encoded.body!,
-		);
-	}
-	// Every other body is a stream, so a new kind of body is a type error here.
-	return writeStream(
+	const { value, contentType } = body;
+	headers["content-type"] = contentType;
+	return writeBody(
 		response,
 		status,
 		headers,
-		body satisfies AsyncIterable<unknown>,
+		encodeBody(value, contentType),
+		report,
 	);
 };
-
-export const writeNodeResult = (
-	result: RouteResult | Response,
-	response: ServerResponse,
-): MaybePromise<void> =>
-	writeNodeResponse(
-		response,
-		result instanceof Response
-			? fromFetchResponse(result)
-			: serializeResult(result),
-	);

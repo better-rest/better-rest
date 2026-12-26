@@ -3,7 +3,7 @@
 `better-rest` is type-safe REST APIs for TypeScript, used as the framework or as a library in another one. Implementation-first is the recommended approach and what the docs show; contract-first is also supported. It's before 1.0, so breaking changes are fine and need no compatibility shims.
 
 - `packages/core` (`@better-rest/core`): contracts, the client and OpenAPI.
-- `packages/server` (`@better-rest/server`): routes, serving and validation. Fetch handlers from the root, Node handlers from `@better-rest/server/node`.
+- `packages/server` (`@better-rest/server`): routes, serving and validation. An app takes a Fetch `Request`. On Node, `@better-rest/server/node` reads and writes Node's own request and response, without Fetch.
 - `packages/tanstack-query` (`@better-rest/tanstack-query`): TanStack Query options and keys.
 - `declarations/`: exports values built with the public API, and fails its typecheck when an exported type can't be named from a package entry point. Add a case when the public API gains a builder stage or result type.
 - `content/`: the docs, in MDX with [Blume](https://useblume.dev/).
@@ -17,17 +17,18 @@
 
 ## Public API
 
-- The public API is each package root, plus `@better-rest/server/node`. Other subpaths are internal.
+- The public API is each package root and `@better-rest/server/node`. Other subpaths are internal.
 - Export each public symbol by name, never with `export *`.
 - Each exported declaration has a TSDoc comment on the declaration itself, not the re-export. Internal declarations have none.
 - A `//` comment gives a reason the code doesn't show.
 - Exported functions are `function` declarations, which the API reference needs. Other functions are arrow functions.
-- Export only what needs the route definition or the framework's internals. Features that don't need the route definition or the framework's internals should be implemented in the user's code or a specialized library. The docs can show either as a recipe, which states what it assumes.
+- Export what needs the route definition or the framework's internals. Export another feature, such as CORS, only when many APIs need it, a standard defines it, and a few lines of the user's own would likely be wrong or slow. It must be replaceable without losing anything else, and leave policy to the user: require an option such as the allowed origins instead of picking a default.
+- Everything else belongs in the user's code or a specialized library. The docs can show either as a recipe, which states what it assumes.
 
 ## Tests
 
 - A test pins what users rely on: documented behavior, and misuse whose outcome matters for correctness or security. Don't pin error messages, internal state, ordering or undocumented edge cases.
-- Tests run on Node (`pnpm run test`) and Bun (`pnpm run test:bun`). Cases that serve requests go in `packages/server/tests/conformance`, which runs each with the Fetch and Node APIs. Loosen an assertion only where the runtime decides the behavior.
+- Tests run on Node (`pnpm run test`) and Bun (`pnpm run test:bun`). Cases that serve requests go in `packages/server/tests/conformance`, which serves each on Node with `@better-rest/server/node` and with `fetch` through srvx, and on Bun with `fetch` and with Bun's router. Loosen an assertion only where the runtime decides the behavior.
 - Test through public entry points. Test an internal function only for logic that's hard to reach otherwise.
 - Reject incorrect API use with a type error where possible, pinned by a type test, and name the error only when TypeScript's own wouldn't explain it. Add a runtime check only for what types can't express, failing as early as possible, such as when routes compile.
 
@@ -54,4 +55,3 @@
 - Files: `router.ts` exports `router`, the route tree; `server.ts` serves it; `contract.ts` exports `getContract()` returning `extractContract(router)`, imported as a macro, or `const contract` when contract-first; `client.ts` exports `client` and `queryUtils`.
 - "Router" means the route tree. Write "the framework's router" for a framework's.
 - A route is named by its key (`{ posts: { get } }`), functions by a verb and a noun (`findPost`), a partial route for type helpers `<key>Definition`, and a builder by what it adds (`base`, `authenticated`), never `app`.
-- Relative imports end in `.ts` in server-side files, which runtimes run directly. Bundled client files omit it, except a macro import such as `./contract.ts` with `{ type: "macro" }`.

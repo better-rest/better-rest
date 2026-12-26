@@ -1,8 +1,4 @@
 import { respond, type ResponseEnvelope } from "./respond.ts";
-import type {
-	ResponseHeaders,
-	SerializedHttpResponse,
-} from "./serializeResponse.ts";
 
 type RawEnvelope = ResponseEnvelope<Response, { status?: number }> & {
 	headers?: Record<string, unknown>;
@@ -37,14 +33,4 @@ export const fromRawEnvelope = ({
 	}
 	for (const cookie of cookies ?? []) result.append("set-cookie", cookie);
 	return new Response(body.body, { status, headers: result });
-};
-
-// `set-cookie` values cannot be joined, so they are written as an array.
-export const fromFetchResponse = (
-	response: Response,
-): SerializedHttpResponse => {
-	const headers: ResponseHeaders = Object.fromEntries(response.headers);
-	const cookies = response.headers.getSetCookie();
-	if (cookies.length) headers["set-cookie"] = cookies;
-	return { status: response.status, headers, body: response.body };
 };

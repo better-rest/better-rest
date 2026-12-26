@@ -76,8 +76,7 @@ route.get("/me").use(auth); // type error: the route doesn't define UNAUTHORIZED
 createApp({ me }); // type error: the routes require a user in context
 ```
 
-- Initial context is required by `createApp`, route handlers, `call()` and
-  MCP tools alike.
+- Initial context is required by `createApp`, `call()` and MCP tools alike.
 - A [contract](/docs/contract-first) implementation must match the contract's
   requests, responses and errors.
 

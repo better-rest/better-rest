@@ -1,16 +1,12 @@
 import {
-	clientInterceptor,
 	createClient,
 	extractContract,
 	route as contractRoute,
 } from "@better-rest/core";
 import {
-	createRouteHandlers,
 	createApp,
-	createCatchAllHandler,
 	createToolsFromRoutes,
 	implement,
-	interceptor,
 	mergeTools,
 	noBody,
 	raw,
@@ -21,7 +17,6 @@ import {
 	toSentIssues,
 	type,
 } from "@better-rest/server";
-import * as node from "@better-rest/server/node";
 import { createTanstackQueryUtils } from "@better-rest/tanstack-query";
 
 const Unauthorized = routeError("UNAUTHORIZED", { status: 401 });
@@ -54,6 +49,9 @@ export const contractRaw = contractRoute.get("/raw").response(raw());
 export const withErrorClass = route.error(Unauthorized);
 export const withErrorCode = route.error("NOT_FOUND", { status: 404 });
 export const withMiddleware = route.use(({ next }) => next());
+export const withMiddlewareBeforeValidation = route.useBeforeValidation(
+	({ next }) => next({ context: { requestId: "1" } }),
+);
 export const respondingMiddleware = route
 	.response(schema)
 	.response(noBody())
@@ -137,6 +135,12 @@ export const implementedContext = implement(contract).$context<{
 export const implementedMiddleware = implement(contract).use(({ next }) =>
 	next(),
 );
+export const implementedBeforeValidation = implement(
+	contract,
+).useBeforeValidation(({ next }) => next());
+export const implementedLeafBeforeValidation = implement(
+	contract,
+).users.get.useBeforeValidation(({ next }) => next());
 export const implementedLeaf = implement(contract).users.get.$context<{
 	tenant: string;
 }>();
@@ -147,13 +151,6 @@ export const implementedRoute = implement(contract).users.get.handler(
 export const app = createApp(router, {
 	context: { user: "user", tenant: "tenant" },
 });
-export const routeHandlers = createRouteHandlers(router);
-export const catchAllHandler = createCatchAllHandler(router);
-export const nodeApp = node.createApp(router, {
-	context: { user: "user", tenant: "tenant" },
-});
-export const nodeRouteHandlers = node.createRouteHandlers(router);
-export const nodeCatchAllHandler = node.createCatchAllHandler(router);
 export const toolsFromRoutes = createToolsFromRoutes(router);
 export const mergedTools = mergeTools(toolsFromRoutes);
 export const extractedContract = extractContract(router);
@@ -182,9 +179,6 @@ export const usersPage = queryUtils.users.list.infiniteQueryOptions({
 	getNextPageParam: (_last, _all, page) => page + 1,
 });
 
-export const passThrough = interceptor(({ next }) => next());
-export const nodePassThrough = node.interceptor(({ next }) => next());
-export const clientPassThrough = clientInterceptor(({ next }) => next());
 export const sentIssues = toSentIssues(
 	new RequestValidationIssues({ body: [], query: [], params: [], headers: [] }),
 );

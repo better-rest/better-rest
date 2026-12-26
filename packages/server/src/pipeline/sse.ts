@@ -1,5 +1,21 @@
 import type { SseEvent } from "@better-rest/core";
 
+// Receives an error that happens after the response started.
+export type ReportError = (error: unknown) => void;
+
+export const reportStreamError = (
+	error: unknown,
+	report: ReportError | undefined,
+) => {
+	// Such as a wait that takes the request's signal, when the client leaves.
+	if ((error as Error | undefined)?.name === "AbortError") return;
+	try {
+		report?.(error);
+	} catch {
+		// The response has started, so an error from `onError` can't be sent.
+	}
+};
+
 const sseBrand = Symbol("better-rest.sse");
 
 /** An event created with {@link sseEvent}. */
@@ -95,16 +111,23 @@ async function* withKeepAlive(
 async function* frameEvents(
 	body: AsyncIterable<unknown>,
 	initialComment: boolean | undefined,
+	report: ReportError | undefined,
 ): AsyncIterable<string> {
 	if (initialComment) yield ": ok\n\n";
-	for await (const value of body) yield formatSseEvent(value);
+	try {
+		for await (const value of body) yield formatSseEvent(value);
+	} catch (error) {
+		reportStreamError(error, report);
+		throw error;
+	}
 }
 
 export const frameSseStream = (
 	body: AsyncIterable<unknown>,
 	{ keepAlive, initialComment }: SseOptions = {},
+	report?: ReportError,
 ): AsyncIterable<string> => {
-	const events = frameEvents(body, initialComment);
+	const events = frameEvents(body, initialComment, report);
 	return keepAlive === undefined ? events : withKeepAlive(events, keepAlive);
 };
 

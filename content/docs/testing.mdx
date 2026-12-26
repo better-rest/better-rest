@@ -34,12 +34,11 @@ it("rejects a missing post", async () => {
   its own.
 - The result is the handler's validated output, not encoded, so a `Date`
   stays a `Date`.
-- The app's interceptors don't run.
 
 ## Test the App
 
 A [client](/docs/client/fetch-client#custom-fetch) whose `fetch` is the app's
-runs the whole app, including interceptors and encoding, so a result is what
+runs the whole app, including encoding, so a result is what
 the browser receives:
 
 ```ts app.test.ts

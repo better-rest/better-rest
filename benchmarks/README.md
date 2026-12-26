@@ -34,16 +34,13 @@ starting a fresh server per case. Requires `bun` and `bombardier` on `PATH`.
 pnpm bench:http
 ```
 
-The `ready` and `stream` cases serve a small JSON body and a three-event
-stream behind each interceptor stack in `runtime/interceptors.ts`, such as
-`ready / onError`. `none` is their baseline.
-
-The `context function` case serves a route whose initial context comes from a
-synchronous `context` function. Compare it with `ready / none`.
+`handler only` serves a small JSON body from a route without middleware. Compare
+it with `middleware`, `middleware before validation` and the `context function`
+case, whose initial context comes from a synchronous function.
 
 The `variant` cases each add something to a plain response or request, such as a
 header, cookies or an encoded query. Compare them with the plain case, such as
-`ready / none`, to find slow paths.
+`handler only`, to find slow paths.
 
 Pass case names, or parts of them, to run only those cases:
 
@@ -51,9 +48,8 @@ Pass case names, or parts of them, to run only those cases:
 pnpm bench:http query middleware
 ```
 
-Set `BENCH_RUNTIME` to serve the routes with `createApp()` from `@better-rest/server/node`
-instead of `createApp` on Bun's native router: `node` runs it on Node, and
-`bun-node` on Bun's `node:http`.
+Set `BENCH_RUNTIME=node` to serve the app on Node with `@better-rest/server/node`
+instead of on Bun's native router:
 
 ```sh
 BENCH_RUNTIME=node pnpm bench:http
@@ -73,7 +69,7 @@ Bun's profiles sample JavaScript only, so work Bun does natively, such as
 sending a buffered body, does not appear in them.
 
 ```sh
-BENCH_PROFILE=1 pnpm bench:http "ready / onError"
+BENCH_PROFILE=1 pnpm bench:http "handler only"
 ```
 
 It prints req/s and the server memory before and after each case. A full run

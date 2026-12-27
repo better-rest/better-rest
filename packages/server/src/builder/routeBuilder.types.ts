@@ -456,12 +456,19 @@ export type MetaShapeOf<TRoute> = TRoute extends {
 	? Exclude<TShape, undefined>
 	: DefaultMeta;
 
-// Later `.meta()` calls may set metadata, so middleware added before any is
-// set reads the declared shape.
+// Later `.meta()` calls may set or replace metadata, so guards and middleware
+// read the declared shape, where only the keys that are already set are certain.
 type MiddlewareRoute<TRoute extends RouteDefinition> = TRoute extends {
-	meta: object;
+	meta: infer TMeta extends object;
 }
-	? TRoute
+	? Omit<TRoute, "meta"> & {
+			readonly meta: Merge<
+				Partial<Omit<MetaShapeOf<TRoute>, keyof TMeta>> &
+					Required<
+						Pick<MetaShapeOf<TRoute>, keyof TMeta & keyof MetaShapeOf<TRoute>>
+					>
+			>;
+		}
 	: TRoute & { readonly meta?: Partial<MetaShapeOf<TRoute>> };
 
 /** The request inline middleware receives, typed by its route and context. */

@@ -524,7 +524,7 @@ describe("route metadata", () => {
 	type Access = { access: "public" | "admin" };
 	const base = route.$meta<Access>();
 
-	it("types middleware route meta as the values set before it, or the shape", () => {
+	it("types middleware route meta as the shape, with the keys set before it", () => {
 		const authorize = base.defineMiddleware(({ route, next }) => {
 			expectTypeOf(route.meta).toEqualTypeOf<Partial<Access> | undefined>();
 			return next();
@@ -537,7 +537,7 @@ describe("route metadata", () => {
 			})
 			.meta({ access: "admin" })
 			.use(({ route, next }) => {
-				expectTypeOf(route.meta).toEqualTypeOf<{ readonly access: "admin" }>();
+				expectTypeOf(route.meta).toEqualTypeOf<Access>();
 				return next();
 			});
 		route
@@ -557,7 +557,7 @@ describe("route metadata", () => {
 			return next();
 		});
 		posts.list.use(({ route, next }) => {
-			expectTypeOf(route.meta).toEqualTypeOf<{ readonly access: "public" }>();
+			expectTypeOf(route.meta).toEqualTypeOf<Access>();
 			return next();
 		});
 	});

@@ -234,18 +234,21 @@ with `$meta<T>()`, and set it with `.meta()`:
 ```ts
 type Access = "public" | "signed-in" | "posts:write";
 
-const base = route.$meta<{ access: Access }>().guard(({ route, request }) => {
-	checkAccess(route.meta?.access, request);
-});
+const base = route
+	.$meta<{ access: Access }>()
+	.meta({ access: "signed-in" }) // the default
+	.guard(({ route, request }) => {
+		checkAccess(route.meta.access, request);
+	});
 
 base.get("/health").meta({ access: "public" });
 base.post("/posts").meta({ access: "posts:delete" }); // type error
 ```
 
-- Repeated `.meta()` calls are merged.
-- Guards and middleware that are defined once, or added before `.meta()`, see
-  `route.meta` as `Partial<T> | undefined`, since a route may set any keys or
-  none.
+- Repeated `.meta()` calls are merged, and a later value for the same key wins.
+- Guards and middleware see the keys that are set before them. The others, and all
+  keys in ones that are defined once, may be `undefined`, since a route may not
+  set them.
 
 To use one shape for every route, augment `DefaultMeta` instead. Augment
 `@better-rest/core` for routes defined with it:

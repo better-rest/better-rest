@@ -4,8 +4,8 @@ import {
 	normalizeMediaType,
 	type BodyValue,
 } from "@better-rest/core/body";
+import type { RouteError } from "@better-rest/core";
 import { isThenable } from "@better-rest/core/utils";
-import { asRouteError } from "./errors.ts";
 import type { RouteResult } from "./executeRoute.ts";
 import { frameSseStream } from "./sse.ts";
 
@@ -150,8 +150,8 @@ export const toResponse = (result: Sent): Response => {
 	return response;
 };
 
-export const toErrorResult = (error: unknown): Sent => {
-	const { status, headers, cookies, code, message, data } = asRouteError(error);
+export const toErrorResult = (error: RouteError): Sent => {
+	const { status, headers, cookies, code, message, data } = error;
 	return encodeResult({
 		status,
 		headers: headers as Record<string, unknown> | undefined,

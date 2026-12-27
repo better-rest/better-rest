@@ -200,16 +200,20 @@ describe.each(runtimes)("$name app middleware", ({ serve }) => {
 
 	it("answers without the route, and sends its errors through the middleware before it", async () => {
 		const handler = vi.fn(() => "ok");
-		const statuses: number[] = [];
+		const seen: [number, unknown?][] = [];
 		await serve(
 			{ get: route.get("/").handler(handler) },
 			{
 				middleware: [
 					async ({ next }) => {
 						const response = await next();
-						statuses.push(response.status);
+						seen.push([
+							response.status,
+							response.error?.cause ?? response.error,
+						]);
 						return response;
 					},
+					change,
 					async ({ request, respond, next }) => {
 						const mode = request.headers.get("x-mode");
 						if (mode === "limit") throw new RateLimited();
@@ -251,7 +255,15 @@ describe.each(runtimes)("$name app middleware", ({ serve }) => {
 				expect(handler).toHaveBeenCalledTimes(2);
 			},
 		);
-		expect(statuses).toEqual([429, 200, 302, 200, 500, 200, 500]);
+		expect(seen).toEqual([
+			[429, expect.any(RateLimited)],
+			[200, undefined],
+			[302, undefined],
+			[200, undefined],
+			[500, expect.any(TypeError)],
+			[200, undefined],
+			[500, new Error("App middleware can call next() only once.")],
+		]);
 	});
 
 	it("sends no body when it changes the status to one without", async () => {

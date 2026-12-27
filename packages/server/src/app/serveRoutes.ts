@@ -1,4 +1,8 @@
-import type { AbsolutePath, ResolvedRoute } from "@better-rest/core";
+import type {
+	AbsolutePath,
+	ResolvedRoute,
+	RouteError,
+} from "@better-rest/core";
 import {
 	joinPrefix,
 	mountPrefix,
@@ -6,7 +10,11 @@ import {
 } from "@better-rest/core/contract";
 import { isThenable, type MaybePromise } from "@better-rest/core/utils";
 import type { HttpRequest } from "../builder/httpRequest.ts";
-import { InternalServerError, RouteNotFound } from "../pipeline/errors.ts";
+import {
+	asRouteError,
+	InternalServerError,
+	RouteNotFound,
+} from "../pipeline/errors.ts";
 import { executeRoute } from "../pipeline/executeRoute.ts";
 import {
 	createInputReader,
@@ -92,11 +100,16 @@ export type RouteMatch<TRequest> = {
 
 // Passes an error's response to `send`. An error that can't be sent, such as with
 // a bigint in its data or a header the runtime rejects, is a server bug.
-const sendError = <T>(error: unknown, send: (sent: Sent) => T): T => {
+const sendError = <T>(
+	thrown: unknown,
+	send: (sent: Sent, error: RouteError) => T,
+): T => {
+	const error = asRouteError(thrown);
 	try {
-		return send(toErrorResult(error));
+		return send(toErrorResult(error), error);
 	} catch (cause) {
-		return send(toErrorResult(new InternalServerError({ cause })));
+		const unsendable = new InternalServerError({ cause });
+		return send(toErrorResult(unsendable), unsendable);
 	}
 };
 

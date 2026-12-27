@@ -160,6 +160,74 @@ const create = route
 	.handler(({ body }) => createPost(body));
 ```
 
+## Report Errors
+
+[App middleware](/docs/server/app-middleware) receives the `RouteError` that a
+response was made from. Anything else that was thrown is its `cause`:
+
+```ts
+const reportErrors = defineAppMiddleware(async ({ request, next }) => {
+	const response = await next();
+	if (response.status >= 500) logger.error(request.url, response.error);
+	return response;
+});
+```
+
+A stream that fails after the response started isn't reported.
+
+## Change What's Sent
+
+Throw another error in app middleware to send it instead, such as one with the
+issues of a failed request validation, for a form to show next to its fields:
+
+```ts
+const ValidationFailed = routeError("VALIDATION_FAILED", {
+	status: 400,
+	data: type<SentRequestValidationIssues>(),
+});
+
+export const base = route.error(ValidationFailed);
+
+const sendIssues = defineAppMiddleware(async ({ next }) => {
+	const response = await next();
+	const cause = response.error?.cause;
+	if (cause instanceof RequestValidationIssues) {
+		throw new ValidationFailed({ data: toSentIssues(cause) });
+	}
+	return response;
+});
+```
+
+The client types the issues on every route built from `base`. Some schema
+libraries quote the input in their messages.
+
+### Error Format
+
+To send errors in another format, such as Problem Details
+([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)), return `respond()`. Keep the
+`code`, `message` and `data`, which the client reads:
+
+```ts
+const formatErrors = defineAppMiddleware(async ({ respond, next }) => {
+	const response = await next();
+	const { error, status, headers, cookies } = response;
+	if (!error) return response;
+	const { code, message, data } = error;
+	return respond(
+		{ title: message, status, code, message, data },
+		{
+			status,
+			headers: { ...headers, "content-type": "application/problem+json" },
+			cookies,
+		},
+	);
+});
+```
+
+List it before middleware that reads `error`, since a new response doesn't have
+one. To change the format in OpenAPI too, use
+[`transformOperation`](/docs/openapi#transform-operations).
+
 ## Handle Errors on the Client
 
 A call resolves with a successful response and rejects otherwise.

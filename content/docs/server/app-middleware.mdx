@@ -63,6 +63,8 @@ type AppResponse = {
 	cookies: string[];
 	/** The encoded body. Return it as it is, or send another with `respond()`. */
 	body: unknown;
+	/** The error that the response was made from. It's never sent. */
+	error?: RouteError;
 };
 ```
 
@@ -95,6 +97,9 @@ An error is already an error response when `next()` returns, whatever caused it:
 later middleware, the route, a request that matches none, the `context` function
 or a response that failed validation. A CORS header or an access log covers errors
 too, without `try`/`catch`.
+
+Use the response's `error` to [report it](/docs/errors#report-errors) or
+[change what's sent](/docs/errors#change-whats-sent).
 
 - To reject a request, throw a [`RouteError`](/docs/errors#outside-handlers). The
   middleware before it receives the error response.

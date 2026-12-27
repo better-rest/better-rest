@@ -1,4 +1,4 @@
-import type { ResolvedRoute } from "@better-rest/core";
+import type { ResolvedRoute, RouteError } from "@better-rest/core";
 import { isThenable, type MaybePromise } from "@better-rest/core/utils";
 import type { HttpRequest } from "../builder/httpRequest.ts";
 import type { RouteRespond } from "../builder/routeBuilder.types.ts";
@@ -32,6 +32,8 @@ export type AppResponse = {
 	readonly cookies: readonly string[];
 	/** The encoded body. Return it as it is, or send another with `respond()`. */
 	readonly body: unknown;
+	/** The error that the response was made from. It's never sent. */
+	readonly error?: RouteError | undefined;
 };
 
 /**
@@ -117,9 +119,9 @@ const toAppResponse = (sent: Sent): AppResponse => {
 // What's sent, and what middleware sees of it.
 type Reply = { sent: Sent; response: AppResponse };
 
-export const toReply = (sent: Sent): Reply => ({
+export const toReply = (sent: Sent, error?: RouteError): Reply => ({
 	sent,
-	response: toAppResponse(sent),
+	response: { ...toAppResponse(sent), error },
 });
 
 // Fetch refuses to create a response with a body for these.
@@ -195,7 +197,7 @@ export const runAppMiddleware = (
 				}
 				return returned === received?.response
 					? received
-					: toReply(fromAppResponse(returned));
+					: toReply(fromAppResponse(returned), returned.error);
 			},
 		);
 	};

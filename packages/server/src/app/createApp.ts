@@ -120,11 +120,14 @@ export function createApp(
 	const routes: App<unknown[]>["routes"] = {};
 	for (const route of app.routes) {
 		const { method, path } = route;
+		const hasParams = path.includes("/:");
 		(routes[path] ??= {})[method] = (request, ...args) =>
 			app.serve(request, undefined, args, {
 				route,
-				// Bun's router attaches them.
-				params: (request as { params?: Record<string, string> }).params,
+				// Bun's router attaches them, and creates the object when it's read.
+				params: hasParams
+					? (request as { params?: Record<string, string> }).params
+					: undefined,
 			});
 	}
 	return {

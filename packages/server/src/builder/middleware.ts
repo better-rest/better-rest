@@ -38,6 +38,7 @@ export const runGuards = (
 	request: HttpRequest,
 	initialContext: object,
 ): MaybePromise<object> => {
+	if (guards.length === 0) return initialContext;
 	const run = (index: number, context: object): MaybePromise<object> => {
 		const guard = guards[index];
 		if (!guard) return context;

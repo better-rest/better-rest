@@ -15,7 +15,7 @@ import {
 	InternalServerError,
 	RouteNotFound,
 } from "../pipeline/errors.ts";
-import { executeRoute } from "../pipeline/executeRoute.ts";
+import { executeRoute, type RouteResult } from "../pipeline/executeRoute.ts";
 import {
 	createInputReader,
 	type InputReader,
@@ -34,11 +34,7 @@ import {
 	type RuntimeImplementation,
 	type RuntimeImplementationTree,
 } from "../routing/match.ts";
-import {
-	runAppMiddleware,
-	toReply,
-	type AppMiddleware,
-} from "./appMiddleware.ts";
+import { runAppMiddleware, type AppMiddleware } from "./appMiddleware.ts";
 
 /** The options of `createApp()` on every runtime. */
 export type AppOptions = {
@@ -140,21 +136,17 @@ export const serveRoutes = <TRequest, TTarget, TOutput>(
 		request: TRequest,
 		httpRequest: HttpRequest,
 		args: unknown[],
-	): MaybePromise<Sent> => {
+	): MaybePromise<RouteResult | Response> => {
 		if (!match) throw new RouteNotFound();
 		const { route, params } = match;
-		const run = (value: object | undefined) => {
-			const result = executeRoute(
+		const run = (value: object | undefined) =>
+			executeRoute(
 				route.implementation,
 				httpRequest,
 				value,
 				() => route.readInput(request, params),
 				options,
 			);
-			return isThenable(result)
-				? result.then(encodeResult)
-				: encodeResult(result);
-		};
 		const value = (
 			typeof context === "function" ? context(request, ...args) : context
 		) as MaybePromise<object | undefined>;
@@ -173,24 +165,33 @@ export const serveRoutes = <TRequest, TTarget, TOutput>(
 		),
 	): MaybePromise<TOutput> => {
 		const httpRequest = runtime.toHttpRequest(request);
-		const route = match?.route.implementation.route as
-			| ResolvedRoute
-			| undefined;
 		const fail = (error: unknown) =>
 			sendError(error, (sent) => runtime.write(sent, target));
 		try {
-			const result = middleware?.length
-				? runAppMiddleware(
-						middleware,
-						{ request: httpRequest, route },
-						options.sse,
-						() => runMatch(match, request, httpRequest, args),
-						(error) => sendError(error, toReply),
-					)
-				: runMatch(match, request, httpRequest, args);
+			if (middleware?.length) {
+				const sent = runAppMiddleware(
+					middleware,
+					{
+						request: httpRequest,
+						route: match?.route.implementation.route as
+							| ResolvedRoute
+							| undefined,
+					},
+					options.sse,
+					() => runMatch(match, request, httpRequest, args),
+					(error) =>
+						sendError(error, (sent, cause) => ({ sent, error: cause })),
+				);
+				return isThenable(sent)
+					? sent.then((value) => runtime.write(value, target)).catch(fail)
+					: runtime.write(sent, target);
+			}
+			const result = runMatch(match, request, httpRequest, args);
 			return isThenable(result)
-				? result.then((sent) => runtime.write(sent, target)).catch(fail)
-				: runtime.write(result, target);
+				? result
+						.then((value) => runtime.write(encodeResult(value), target))
+						.catch(fail)
+				: runtime.write(encodeResult(result), target);
 		} catch (error) {
 			return fail(error);
 		}

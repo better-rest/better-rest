@@ -2,7 +2,10 @@ import type { ResolvedRoute, RouteError } from "@better-rest/core";
 import { isThenable, type MaybePromise } from "@better-rest/core/utils";
 import type { HttpRequest } from "../builder/httpRequest.ts";
 import type { RouteRespond } from "../builder/routeBuilder.types.ts";
-import { toImplicitResult } from "../pipeline/executeRoute.ts";
+import {
+	toImplicitResult,
+	type RouteResult,
+} from "../pipeline/executeRoute.ts";
 import { fromRawEnvelope, toRawEnvelope } from "../pipeline/rawResponse.ts";
 import {
 	isResponseEnvelope,
@@ -83,17 +86,22 @@ export function defineAppMiddleware(middleware: AppMiddleware): AppMiddleware {
 	return middleware;
 }
 
+// Every runtime sends these, and checking others with `Headers` is slow on Node.
+const plainName = /^[\w-]+$/;
+const plainValue = /^[ -~]*$/;
+
 // Throws for headers that the runtime would refuse to send, so middleware never
 // sees a response that then fails.
 const splitHeaders = ({
 	headers,
 	cookies,
 }: Pick<EncodedResult, "headers" | "cookies">) => {
-	const checked = new Headers();
 	const byName: Record<string, string> = {};
 	const allCookies: string[] = [];
 	addHeaders({ headers, cookies }, (name, value) => {
-		checked.append(name, value);
+		if (!plainName.test(name) || !plainValue.test(value)) {
+			new Headers().append(name, value);
+		}
 		if (name === "set-cookie") allCookies.push(value);
 		else byName[name] = value;
 	});
@@ -102,10 +110,13 @@ const splitHeaders = ({
 
 type BodyValue = EncodedResult["body"] | Response;
 
-const toAppResponse = (sent: Sent): AppResponse => {
+// What's sent, and the error it was made from.
+type Reply = { sent: Sent; error?: RouteError | undefined };
+
+const toAppResponse = ({ sent, error }: Reply): AppResponse => {
 	if (sent instanceof Response) {
 		const { status, headers, cookies } = toRawEnvelope(sent) as AppResponse;
-		return { status, headers, cookies, body: sent };
+		return { status, headers, cookies, body: sent, error };
 	}
 	const { status, body } = sent;
 	const { headers, cookies } = splitHeaders(sent);
@@ -113,16 +124,8 @@ const toAppResponse = (sent: Sent): AppResponse => {
 		headers["content-type"] =
 			"stream" in body ? eventStreamType : body.contentType;
 	}
-	return { status, headers, cookies, body };
+	return { status, headers, cookies, body, error };
 };
-
-// What's sent, and what middleware sees of it.
-type Reply = { sent: Sent; response: AppResponse };
-
-export const toReply = (sent: Sent, error?: RouteError): Reply => ({
-	sent,
-	response: { ...toAppResponse(sent), error },
-});
 
 // Fetch refuses to create a response with a body for these.
 const hasNoBody = (status: number) =>
@@ -148,9 +151,9 @@ const fromAppResponse = (returned: AppResponse): Sent => {
 
 export const runAppMiddleware = (
 	middleware: readonly AppMiddleware[],
-	request: Omit<AppMiddlewareRequest, "next" | "respond">,
+	{ request, route }: Omit<AppMiddlewareRequest, "next" | "respond">,
 	sse: SseOptions | undefined,
-	handle: () => MaybePromise<Sent>,
+	handle: () => MaybePromise<RouteResult | Response>,
 	fail: (error: unknown) => Reply,
 ): MaybePromise<Sent> => {
 	// Catches at each level, so an error that middleware throws is a response to
@@ -170,12 +173,22 @@ export const runAppMiddleware = (
 	};
 	const run = (index: number): MaybePromise<Reply> => {
 		const callback = middleware[index];
-		if (!callback) return attempt(handle, toReply);
+		if (!callback) {
+			return attempt(handle, (result) => ({ sent: encodeResult(result) }));
+		}
 		let called = false;
 		let received: Reply | undefined;
+		let response: AppResponse | undefined;
+		// Only middleware that calls `next()` needs the response in this form.
 		const receive = (reply: Reply) => {
-			received = reply;
-			return reply.response;
+			try {
+				response = toAppResponse(reply);
+				received = reply;
+			} catch (error) {
+				received = fail(error);
+				response = toAppResponse(received);
+			}
+			return response;
 		};
 		const next = () => {
 			// The route can read the request's body only once.
@@ -185,19 +198,17 @@ export const runAppMiddleware = (
 			return isThenable(reply) ? reply.then(receive) : receive(reply);
 		};
 		return attempt(
-			() => callback({ ...request, respond, next }),
+			() => callback({ request, route, respond, next }),
 			(returned) => {
-				if (returned instanceof Response) return toReply(returned);
+				if (received && returned === response) return received;
+				if (returned instanceof Response) return { sent: returned };
 				if (isResponseEnvelope(returned)) {
 					const { status = 200 } = returned;
 					const body = hasNoBody(status) ? undefined : returned.body;
-					return toReply(
-						encodeResult(toImplicitResult(status, returned, body, sse)),
-					);
+					const result = toImplicitResult(status, returned, body, sse);
+					return { sent: encodeResult(result) };
 				}
-				return returned === received?.response
-					? received
-					: toReply(fromAppResponse(returned), returned.error);
+				return { sent: fromAppResponse(returned), error: returned.error };
 			},
 		);
 	};

@@ -174,9 +174,42 @@ const normalizeHandlerResult = (
 
 const emptyContext = Object.freeze({});
 
+const handleInput = (
+	implementation: RuntimeImplementation,
+	request: HttpRequest,
+	context: object,
+	input: RequestSegments,
+	options: PipelineOptions,
+): MaybePromise<RouteResult | Response> => {
+	const result =
+		implementation.middleware.length > 0
+			? runWithMiddleware(implementation, input, request, context)
+			: runHandler(implementation, input, request, context);
+	return isThenable(result)
+		? result.then((value) =>
+				normalizeHandlerResult(implementation, value, options),
+			)
+		: normalizeHandlerResult(implementation, result, options);
+};
+
+const runRoute = (
+	implementation: RuntimeImplementation,
+	request: HttpRequest,
+	context: object,
+	readInput: () => MaybePromise<RequestSegments>,
+	options: PipelineOptions,
+): MaybePromise<RouteResult | Response> => {
+	const input = readInput();
+	return isThenable(input)
+		? input.then((value) =>
+				handleInput(implementation, request, context, value, options),
+			)
+		: handleInput(implementation, request, context, input, options);
+};
+
 // Runs a route, and validates what it returns. Each step runs synchronously when
 // it can, which avoids microtask hops, so it checks for a promise instead of
-// awaiting.
+// awaiting, and creates a closure only to wait for one.
 export const executeRoute = (
 	implementation: RuntimeImplementation,
 	request: HttpRequest,
@@ -184,19 +217,10 @@ export const executeRoute = (
 	readInput: () => MaybePromise<RequestSegments>,
 	options: PipelineOptions = {},
 ): MaybePromise<RouteResult | Response> => {
-	const finish = (value: unknown) =>
-		normalizeHandlerResult(implementation, value, options);
-	const run = (context: object) => {
-		const handle = (input: RequestSegments) => {
-			const result =
-				implementation.middleware.length > 0
-					? runWithMiddleware(implementation, input, request, context)
-					: runHandler(implementation, input, request, context);
-			return isThenable(result) ? result.then(finish) : finish(result);
-		};
-		const input = readInput();
-		return isThenable(input) ? input.then(handle) : handle(input);
-	};
 	const context = runGuards(implementation, request, initialContext);
-	return isThenable(context) ? context.then(run) : run(context);
+	return isThenable(context)
+		? context.then((value) =>
+				runRoute(implementation, request, value, readInput, options),
+			)
+		: runRoute(implementation, request, context, readInput, options);
 };

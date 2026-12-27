@@ -102,9 +102,6 @@ const securityHeaders = defineAppMiddleware(async ({ next }) => {
 It doesn't run for [local calls](/docs/client/local-calls) and
 [agent tools](/docs/agents/tools), which don't use HTTP.
 
-To work with the encoded bytes, such as to compress them, wrap `app.fetch` or the
-Node listener, or use a proxy.
-
 ## Errors
 
 An error is already an error response when `next()` returns, whatever caused it:

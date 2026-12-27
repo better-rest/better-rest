@@ -23,6 +23,7 @@ const postSchema = z.object({
 });
 
 const create = route
+	.post("/posts")
 	.body(z.object({ title: z.string().min(1), body: z.string() }))
 	.response(postSchema);
 

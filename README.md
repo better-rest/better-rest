@@ -85,8 +85,9 @@ export const router = {
 			.handler(() => [{ id: "1", title: "Hello", body: "First post" }]), // GET /api/posts
 		get: base.get("/posts/:id").handler(({ params }) => ({ id: params.id })), // params.id: string
 		create: base
+			.post("/posts")
 			.body(z.object({ title: z.string(), body: z.string() }))
-			.handler(({ body }) => ({ id: "2", title: body.title, body: body.body })), // POST /api/posts/create
+			.handler(({ body }) => ({ id: "2", title: body.title, body: body.body })), // POST /api/posts
 	},
 };
 ```
@@ -581,6 +582,7 @@ export const router = {
 				return post;
 			}),
 		create: route
+			.post("/posts")
 			.body(z.object({ title: z.string(), body: z.string() }))
 			.handler(({ body }) => {
 				const post = { id: crypto.randomUUID(), ...body };

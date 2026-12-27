@@ -23,8 +23,9 @@ import * as z from "zod";
 type Post = { id: string; title: string; body: string };
 const posts = new Map<string, Post>();
 
-// POST /posts/create
+// POST /posts
 const create = route
+	.post("/posts")
 	.body(z.object({ title: z.string().min(1), body: z.string() }))
 	.handler(({ body: { title, body } }) => {
 		const post: Post = { id: crypto.randomUUID(), title, body };

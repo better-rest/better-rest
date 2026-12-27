@@ -24,8 +24,9 @@ export const heroClient = `const response = await client.posts.get({
 
 const title = response.body.title; // string`;
 
-export const routes = `// POST /posts/create, JSON body, 200 result.
+export const routes = `// POST /posts, JSON body, 200 result.
 const create = route
+	.post("/posts")
 	.body(z.object({ title: z.string(), body: z.string() }))
 	.handler(({ body: { title, body } }) => createPost(title, body));
 

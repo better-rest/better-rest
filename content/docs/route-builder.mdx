@@ -8,46 +8,37 @@ sidebar:
 A route is a chain of builder calls that ends with `.handler()`. Schemas can
 be any Standard Schema, such as Zod, Valibot or ArkType.
 
-## Defaults
+## Method and Path
 
 ```ts
 import { route } from "@better-rest/server";
 import * as z from "zod";
 
-const create = route
-	.body(z.object({ title: z.string(), body: z.string() }))
-	.handler(({ body }) => createPost(body));
-
-export const router = { posts: { create } }; // POST /posts/create
-```
-
-- A route without a method is a `POST`.
-- A route without a path gets its path from its keys in the route tree, such
-  as `/posts/create`.
-- A returned value is a JSON body with status `200`.
-- Route trees are plain objects, so split them into modules and combine them
-  however you like.
-
-## Method and Path
-
-```ts
-const search = route
-	.get("/posts/search")
-	.query(z.object({ term: z.string() }))
-	.handler(({ query }) => searchPosts(query.term));
+const list = route.get("/posts").handler(() => listPosts());
 
 const get = route
 	.get("/posts/:id")
 	.handler(({ params }) => findPost(params.id)); // params: { id: string }, from the path
 
-const list = route.get().handler(() => listPosts()); // GET, path from its keys
+const create = route
+	.post("/posts")
+	.body(z.object({ title: z.string(), body: z.string() }))
+	.handler(({ body }) => createPost(body));
+
+export const router = { posts: { list, get, create } };
 ```
 
 - The methods are `.get()`, `.post()`, `.put()`, `.patch()` and `.delete()`.
-- A `.params()` schema replaces the types inferred from the path.
 - A path is made of static segments and `:name` params, which the client fills
-  in and OpenAPI documents.
-- Static segments are made of ASCII letters, digits and `-._~@:`.
+  in and OpenAPI documents. Static segments are made of ASCII letters, digits
+  and `-._~@:`.
+- A `.params()` schema replaces the types inferred from the path.
+- A returned value is a JSON body with status `200`.
+- Route trees are plain objects, so split them into modules and combine them
+  however you like.
+
+A route without a method is a `POST`, and one without a path gets it from its
+keys in the route tree, such as `/posts/create`.
 
 ## Request
 

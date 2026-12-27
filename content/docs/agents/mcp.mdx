@@ -67,11 +67,4 @@ for (const { definition, call, route } of tools) {
 }
 ```
 
-Each part of serving tools belongs to one layer:
-
-| Part                                                                            | Handled by       |
-| ------------------------------------------------------------------------------- | ---------------- |
-| Tool definitions, running the route with its validation and middleware, results | better-rest      |
-| Transport, sessions and OAuth discovery                                         | The MCP SDK      |
-| Authenticating the caller, which tools it lists, the context of each call       | Your MCP handler |
-| Calling the model and the tool loop                                             | An agent SDK     |
+The MCP SDK handles the transport, sessions and OAuth discovery.

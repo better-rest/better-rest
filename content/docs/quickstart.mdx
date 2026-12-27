@@ -5,7 +5,7 @@ sidebar:
   icon: rocket
 ---
 
-This guide builds two routes with Bun and Zod. The same code runs on Deno and
+This guide builds two routes with Bun and Zod. The server also runs on Deno and
 Cloudflare Workers. On Node, import `createApp` from `@better-rest/server/node`.
 
 ```package-install
@@ -62,7 +62,7 @@ import { router } from "./router.ts";
 export default createApp(router);
 ```
 
-Run `bun server.ts` to serve it on port 3000.
+Run `bun server.ts` to serve it on port 3000, or `deno serve --port 3000 server.ts`.
 
 ## Call Them
 

@@ -85,7 +85,7 @@ const securityHeaders = defineAppMiddleware(async ({ next }) => {
   calling `next()`, the route doesn't run. Answering while it runs, such as after a
   timeout, doesn't stop it.
 - Code that reads or changes a route's body, such as a cache, belongs to the route,
-  in [`.use()`](/docs/middleware-and-context#add-middleware).
+  in [`.use()`](/docs/middleware-and-context#change-the-response).
 - `next()` returns before a streamed body is sent.
 
 It doesn't run for [local calls](/docs/client/local-calls) and

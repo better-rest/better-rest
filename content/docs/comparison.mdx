@@ -15,6 +15,9 @@ validation, responses, typed errors, and a client that knows all of them.
 
 ## What better-rest Is
 
+An API inspired by oRPC, about as light as Hono, and close to Elysia in speed on
+Bun.
+
 ### Included
 
 - **Just HTTP.** Methods, paths, params, query, headers and statuses are
@@ -64,6 +67,11 @@ myself if it matched my idea of what a framework should focus on:
 - **One wire format.** oRPC can serve the same procedure over its RPC protocol and as
   REST, each with its own handler, client link and rules for values. better-rest has
   one of each, and what your client sends is what anyone else would send.
+- **A step's name says when it runs.** In oRPC, middleware runs before or after
+  validation depending on whether it's added before or after the input schema.
+  better-rest has [guards](/docs/middleware-and-context#guards), a name borrowed from
+  other frameworks, that always run before validation, and middleware that always
+  runs after it.
 - **A smaller scope.** oRPC has its own rate limiting, locks, caching, pub/sub and
   encryption helpers. I'd rather [leave those to
   specialists](/docs/design/scope#hard-problems-go-to-specialists) and keep the parts

@@ -364,7 +364,8 @@ export default createApp(router, {
 ## App Middleware
 
 App middleware runs around every request, also when no route matches. `next()`
-returns the response, which is an error response when something failed.
+returns the response, which is an error response when something failed. Errors
+aren't logged by default, so log the response's `error` here.
 
 [App Middleware](https://better-rest.dev/docs/server/app-middleware)
 
@@ -374,6 +375,7 @@ import { createApp, defineAppMiddleware, route } from "@better-rest/server";
 const accessLog = defineAppMiddleware(async ({ request, route, next }) => {
 	const response = await next();
 	console.log(request.method, route?.path, response.status);
+	if (response.status >= 500) console.error(response.error);
 	return response;
 });
 
@@ -702,8 +704,8 @@ export async function loadPost(id: string) {
 ### Local Calls
 
 `call()` runs one route with its validation and middleware, without HTTP, such
-as in server code that uses what the browser calls over the API. Here a server
-component calls it.
+as in server code that uses what the browser calls over the API. Pass the headers
+that guards read as `request: { headers }`. Here a server component calls it.
 
 [Local Calls](https://better-rest.dev/docs/client/local-calls)
 

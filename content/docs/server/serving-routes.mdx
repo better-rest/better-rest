@@ -48,7 +48,8 @@ createServer(createApp(router)).listen(3000);
 </Tabs>
 
 - [Route errors](/docs/errors) are sent as error responses, and anything else thrown
-  as `INTERNAL_SERVER_ERROR`.
+  as `INTERNAL_SERVER_ERROR`. Nothing is logged until you
+  [report errors](/docs/errors#report-errors).
 - Requests that match no route get `ROUTE_NOT_FOUND`.
 - On Node, an error after the response started, such as in a failing stream,
   closes the response instead.
@@ -113,7 +114,7 @@ type CreateAppOptions = {
 
 On Node, the `context` function receives the `IncomingMessage`. On Fetch
 runtimes, it also receives what the runtime passes after the request, such as
-Cloudflare Workers' `env`:
+Bun's `server`, which knows the client's address, or Cloudflare Workers' `env`:
 
 ```ts
 export default createApp(router, {

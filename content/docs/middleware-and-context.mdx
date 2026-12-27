@@ -87,9 +87,9 @@ type HttpRequest = {
 };
 ```
 
-It's the same on every runtime. For anything else, such as the client's address
-or an abort signal, pass the runtime's own request through
-`context`.
+It's the same on every runtime. Cookies are in the `cookie` header, which you parse
+with a library. For anything else, such as the client's address, an abort signal or
+the raw body, pass the runtime's own request through `context`.
 
 ## Context
 
@@ -104,17 +104,13 @@ or an abort signal, pass the runtime's own request through
 ```ts
 const base = route.$context<{ db: Db }>();
 
-const withSession = base.use(async ({ context, request, next }) => {
-	const user = await findSession(
-		context.db,
-		request.headers.get("authorization"),
-	);
-	return next({ context: { user } }); // user: User | undefined
-});
-
-const profile = withSession
-	.get("/profile")
-	.handler(({ context }) => context.user);
+const get = base
+	.get("/posts/:id")
+	.use(async ({ context, params, next }) => {
+		const post = await context.db.findPost(params.id);
+		return next({ context: { post } });
+	})
+	.handler(({ context }) => context.post); // post: Post | undefined
 ```
 
 The server provides initial context through its `context` option, either as an
@@ -142,6 +138,24 @@ declare module "@better-rest/server" {
 	}
 }
 ```
+
+## Change the Response
+
+`next()` returns the response with its `status`, `headers`, `cookies` and `body`,
+which is what the handler returned. Return a copy to change it:
+
+```ts
+const cached = route.use(async ({ next }) => {
+	const response = await next();
+	return {
+		...response,
+		headers: { ...response.headers, "cache-control": "max-age=60" },
+	};
+});
+```
+
+A changed `body` must keep its type. The client is typed by the handler or
+`.response()`, not by what middleware returns.
 
 ## Respond and Catch
 

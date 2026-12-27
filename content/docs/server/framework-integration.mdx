@@ -1,12 +1,12 @@
 ---
 title: Framework Integration
-description: Serve routes from Express, Next.js, Hono or another framework.
+description: Serve routes from Express, Fastify, Next.js, Hono or another framework.
 ---
 
 There's no adapter per framework, only two kinds of request. Import `createApp`
 from `@better-rest/server` for frameworks built on Fetch `Request`, such as
 Next.js, Astro and Hono, and from `@better-rest/server/node` for ones built on
-Node's `IncomingMessage`, such as Express.
+Node's `IncomingMessage`, such as Express and Fastify.
 
 Then pass the app every request under one path, such as `/api`, and set the same
 path as `mountPath`.
@@ -18,7 +18,7 @@ path as `mountPath`.
 
 ```ts app/api/[...path]/route.ts
 import { createApp } from "@better-rest/server";
-import { router } from "./router.ts";
+import { router } from "../../../router";
 
 const app = createApp(router, { mountPath: "/api" });
 
@@ -32,7 +32,7 @@ export const POST = app.fetch;
 ```ts src/pages/api/[...path].ts
 import type { APIRoute } from "astro";
 import { createApp } from "@better-rest/server";
-import { router } from "./router.ts";
+import { router } from "../../router";
 
 const app = createApp(router, { mountPath: "/api" });
 
@@ -79,6 +79,36 @@ app.listen(3000);
 A body that a parser such as `express.json()` already read is taken from
 `req.body`, and still validated. Otherwise the app reads it.
 
+## Fastify
+
+Fastify parses bodies itself, so register the app in a scope whose parser leaves
+them unread:
+
+```ts server.ts
+import Fastify from "fastify";
+import { createApp } from "@better-rest/server/node";
+import { router } from "./router.ts";
+
+const api = createApp(router, { mountPath: "/api" });
+
+const app = Fastify();
+app.register(async (scope) => {
+	scope.removeAllContentTypeParsers();
+	scope.addContentTypeParser("*", (_request, _payload, done) => done(null));
+	scope.all("/api/*", (request, reply) => {
+		reply.hijack();
+		// Headers that plugins set, such as for CORS.
+		for (const [name, value] of Object.entries(reply.getHeaders())) {
+			if (value !== undefined) reply.raw.setHeader(name, value);
+		}
+		return api(request.raw, reply.raw);
+	});
+});
+await app.listen({ port: 3000 });
+```
+
+Fastify's `bodyLimit` and `onSend` hooks don't apply to these routes.
+
 ## Pass Values to Routes
 
 Pass what the framework's middleware found, such as the user, after the request,
@@ -114,4 +144,5 @@ app.use("/api", (req, res) => api(req, res, req.user));
 ## Errors
 
 The app sends every error itself, so the framework's error handling doesn't see
-them, and a request under its path that matches no route gets `ROUTE_NOT_FOUND`.
+them. [Report them](/docs/errors#report-errors) in app middleware instead. A request
+under its path that matches no route gets `ROUTE_NOT_FOUND`.

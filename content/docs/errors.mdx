@@ -162,7 +162,7 @@ const create = route
 
 ## Report Errors
 
-[App middleware](/docs/server/app-middleware) receives the `RouteError` that a
+Errors aren't logged by default. [App middleware](/docs/server/app-middleware) receives the `RouteError` that a
 response was made from. Anything else that was thrown is its `cause`:
 
 ```ts
@@ -181,6 +181,16 @@ Throw another error in app middleware to send it instead, such as one with the
 issues of a failed request validation, for a form to show next to its fields:
 
 ```ts
+import {
+	defineAppMiddleware,
+	RequestValidationIssues,
+	route,
+	routeError,
+	toSentIssues,
+	type,
+	type SentRequestValidationIssues,
+} from "@better-rest/server";
+
 const ValidationFailed = routeError("VALIDATION_FAILED", {
 	status: 400,
 	data: type<SentRequestValidationIssues>(),
@@ -198,8 +208,8 @@ const sendIssues = defineAppMiddleware(async ({ next }) => {
 });
 ```
 
-The client types the issues on every route built from `base`. Some schema
-libraries quote the input in their messages.
+The client types the issues on every route built from `base`, each with its
+`message` and `path`. Some schema libraries quote the input in their messages.
 
 ### Error Format
 

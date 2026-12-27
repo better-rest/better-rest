@@ -34,7 +34,7 @@ const get = route
 	.get("/posts/:id")
 	.params(z.object({ id: z.string() }))
 	.error("POST_NOT_FOUND", { status: 404 })
-	.handler(({ params, errors }) => {
+	.handler(({ params, errors, respond }) => {
 		const post = findPost(params.id);
 		if (!post) throw errors.POST_NOT_FOUND();
 		return respond(post, { headers: { "x-powered-by": "better-rest" } });

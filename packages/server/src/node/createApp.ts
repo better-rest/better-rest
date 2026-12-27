@@ -1,10 +1,6 @@
 import type { EmptyObject } from "@better-rest/core/utils";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import {
-	serveRoutes,
-	type AppOptions,
-	type DeclaredArgs,
-} from "../app/serveRoutes.ts";
+import { serveRoutes, type AppOptions } from "../app/serveRoutes.ts";
 import type {
 	RuntimeImplementationTree,
 	TreeInitialContext,
@@ -28,7 +24,7 @@ export type NodeAppContext<TArgs extends unknown[], TContext extends object> =
 export type CreateNodeAppOptions<
 	TArgs extends unknown[] = [],
 	TContext extends object = EmptyObject,
-> = AppOptions<TArgs> & {
+> = AppOptions & {
 	/**
 	 * The initial context the routes require, or a function that returns it for
 	 * each request. Required when any route declares initial context.
@@ -62,7 +58,7 @@ export function createApp<
 >(
 	router: TRouter,
 	options?: CreateNodeAppOptions<TArgs, TreeInitialContext<TRouter>>,
-): NodeApp<DeclaredArgs<TArgs>>;
+): NodeApp<TArgs>;
 /**
  * Creates a request listener for routes that require initial context, so
  * `context` is required.
@@ -77,7 +73,7 @@ export function createApp<
 	options: CreateNodeAppOptions<TArgs, TreeInitialContext<TRouter>> & {
 		context: NodeAppContext<TArgs, TreeInitialContext<TRouter>>;
 	},
-): NodeApp<DeclaredArgs<TArgs>>;
+): NodeApp<TArgs>;
 export function createApp(
 	router: RuntimeImplementationTree,
 	options: CreateNodeAppOptions<unknown[], object> = {},

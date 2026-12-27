@@ -144,9 +144,6 @@ export const implementedGuard = implement(contract).guard(() => {});
 export const implementedLeafGuard = implement(contract).users.get.guard(() => ({
 	context: { requestId: "1" },
 }));
-export const audit = defineAppMiddleware<[env: { name: string }]>(({ next }) =>
-	next(),
-);
 export const accessLog = defineAppMiddleware(({ next }) => next());
 export const loggedApp = createApp(
 	{ get: route.get("/").handler(() => "ok") },

@@ -2,7 +2,6 @@ import { route } from "../builder/routeBuilder.ts";
 import type { ResolvedRoute } from "@better-rest/core";
 import { defineAppMiddleware, type AppResponse } from "./appMiddleware.ts";
 import { createApp, type App } from "./createApp.ts";
-import { createApp as createNodeApp, type NodeApp } from "../node/createApp.ts";
 
 type Env = { DB: { name: string } };
 
@@ -27,26 +26,7 @@ describe("createApp", () => {
 		expectTypeOf(app.fetch).parameters.toEqualTypeOf<[Request, Env]>();
 	});
 
-	it("requires the arguments that app middleware reads", () => {
-		const audit = defineAppMiddleware<[env: Env]>(({ args: [env], next }) => {
-			expectTypeOf(env).toEqualTypeOf<Env>();
-			return next();
-		});
-		const log = defineAppMiddleware(({ next }) => next());
-		const app = createApp(routes, { middleware: [log, audit] });
-		expectTypeOf(app.fetch).parameters.toEqualTypeOf<[Request, Env]>();
-		const nodeApp = createNodeApp(routes, { middleware: [log, audit] });
-		expectTypeOf(nodeApp).toEqualTypeOf<NodeApp<[Env]>>();
-		const both = createApp(routes, {
-			context: (_request, env: Env) => ({ db: env.DB }),
-			middleware: [log, audit],
-		});
-		expectTypeOf(both.fetch).parameters.toEqualTypeOf<[Request, Env]>();
-		// Middleware that doesn't read them leaves the app without any.
-		expectTypeOf(createApp(routes, { middleware: [log] })).toEqualTypeOf<App>();
-		expectTypeOf(
-			createNodeApp(routes, { middleware: [log] }),
-		).toEqualTypeOf<NodeApp>();
+	it("types what app middleware receives", () => {
 		createApp(routes, {
 			middleware: [
 				async ({ route: matched, next }) => {
@@ -60,8 +40,8 @@ describe("createApp", () => {
 	});
 
 	it("keeps app and route middleware apart", () => {
-		// @ts-expect-error App middleware receives `args`, which routes don't have.
-		route.use(defineAppMiddleware(({ next }) => next()));
+		// @ts-expect-error App middleware's `next()` returns another response.
+		route.get("/").use(defineAppMiddleware(({ next }) => next()));
 		const forRoutes = route.defineMiddleware(({ next }) => next());
 		// @ts-expect-error Route middleware receives `context`, which apps don't have.
 		createApp(routes, { middleware: [forRoutes] });

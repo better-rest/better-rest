@@ -6,12 +6,7 @@ import type { HttpMethod } from "@better-rest/core/contract";
 import type { EmptyObject } from "@better-rest/core/utils";
 import { bodyAlreadyRead } from "../pipeline/requestHandler.ts";
 import { toResponse } from "../pipeline/response.ts";
-import {
-	serveRoutes,
-	type AppOptions,
-	type DeclaredArgs,
-	type Runtime,
-} from "./serveRoutes.ts";
+import { serveRoutes, type AppOptions, type Runtime } from "./serveRoutes.ts";
 
 /**
  * Options of `createApp()`.
@@ -21,7 +16,7 @@ import {
 export type CreateAppOptions<
 	TArgs extends unknown[] = [],
 	TContext extends object = EmptyObject,
-> = AppOptions<TArgs> & {
+> = AppOptions & {
 	/**
 	 * The initial context the routes require, or a function that returns it for
 	 * each request. Required when any route declares initial context.
@@ -100,7 +95,7 @@ export function createApp<
 >(
 	router: TRouter,
 	options?: CreateAppOptions<TArgs, TreeInitialContext<TRouter>>,
-): App<DeclaredArgs<TArgs>>;
+): App<TArgs>;
 /**
  * Creates an app for routes that require initial context, so `context` is
  * required.
@@ -115,7 +110,7 @@ export function createApp<
 	options: CreateAppOptions<TArgs, TreeInitialContext<TRouter>> & {
 		context: AppContext<TArgs, TreeInitialContext<TRouter>>;
 	},
-): App<DeclaredArgs<TArgs>>;
+): App<TArgs>;
 export function createApp(
 	router: RuntimeImplementationTree,
 	options: CreateAppOptions<unknown[], object> = {},

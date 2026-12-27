@@ -101,7 +101,7 @@ type CreateAppOptions = {
 	/**
 	 * Runs around every request, in order with the first one outermost.
 	 */
-	middleware?: AppMiddleware<TArgs>[];
+	middleware?: AppMiddleware[];
 	/** Skips request validation. The types stay as if the schemas ran. */
 	disableRequestValidation?: boolean;
 	/** Skips response validation. The types stay as if the schemas ran. */

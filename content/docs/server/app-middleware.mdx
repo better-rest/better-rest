@@ -35,13 +35,11 @@ middleware can't pass values to routes.
 ## Arguments
 
 ```ts
-type AppMiddlewareRequest<TArgs> = {
+type AppMiddlewareRequest = {
 	/** The request as it was sent: `method`, `url` and `headers`. */
 	request: HttpRequest;
 	/** The matched route's definition, or `undefined` when none matches. */
 	route: ResolvedRoute | undefined;
-	/** What was passed after the request, such as Cloudflare Workers' `env`. */
-	args: TArgs;
 	/** Builds a response with a status, headers or cookies. */
 	respond: Respond;
 	/**
@@ -50,17 +48,6 @@ type AppMiddlewareRequest<TArgs> = {
 	 */
 	next: () => AppResponse | Promise<AppResponse>;
 };
-```
-
-To read `args`, declare them with a type argument. Serving the app without them
-is then a type error:
-
-```ts
-const audit = defineAppMiddleware<[env: Env]>(async ({ args: [env], next }) => {
-	const response = await next();
-	await env.AUDIT.send({ status: response.status });
-	return response;
-});
 ```
 
 ## The Response

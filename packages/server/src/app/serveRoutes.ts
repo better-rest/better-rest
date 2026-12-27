@@ -32,20 +32,14 @@ import {
 	type AppMiddleware,
 } from "./appMiddleware.ts";
 
-// Middleware that doesn't declare arguments accepts any, which would make the app
-// accept any too.
-export type DeclaredArgs<TArgs extends unknown[]> = unknown[] extends TArgs
-	? []
-	: TArgs;
-
 /** The options of `createApp()` on every runtime. */
-export type AppOptions<TArgs extends unknown[] = unknown[]> = {
+export type AppOptions = {
 	/**
 	 * Runs around every request, in order with the first one outermost.
 	 *
 	 * @see {@link https://better-rest.dev/docs/server/app-middleware}
 	 */
-	middleware?: readonly AppMiddleware<TArgs>[];
+	middleware?: readonly AppMiddleware[];
 	/**
 	 * The path the routes are served under, such as `/api`. Clients take the same
 	 * `mountPath`.
@@ -175,7 +169,7 @@ export const serveRoutes = <TRequest, TTarget, TOutput>(
 			const result = middleware?.length
 				? runAppMiddleware(
 						middleware,
-						{ request: httpRequest, route, args },
+						{ request: httpRequest, route },
 						options.sse,
 						() => runMatch(match, request, httpRequest, args),
 						(error) => sendError(error, toReply),

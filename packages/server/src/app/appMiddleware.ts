@@ -44,13 +44,11 @@ export type AppMiddlewareResult =
 	| Response;
 
 /** What app middleware receives. */
-export type AppMiddlewareRequest<TArgs extends unknown[] = unknown[]> = {
+export type AppMiddlewareRequest = {
 	/** The request as it was sent. */
 	request: HttpRequest;
 	/** The matched route's definition, or `undefined` when none matches. */
 	route: ResolvedRoute | undefined;
-	/** What was passed after the request, such as Cloudflare Workers' `env`. */
-	args: TArgs;
 	/** Builds a response with a status, headers or cookies. */
 	respond: RouteRespond;
 	/**
@@ -66,8 +64,8 @@ export type AppMiddlewareRequest<TArgs extends unknown[] = unknown[]> = {
  *
  * @see {@link https://better-rest.dev/docs/server/app-middleware}
  */
-export type AppMiddleware<TArgs extends unknown[] = unknown[]> = (
-	request: AppMiddlewareRequest<TArgs>,
+export type AppMiddleware = (
+	request: AppMiddlewareRequest,
 ) => MaybePromise<AppMiddlewareResult>;
 
 /**
@@ -76,13 +74,10 @@ export type AppMiddleware<TArgs extends unknown[] = unknown[]> = (
  *
  * @remarks Return the response of `next()` or a changed copy of it, or your own
  * from `respond()` or a Fetch `Response`.
- * The type argument declares what's passed after the request.
  *
  * @see {@link https://better-rest.dev/docs/server/app-middleware}
  */
-export function defineAppMiddleware<TArgs extends unknown[] = unknown[]>(
-	middleware: AppMiddleware<TArgs>,
-): AppMiddleware<TArgs> {
+export function defineAppMiddleware(middleware: AppMiddleware): AppMiddleware {
 	return middleware;
 }
 

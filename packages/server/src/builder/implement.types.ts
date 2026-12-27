@@ -1,31 +1,32 @@
 import type { Contract, RouteDefinition } from "@better-rest/core/contract";
 import type { EmptyObject, MaybePromise } from "@better-rest/core/utils";
-import type { HandlerMethodFor, StaticMethodFor } from "./routeBuilder.ts";
+import type { HandlerMethodFor } from "./routeBuilder.ts";
 import type {
-	AnyReusableMiddleware,
-	ContextAfterInline,
-	ContextAfterReusable,
+	ContextAfterGuard,
+	ContextAfterMiddleware,
 	ContextFields,
-	InitialAfterReusable,
-	IsStaticRoute,
+	GuardRequest,
+	GuardResult,
 	MetaShapeOf,
 	MiddlewareRequest,
 	MiddlewareResponse,
-	RequestFields,
-	ReusableMiddlewareRequest,
+	DefinedGuardRequest,
+	DefinedMiddlewareRequest,
 } from "./routeBuilder.types.ts";
 import type { ExtendContext } from "./context.ts";
 
 type ContractRoute = { readonly "~betterrest": RouteDefinition };
 
-// The root of an implementer tree has `use()` and `$context()`, so the
-// contract's top-level keys can't use them.
+type ReservedKey = "use" | "guard" | "$context";
+
+// The root of an implementer tree has these methods, so the contract's top-level
+// keys can't use them.
 export type ReservedImplementerKeyCheck<TContract> =
 	TContract extends ContractRoute
 		? unknown
 		: {
-				[TKey in Extract<keyof TContract, "use" | "$context">]: {
-					"~error": "`use` and `$context` are reserved for the implementer's methods. Rename the top-level route or group.";
+				[TKey in Extract<keyof TContract, ReservedKey>]: {
+					"~error": "`use`, `guard` and `$context` are reserved for the implementer's methods. Rename the top-level route or group.";
 				};
 			};
 
@@ -45,29 +46,45 @@ type MissingResponse = {
 	}): never;
 };
 
+/** The `guard()` method of a contract route, until it has `use()` middleware. */
+export type ImplementerLeafGuard<
+	TContract extends ContractRoute,
+	TInitial extends object,
+	TContext extends object,
+> = {
+	/** Adds a guard to this contract leaf, which runs before the request's input is read. @see {@link https://better-rest.dev/docs/middleware-and-context#guards} */
+	guard<TResult extends MaybePromise<GuardResult>>(
+		guard: (
+			request: GuardRequest<TContract["~betterrest"], TContext>,
+		) => TResult,
+	): ContractImplementerLeaf<
+		TContract,
+		TInitial,
+		ContextAfterGuard<TContext, Awaited<TResult>>
+	>;
+};
+
 /** A contract route to implement with a handler, middleware and context. */
 export type ContractImplementerLeaf<
 	TContract extends ContractRoute,
 	TInitial extends object,
 	TContext extends object = TInitial,
-	TStatic extends boolean = true,
+	TUsed extends boolean = false,
 > = {
 	readonly "~betterrest": TContract["~betterrest"] &
 		ContextFields<TInitial, TContext>;
 } & (HasResponse<TContract["~betterrest"]> extends true
-	? HandlerMethodFor<TContract["~betterrest"], TInitial, TContext> &
-			(TStatic extends true
-				? IsStaticRoute<TContract["~betterrest"]> extends true
-					? StaticMethodFor<TContract["~betterrest"], TInitial, TContext>
-					: EmptyObject
-				: EmptyObject)
-	: MissingResponse) & {
+	? HandlerMethodFor<TContract["~betterrest"], TInitial, TContext>
+	: MissingResponse) &
+	(TUsed extends true
+		? EmptyObject
+		: ImplementerLeafGuard<TContract, TInitial, TContext>) & {
 		/** Declares initial context the server provides. @see {@link https://better-rest.dev/docs/middleware-and-context#context} */
 		$context<TValues extends object>(): ContractImplementerLeaf<
 			TContract,
 			ExtendContext<TInitial, TValues>,
 			ExtendContext<TContext, TValues>,
-			TStatic
+			TUsed
 		>;
 		/** Wraps this contract leaf with middleware. @see {@link https://better-rest.dev/docs/middleware-and-context} */
 		use<TResult extends MaybePromise<MiddlewareResponse>>(
@@ -77,25 +94,8 @@ export type ContractImplementerLeaf<
 		): ContractImplementerLeaf<
 			TContract,
 			TInitial,
-			ContextAfterInline<TContext, Awaited<TResult>>,
-			false
-		>;
-		/** Wraps this contract leaf with middleware defined with `route.middleware()`. @see {@link https://better-rest.dev/docs/middleware-and-context#reuse-middleware} */
-		use<TMiddleware extends AnyReusableMiddleware>(
-			middleware: TMiddleware &
-				NoInfer<
-					(
-						request: MiddlewareRequest<
-							TContract["~betterrest"],
-							ContextAfterReusable<TContext, TMiddleware>
-						>,
-					) => unknown
-				>,
-		): ContractImplementerLeaf<
-			TContract,
-			InitialAfterReusable<TInitial, TContext, TMiddleware>,
-			ContextAfterReusable<TContext, TMiddleware>,
-			false
+			ContextAfterMiddleware<TContext, Awaited<TResult>>,
+			true
 		>;
 	};
 
@@ -104,15 +104,15 @@ export type ContractImplementerNode<
 	TContract extends Contract,
 	TInitial extends object,
 	TContext extends object = TInitial,
-	TStatic extends boolean = true,
+	TUsed extends boolean = false,
 > = TContract extends ContractRoute
-	? ContractImplementerLeaf<TContract, TInitial, TContext, TStatic>
+	? ContractImplementerLeaf<TContract, TInitial, TContext, TUsed>
 	: {
 			readonly [TKey in keyof TContract]: ContractImplementerNode<
 				Extract<TContract[TKey], Contract>,
 				TInitial,
 				TContext,
-				TStatic
+				TUsed
 			>;
 		};
 
@@ -122,49 +122,56 @@ type ContractMetaShape<TContract> = TContract extends ContractRoute
 			[TKey in keyof TContract]: ContractMetaShape<TContract[TKey]>;
 		}[keyof TContract];
 
+/** The `guard()` method of a contract implementer tree, until it has `use()` middleware. */
+export type ImplementerRootGuard<
+	TContract extends Contract,
+	TInitial extends object,
+	TContext extends object,
+> = {
+	/** Adds a guard to each route in this implementation tree, which runs before the request's input is read. @see {@link https://better-rest.dev/docs/middleware-and-context#guards} */
+	guard<TResult extends MaybePromise<GuardResult>>(
+		guard: (
+			request: DefinedGuardRequest<
+				EmptyObject,
+				TContext,
+				ContractMetaShape<TContract>
+			>,
+		) => TResult,
+	): ContractImplementerRoot<
+		TContract,
+		TInitial,
+		ContextAfterGuard<TContext, Awaited<TResult>>
+	>;
+};
+
 /** The `$context()` and `use()` methods of a contract implementer tree. */
 export type ImplementerRootMethods<
 	TContract extends Contract,
 	TInitial extends object,
 	TContext extends object = TInitial,
-	TMetaShape extends object = ContractMetaShape<TContract>,
-	TStatic extends boolean = true,
+	TUsed extends boolean = false,
 > = {
 	/** Declares initial context the server provides for every route in this tree. @see {@link https://better-rest.dev/docs/middleware-and-context#context} */
 	$context<TValues extends object>(): ContractImplementerRoot<
 		TContract,
 		ExtendContext<TInitial, TValues>,
 		ExtendContext<TContext, TValues>,
-		TStatic
+		TUsed
 	>;
 	/** Applies middleware to each route in this implementation tree. @see {@link https://better-rest.dev/docs/middleware-and-context} */
 	use<TResult extends MaybePromise<MiddlewareResponse>>(
 		middleware: (
-			request: ReusableMiddlewareRequest<RequestFields, TContext, TMetaShape>,
+			request: DefinedMiddlewareRequest<
+				EmptyObject,
+				TContext,
+				ContractMetaShape<TContract>
+			>,
 		) => TResult,
 	): ContractImplementerRoot<
 		TContract,
 		TInitial,
-		ContextAfterInline<TContext, Awaited<TResult>>,
-		false
-	>;
-	/** Applies middleware defined with `route.middleware()` to each route in this implementation tree. @see {@link https://better-rest.dev/docs/middleware-and-context#reuse-middleware} */
-	use<TMiddleware extends AnyReusableMiddleware>(
-		middleware: TMiddleware &
-			NoInfer<
-				(
-					request: ReusableMiddlewareRequest<
-						RequestFields,
-						ContextAfterReusable<TContext, TMiddleware>,
-						TMetaShape
-					>,
-				) => unknown
-			>,
-	): ContractImplementerRoot<
-		TContract,
-		InitialAfterReusable<TInitial, TContext, TMiddleware>,
-		ContextAfterReusable<TContext, TMiddleware>,
-		false
+		ContextAfterMiddleware<TContext, Awaited<TResult>>,
+		true
 	>;
 };
 
@@ -173,25 +180,22 @@ export type ContractImplementerRoot<
 	TContract extends Contract,
 	TInitial extends object,
 	TContext extends object = TInitial,
-	TStatic extends boolean = true,
+	TUsed extends boolean = false,
 > = TContract extends ContractRoute
-	? ContractImplementerNode<TContract, TInitial, TContext, TStatic>
+	? ContractImplementerNode<TContract, TInitial, TContext, TUsed>
 	: {
 			readonly [
-				TKey in Exclude<keyof TContract, "use" | "$context">
+				TKey in Exclude<keyof TContract, ReservedKey>
 			]: ContractImplementerNode<
 				Extract<TContract[TKey], Contract>,
 				TInitial,
 				TContext,
-				TStatic
+				TUsed
 			>;
-		} & ImplementerRootMethods<
-			TContract,
-			TInitial,
-			TContext,
-			ContractMetaShape<TContract>,
-			TStatic
-		>;
+		} & ImplementerRootMethods<TContract, TInitial, TContext, TUsed> &
+			(TUsed extends true
+				? EmptyObject
+				: ImplementerRootGuard<TContract, TInitial, TContext>);
 
 /** The routes of a contract, to implement with handlers. */
 export type ContractImplementer<

@@ -5,38 +5,36 @@ sidebar:
   icon: layers
 ---
 
-Middleware runs around a route's handler. Use it for guards, transactions,
-timing or caching. It receives the same arguments as the handler, and passes
-values to the handler through `context`.
+Guards and middleware belong to a route, or to a builder that many routes share.
+A guard runs first and decides whether the caller can use the route. Middleware
+runs around the handler, such as for transactions, timing or caching. Both pass
+values to the handler through `context`, typed.
+
+For what concerns every request and not a route, such as CORS or an access log,
+use [app middleware](/docs/server/app-middleware).
 
 ## Add Middleware
 
 ```ts
-const profile = route
-	.$context<{ headers: Headers }>()
-	.get("/profile")
-	.error("UNAUTHORIZED", { status: 401 })
-	.use(async ({ next }) => {
+const list = route
+	.get("/posts")
+	.query(z.object({ author: z.string().optional() }))
+	.use(async ({ query, next }) => {
 		const started = performance.now();
 		try {
 			return await next();
 		} finally {
-			console.log(performance.now() - started);
+			console.log(query.author, performance.now() - started);
 		}
 	})
-	.use(async ({ context, errors, next }) => {
-		const user = await authenticate(context.headers.get("authorization"));
-		if (!user) throw errors.UNAUTHORIZED();
-		return next({ context: { user } });
-	})
-	.handler(({ context }) => context.user);
+	.handler(({ query }) => findPosts(query.author));
 ```
 
 - Middleware runs after the request is validated, in the order it's added.
 - `next()` runs the rest of the chain and returns its response. Calling it
   again runs the rest again, such as to retry.
 - Return the response from `next()`, or `respond()` to answer without running
-  the handler. Returning anything else is a type error.
+  the handler.
 - Middleware sees the types of the request schemas and errors defined before
   its `.use()`.
 - Errors thrown later in the chain come out of `next()`, so `try`/`finally`
@@ -47,38 +45,69 @@ A streamed body is sent after the chain returns, so code after `next()` runs
 before a stream finishes.
 :::
 
-## Middleware or Interceptor
+## Guards
 
-Both wrap a request, at different points:
+A guard decides whether the caller can use the route, before the request's input
+is read. A caller who isn't signed in then gets a `401`, even when their request
+is also invalid:
 
-|          | Middleware                              | [Interceptor](/docs/server/interceptors)  |
-| -------- | --------------------------------------- | ----------------------------------------- |
-| Runs for | the routes it's added to                | every request, unmatched ones included    |
-| Runs     | after the request is validated          | before the request is validated           |
-| Receives | the handler's arguments, typed          | the Fetch `Request` and the matched route |
-| Can      | add `context`, throw the route's errors | answer early, change the response         |
-| Suits    | auth, transactions, anything typed      | CORS, logging, rate limits                |
+```ts
+const authenticated = route
+	.error("UNAUTHORIZED", { status: 401 })
+	.guard(async ({ request, errors }) => {
+		const user = await authenticate(request.headers.get("authorization"));
+		if (!user) throw errors.UNAUTHORIZED();
+		return { context: { user } };
+	});
 
-An invalid request gets a `400` even when middleware would have thrown a more
-fitting error, since validation comes first. An interceptor can throw it
-earlier, but runs before `context` is created.
+const create = authenticated
+	.post("/posts")
+	.body(z.object({ title: z.string(), body: z.string() }))
+	.handler(({ body, context }) => createPost(body, context.user));
+```
+
+- Throw to reject. Return `{ context }` to add values to the context, or nothing
+  to continue.
+- It receives the `request`, `context`, `route` and `errors`. A check that needs
+  the input, such as whether the user owns the post, goes in `.use()` or the
+  handler.
+- Guards run in the order they're added, wherever the schemas are defined. Add
+  them before any `.use()`.
+
+## Request
+
+Guards, middleware and handlers receive the `request` as it was sent:
+
+```ts
+type HttpRequest = {
+	method: string;
+	url: string;
+	/** The headers as they were sent, before validation. Also iterable. */
+	headers: Pick<Headers, "get" | "has">;
+};
+```
+
+It's the same on every runtime. For anything else, such as the client's address
+or an abort signal, pass the runtime's own request through
+`context`.
 
 ## Context
 
 `context` holds two kinds of values:
 
 - **Initial context**: values the server provides for every request, such as a
-  database client or the native request. Declare them with `$context<T>()`.
-- **Injected context**: values middleware adds with `next({ context })`,
-  typed for everything after it.
+  database client or the runtime's own request. Declare them with
+  `$context<T>()`.
+- **Injected context**: values that a guard returns or middleware passes to
+  `next({ context })`, typed for everything after it.
 
 ```ts
-const base = route.$context<{ db: Db; headers: Headers }>();
+const base = route.$context<{ db: Db }>();
 
-const withSession = base.use(async ({ context, next }) => {
+const withSession = base.use(async ({ context, request, next }) => {
 	const user = await findSession(
 		context.db,
-		context.headers.get("authorization"),
+		request.headers.get("authorization"),
 	);
 	return next({ context: { user } }); // user: User | undefined
 });
@@ -92,14 +121,17 @@ The server provides initial context through its `context` option, either as an
 object or as a function of the request:
 
 ```ts
+createApp(router, { context: { db } });
+
 createApp(router, {
-	context: async (request) => ({ db, headers: request.headers }),
+	context: (request) => ({ db, signal: request.signal }),
 });
 ```
 
 - The option is required, and type-checked, when any route declares initial
   context.
-- [Framework handlers](/docs/server/framework-integration) take it per request.
+- In a [framework](/docs/server/framework-integration#pass-values-to-routes), the
+  function also receives what you pass after the request.
 
 To require the same initial context on every route, augment `DefaultContext`:
 
@@ -140,67 +172,70 @@ const withUserNotFound = route.error(UserNotFound).use(async ({ next }) => {
 - What middleware returns is validated and sent the same way as a handler's
   response.
 
-## Reuse Middleware
+## Share Between Routes
 
-`route.middleware()` defines middleware once to add to many routes:
+Routes built from the same builder share its guards and middleware, so that's all
+most APIs need:
 
 ```ts
-const transaction = route.middleware(({ next }) =>
+const transactional = authenticated.use(({ next }) =>
 	db.transaction(async () => next()),
 );
 
-const list = route
-	.use(transaction)
-	.get("/posts")
-	.handler(() => listPosts());
+const create = transactional
+	.post("/posts")
+	.body(z.object({ title: z.string(), body: z.string() }))
+	.handler(({ body, context }) => createPost(body, context.user));
 ```
 
-Middleware sees the types of the builder it's defined on:
+### Define Once
 
-- **Inline with `.use()`**: what the route declares before it.
-- **`.middleware()` on a builder**: what that builder declares. It can only be
-  added to routes that have the same request schemas, errors and metadata.
-- **`route.middleware()` with a type argument**: the request fields that the
-  type argument declares, without schemas, such as
-  `route.middleware<{ headers: { authorization: string } }>(...)`.
+For routes that don't share a builder, define the guard or middleware on its own
+with `.defineGuard()` or `.defineMiddleware()`, and add it with `.guard()` or
+`.use()`:
 
 ```ts
-const Unauthorized = routeError("UNAUTHORIZED", { status: 401 });
-
-const attachUser = route
+const base = route
 	.$context<{ db: Db }>()
-	.headers(z.object({ authorization: z.string() }))
-	.error(Unauthorized)
-	.middleware(async ({ headers, errors, next, context }) => {
-		const user = await authenticate(context.db, headers.authorization);
-		if (!user) throw errors.UNAUTHORIZED();
-		return next({ context: { user } });
-	});
+	.error("UNAUTHORIZED", { status: 401 });
 
-const profile = route
-	.headers(z.object({ authorization: z.string() }))
-	.error(Unauthorized)
-	.use(attachUser) // the route now requires `db` from the server
+const requireUser = base.defineGuard(async ({ request, context, errors }) => {
+	const token = request.headers.get("authorization");
+	const user = await context.db.findUser(token);
+	if (!user) throw errors.UNAUTHORIZED();
+	return { context: { user } };
+});
+
+const timing = route.defineMiddleware(async ({ route, next }) => {
+	const started = performance.now();
+	const response = await next();
+	console.log(route.path, performance.now() - started);
+	return response;
+});
+
+const profile = base
+	.guard(requireUser)
+	.use(timing)
 	.get("/profile")
 	.handler(({ context }) => context.user);
 ```
 
-If the middleware reads context that the route doesn't have yet, the server
-must provide it as initial context.
+It's typed by what its builder declares, such as `db` and `UNAUTHORIZED` here. A
+route that uses it must declare the same, or it's a type error. Defined on `route`
+itself, it can be added to any route.
 
 ## Metadata
 
 Metadata describes a route to code that runs on many routes, such as an access
-check in middleware or an
+check in a guard or an
 [OpenAPI transform](/docs/openapi#transform-operations). Declare its shape
 with `$meta<T>()`, and set it with `.meta()`:
 
 ```ts
 type Access = "public" | "signed-in" | "posts:write";
 
-const base = route.$meta<{ access: Access }>().use(({ route, next }) => {
-	checkAccess(route.meta?.access);
-	return next();
+const base = route.$meta<{ access: Access }>().guard(({ route, request }) => {
+	checkAccess(route.meta?.access, request);
 });
 
 base.get("/health").meta({ access: "public" });
@@ -208,7 +243,7 @@ base.post("/posts").meta({ access: "posts:delete" }); // type error
 ```
 
 - Repeated `.meta()` calls are merged.
-- Reusable middleware, and middleware added before `.meta()`, see
+- Guards and middleware that are defined once, or added before `.meta()`, see
   `route.meta` as `Partial<T> | undefined`, since a route may set any keys or
   none.
 

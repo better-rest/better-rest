@@ -4,7 +4,6 @@ import { type } from "../standard-schema/type.ts";
 import { routeError } from "../contract/routeError.ts";
 import { sse } from "../contract/sse.ts";
 import { createClient } from "./createClient.ts";
-import { clientInterceptor } from "./interceptor.ts";
 import type { FetchOptions, InferClientRequest } from "./request.ts";
 import type {
 	InferClientError,
@@ -136,10 +135,18 @@ describe("createClient types", () => {
 		>().toEqualTypeOf<number>();
 	});
 
-	it("types an intercepted route's path as resolved", () => {
-		clientInterceptor(({ route, next }) => {
-			expectTypeOf(route.path).toEqualTypeOf<`/${string}`>();
-			return next();
+	it("types a custom fetch, whose route has a resolved path", () => {
+		const contract = { get: route.get("/") };
+		createClient(contract, { fetch: globalThis.fetch });
+		createClient(contract, {
+			fetch: (request, init, route) => {
+				expectTypeOf(route?.path).toEqualTypeOf<`/${string}` | undefined>();
+				return fetch(request, init);
+			},
 		});
+		const workersFetch = async (_request: Request, _env: { DB: string }) =>
+			new Response();
+		// @ts-expect-error The second argument is the fetch options, not the environment.
+		createClient(contract, { fetch: workersFetch });
 	});
 });

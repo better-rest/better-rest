@@ -95,12 +95,13 @@ type CreateClientOptions = {
 	 * in calls.
 	 */
 	headers?: ClientHeaders;
-	/** Functions that run around each request. */
-	interceptors?: readonly ClientInterceptor[];
 	/** Fetch options for every request. Per-call options override them. */
 	fetchOptions?: Omit<FetchOptions, "signal">;
-	/** Sends each request. Defaults to the global `fetch`. */
-	fetch?: (request: Request, init?: RequestInit) => Promise<Response>;
+	/**
+	 * Sends each request, such as to add logging, retries or a timeout around
+	 * `fetch`. Defaults to the global `fetch`.
+	 */
+	fetch?: FetchLike;
 };
 ```
 
@@ -115,10 +116,10 @@ const client = createClient(getContract(), {
 });
 ```
 
-### Custom Fetch
+## Custom Fetch
 
-Any function that takes a `Request` works. Pass an app's `fetch` to call it in
-the same process, such as in tests or server-side rendering:
+The client sends each request with its `fetch` option. Pass an app's `fetch` to call
+it in the same process, such as in tests or server-side rendering:
 
 ```ts
 const client = createClient(router, {
@@ -127,65 +128,62 @@ const client = createClient(router, {
 });
 ```
 
-## Interceptors
-
-An interceptor wraps each request. Use one for logging, retries, timeouts or
-refreshing credentials. The interceptors below retry with a refreshed token
-after a `401`, and abort a call that takes too long:
+Write your own for logging, retries, timeouts or refreshing credentials. This one
+aborts a request that takes too long, and retries with a refreshed token after a
+`401`:
 
 ```ts
-import { clientInterceptor, createClient } from "@better-rest/core";
-
-const refreshOn401 = clientInterceptor(async ({ request, next }) => {
-	const response = await next(request.clone()); // a body can only be sent once
-	if (response.status !== 401) return response;
-	await refreshToken();
-	request.headers.set("authorization", `Bearer ${readToken()}`);
-	return next(request);
-});
-
-const timeout = (ms: number) =>
-	clientInterceptor(({ request, next }) =>
-		next(
-			new Request(request, {
-				signal: AbortSignal.any([request.signal, AbortSignal.timeout(ms)]),
-			}),
-		),
-	);
-
 const client = createClient(getContract(), {
-	interceptors: [refreshOn401, timeout(10_000)],
+	fetch: async (request, init) => {
+		const send = (request: Request) =>
+			fetch(request, {
+				...init,
+				signal: AbortSignal.any([request.signal, AbortSignal.timeout(10_000)]),
+			});
+		const response = await send(request.clone()); // a body can only be sent once
+		if (response.status !== 401) return response;
+		await refreshToken();
+		request.headers.set("authorization", `Bearer ${readToken()}`);
+		return send(request);
+	},
 });
 ```
 
-- Interceptors run in order, with the first one outermost.
-- `next()` sends the request, or another one you pass, and can be called more
-  than once.
-- `route` is the called route's definition. With an
-  [extracted contract](/docs/client/contract-extraction), it has only the
-  method and path.
-- Interceptors see error responses too, since they run before the response is
-  read.
+```ts
+type FetchLike = (
+	request: Request,
+	/** The call's and the client's `fetchOptions`, to pass on to `fetch`. */
+	init?: RequestInit,
+	/**
+	 * The called route's definition. With an extracted contract, it has only the
+	 * method and path.
+	 */
+	route?: CalledRoute,
+) => Promise<Response>;
+```
+
+It returns the response before the client reads it, error responses included.
 
 ### Response Validation
 
 When a [contract](/docs/contract-first) describes a server you don't control,
-an interceptor can validate its responses on the client:
+`fetch` can validate its responses with the called route's schemas:
 
 ```ts
-const validateResponses = clientInterceptor(async ({ next, route }) => {
-	const response = await next();
-	const schema = route.responses?.[response.status]?.body;
-	const result = await schema?.["~standard"].validate(
-		await response.clone().json(), // the client reads the original
-	);
-	if (result?.issues) {
-		throw new Error("Invalid response.", { cause: result.issues });
-	}
-	return response;
+const client = createClient(contract, {
+	origin: "https://api.example.com",
+	fetch: async (request, init, route) => {
+		const response = await fetch(request, init);
+		const schema = route?.responses?.[response.status]?.body;
+		const result = await schema?.["~standard"].validate(
+			await response.clone().json(), // the client reads the original
+		);
+		if (result?.issues) {
+			throw new Error("Invalid response.", { cause: result.issues });
+		}
+		return response;
+	},
 });
-
-const client = createClient(contract, { interceptors: [validateResponses] });
 ```
 
 - It checks JSON bodies. For other content types, read the copy with the
@@ -197,7 +195,7 @@ const client = createClient(contract, { interceptors: [validateResponses] });
 Use this only with contract-first. An implementation-first server already
 validates its responses and sends the schemas' output. Its
 [extracted contract](/docs/client/contract-extraction) has no schemas at
-runtime, though its type says it does, so the interceptor would check nothing.
+runtime, though its type says it does, so nothing would be checked.
 :::
 
 ## Type Helpers

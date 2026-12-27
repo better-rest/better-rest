@@ -46,8 +46,7 @@ const list = route.get().handler(() => listPosts()); // GET, path from its keys
 - The methods are `.get()`, `.post()`, `.put()`, `.patch()` and `.delete()`.
 - A `.params()` schema replaces the types inferred from the path.
 - A path is made of static segments and `:name` params, which the client fills
-  in and OpenAPI documents. Wildcards, optional params and regular expressions
-  aren't supported, even when a framework's router has them.
+  in and OpenAPI documents.
 - Static segments are made of ASCII letters, digits and `-._~@:`.
 
 ## Request
@@ -142,7 +141,8 @@ route
   several, it can return the `200` body directly, and returns `respond()` with
   the status for the others.
 - The response sends the headers that its `headers` schema outputs, so
-  `z.object()` sends only the ones it declares.
+  `z.object()` sends only the ones it declares. Use `z.looseObject()` to also
+  send others, such as ones that middleware adds.
 
 ### No Content Responses
 
@@ -171,8 +171,7 @@ help with:
 
 - A redirect, or another status that is neither a success nor an error, such as
   `304`.
-- An error that isn't JSON, such as an HTML page. To change the JSON of every
-  error, use an [interceptor](/docs/server/interceptors#error-format).
+- An error that isn't JSON, such as an HTML page.
 - A response that a library creates for its own client, such as an
   [AI SDK chat](/docs/agents/ai-sdk#chat):
 
@@ -202,29 +201,6 @@ A redirect is a raw response:
 route.get("/docs").handler(() => Response.redirect("https://docs.example.com"));
 ```
 
-### Static Responses
-
-`.static(value)` completes a route whose response never changes. It's
-validated and serialized once, at startup:
-
-```ts
-route.get("/health").static({ ok: true });
-route
-	.get("/robots.txt")
-	.static(
-		respond("User-agent: *", { headers: { "content-type": "text/plain" } }),
-	);
-```
-
-:::warning
-Static routes skip middleware and interceptors, so use them only for public
-content. Put headers such as CORS in the response itself.
-:::
-
-- The value can't be a function, promise or stream, so it can't depend on the
-  request.
-- The route's schemas must be synchronous.
-
 ## Stacking Calls
 
 Every call returns a new builder, so you can use a partial route as a base.
@@ -252,7 +228,7 @@ const get = tenant
   `z.strictObject()` rejects the keys that the other schemas define.
 - Once a route has a `.params()` schema, its params schemas must cover every
   `:name` segment, including the prefix's.
-- `.use()` middleware runs in the order it's added.
+- Guards run first, then `.use()` middleware, each in the order they're added.
 - `.meta()` values merge, and a later value for the same key wins.
 - A route sets its method once, and defines each `.response()` status and
   `.error()` code once. You can add the same error definition twice, such as
@@ -267,7 +243,9 @@ type HandlerArgs = {
 	query: Query;
 	headers: Headers;
 	body: Body;
-	/** Values from the host and from middleware. */
+	/** The request as it was sent: `method`, `url` and `headers`. */
+	request: HttpRequest;
+	/** Values from the host, guards and middleware. */
 	context: Context;
 	/** The route's definition: `method`, `path` and `meta`. */
 	route: RouteDefinition;
@@ -278,7 +256,7 @@ type HandlerArgs = {
 };
 ```
 
-To use the native request, put it in the
+To use the runtime's own request, put it in the
 [context](/docs/middleware-and-context#context).
 
 Outside handlers, read a route's definition from `get["~betterrest"]`. A route

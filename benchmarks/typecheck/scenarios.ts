@@ -55,7 +55,7 @@ export const scenarios: Scenario[] = [
 	{
 		name: "middleware",
 		description:
-			"Builders with `$meta`, `$context`, shared errors, and inline and reusable middleware injecting context",
+			"Builders with `$meta`, `$context`, shared errors, and inline and defined middleware injecting context",
 		count: 40,
 		routes: 4,
 	},

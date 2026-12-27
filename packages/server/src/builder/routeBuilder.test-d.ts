@@ -9,6 +9,7 @@ import {
 	type InferClientStreamData,
 	type RouteError,
 } from "@better-rest/core";
+import type { HttpRequest } from "./httpRequest.ts";
 import { respond } from "../pipeline/respond.ts";
 import { sseEvent } from "../pipeline/sse.ts";
 import type { DefaultContext, ExtendContext } from "./context.ts";
@@ -18,7 +19,6 @@ import type {
 	InferServerHandler,
 	InferServerRequest,
 	InferServerResponse,
-	InitialContextOf,
 	RouteRequest,
 } from "./routeBuilder.types.ts";
 
@@ -47,7 +47,7 @@ describe("routeBuilder types", () => {
 	});
 
 	it("passes handler fields and context through middleware to the handler", () => {
-		const middleware = fieldRoute.middleware(({ context, next }) => {
+		const middleware = fieldRoute.defineMiddleware(({ context, next }) => {
 			expectTypeOf(context.requestId).toEqualTypeOf<string>();
 			return next();
 		});
@@ -177,44 +177,89 @@ describe("route errors", () => {
 		});
 	});
 
-	it("requires the errors a reusable middleware defines on routes that use it", () => {
-		const auth = route.middleware<{
-			errors: { UNAUTHORIZED: typeof Unauthorized };
-		}>(({ errors, next }) => {
-			expectTypeOf(errors.UNAUTHORIZED).returns.toEqualTypeOf<
-				RouteError<"UNAUTHORIZED", undefined, 401, Record<string, unknown>>
-			>();
-			return next();
-		});
-		route.get("/me").error(Unauthorized).use(auth);
-		// @ts-expect-error The route does not define UNAUTHORIZED.
-		route.get("/me").use(auth);
+	it("types defined guards and middleware by their builder, and requires what they read", () => {
+		type Db = { findUser(token: string | null): { id: string } | undefined };
+		const base = route.$context<{ db: Db }>().error(Unauthorized);
+		const requireUser = base.defineGuard(
+			async ({ request, context, errors }) => {
+				const user = context.db.findUser(request.headers.get("authorization"));
+				if (!user) throw errors.UNAUTHORIZED();
+				return { context: { user } };
+			},
+		);
+		const trace = route
+			.headers(type<{ "x-trace": string }>())
+			.defineMiddleware(({ headers, next }) =>
+				next({ context: { trace: headers["x-trace"] } }),
+			);
+		base
+			.guard(requireUser)
+			.post("/posts/:id")
+			.error("OTHER", { status: 409 })
+			.headers(type<{ "x-trace": string; "x-more": string }>())
+			.body(type<{ title: string }>())
+			.response(type<string>(), { status: 201 })
+			.use(trace)
+			.handler(({ context }) => {
+				expectTypeOf(context.user).toEqualTypeOf<{ id: string }>();
+				expectTypeOf(context.trace).toEqualTypeOf<string>();
+				return context.trace;
+			});
+		const contract = {
+			get: contractRoute
+				.get("/posts/:id")
+				.error(Unauthorized)
+				.response(type<string>()),
+		};
+		implement(contract)
+			.$context<{ db: Db }>()
+			.get.guard(requireUser)
+			.handler(({ context }) => context.user.id);
+
+		// @ts-expect-error The route has no `db` in its context.
+		route.error(Unauthorized).guard(requireUser);
+		// @ts-expect-error The route types `db` differently.
+		route.$context<{ db: string }>().error(Unauthorized).guard(requireUser);
+		// @ts-expect-error The route doesn't define UNAUTHORIZED.
+		route.$context<{ db: Db }>().guard(requireUser);
+		// @ts-expect-error The route doesn't define the header.
+		route.use(trace);
+		// @ts-expect-error A guard can't read input.
+		route.headers(type<{ "x-trace": string }>()).guard(trace);
 	});
 
-	it("adds the context reusable middleware reads and the route lacks to the initial context", () => {
-		const readUser = route
-			.$context<{ user: string }>()
-			.middleware(({ context, next }) => {
-				expectTypeOf(context.user).toEqualTypeOf<string>();
-				return next();
-			});
-		const added = route
-			.use(readUser)
-			.get("/")
+	it("adds guards and middleware defined on the plain builder, or as functions, to any route or contract", () => {
+		const requireUser = async ({ request }: { request: HttpRequest }) => {
+			const user = request.headers.get("authorization");
+			if (!user) throw new Unauthorized();
+			return { context: { user } };
+		};
+		const readAddress = route.defineGuard(({ request }) => ({
+			context: { address: request.headers.get("x-forwarded-for") },
+		}));
+		const timing = route.defineMiddleware(async ({ route, next }) => {
+			const response = await next({ context: { path: route.path } });
+			return response;
+		});
+		const contract = {
+			posts: { get: contractRoute.get("/posts/:id").response(type<string>()) },
+		};
+		const implemented = implement(contract)
+			.guard(readAddress)
+			.guard(requireUser)
+			.use(timing);
+		implemented.posts.get.handler(({ context }) => {
+			expectTypeOf(context.address).toEqualTypeOf<string | null>();
+			expectTypeOf(context.user).toEqualTypeOf<string>();
+			return String(context.path);
+		});
+		route
+			.get("/posts")
+			.query(type<{ page: string }>())
+			.guard(readAddress)
+			.guard(requireUser)
+			.use(timing)
 			.handler(({ context }) => context.user);
-		expectTypeOf<
-			InitialContextOf<(typeof added)["~betterrest"]>
-		>().toEqualTypeOf<ExtendContext<DefaultContext, { user: string }>>();
-		const injected = route
-			.use(({ next }) => next({ context: { user: "1" } }))
-			.use(readUser)
-			.get("/")
-			.handler(() => "ok");
-		expectTypeOf<
-			InitialContextOf<(typeof injected)["~betterrest"]>
-		>().toEqualTypeOf<DefaultContext>();
-		// @ts-expect-error The route context types user differently.
-		route.$context<{ user: number }>().use(readUser);
 	});
 
 	it("intersects context declared at any builder stage", () => {
@@ -230,36 +275,6 @@ describe("route errors", () => {
 				expectTypeOf(context.tenant).toEqualTypeOf<string>();
 				return "ok";
 			});
-	});
-
-	it("types reusable middleware by the request and errors of its builder", () => {
-		const authed = route
-			.$context<{ user: string }>()
-			.headers(type<{ authorization: string }>())
-			.error(Unauthorized)
-			.use(({ next }) => next());
-		const auth = authed.middleware<{ query: { debug: string } }>(
-			({ headers, query, errors, context, next }) => {
-				expectTypeOf(headers).toEqualTypeOf<{ authorization: string }>();
-				expectTypeOf(query).toEqualTypeOf<{ debug: string }>();
-				expectTypeOf(context.user).toEqualTypeOf<string>();
-				if (!headers.authorization) throw errors.UNAUTHORIZED();
-				return next({ context: { debug: query.debug } });
-			},
-		);
-		authed
-			.query(type<{ debug: string }>())
-			.use(auth)
-			.get("/")
-			.handler(() => "ok");
-		// @ts-expect-error The route does not define the authorization header.
-		route.$context<{ user: string }>().error(Unauthorized).use(auth);
-		route
-			.$context<{ user: string }>()
-			.headers(type<{ authorization: string }>())
-			.query(type<{ debug: string }>())
-			// @ts-expect-error The route does not define UNAUTHORIZED.
-			.use(auth);
 	});
 });
 
@@ -510,7 +525,7 @@ describe("route metadata", () => {
 	const base = route.$meta<Access>();
 
 	it("types middleware route meta as the values set before it, or the shape", () => {
-		const authorize = base.middleware(({ route, next }) => {
+		const authorize = base.defineMiddleware(({ route, next }) => {
 			expectTypeOf(route.meta).toEqualTypeOf<Partial<Access> | undefined>();
 			return next();
 		});
@@ -548,6 +563,75 @@ describe("route metadata", () => {
 	});
 });
 
+describe("guards", () => {
+	const Unauthorized = routeError("UNAUTHORIZED", { status: 401 });
+
+	it("receive everything but the input, and type what runs after them", () => {
+		route
+			.$context<{ db: string }>()
+			.error(Unauthorized)
+			.post("/orgs/:org")
+			.body(type<{ title: string }>())
+			.guard(({ request, context, errors, route: _route, ...rest }) => {
+				expectTypeOf(request).toEqualTypeOf<HttpRequest>();
+				expectTypeOf(rest).toEqualTypeOf<{}>();
+				if (!context.db) throw errors.UNAUTHORIZED();
+				// @ts-expect-error It has only what every runtime shares.
+				void new Request(request);
+				return { context: { user: 1 } };
+			})
+			.guard(({ context }) => {
+				expectTypeOf(context.user).toEqualTypeOf<number>();
+			})
+			.use(({ context, body, params, next }) => {
+				expectTypeOf(context.user).toEqualTypeOf<number>();
+				expectTypeOf(body).toEqualTypeOf<{ title: string }>();
+				return next({ context: { org: params.org } });
+			})
+			.handler(({ context, request }) => {
+				expectTypeOf(request).toEqualTypeOf<HttpRequest>();
+				expectTypeOf(context.user).toEqualTypeOf<number>();
+				return context.org;
+			});
+	});
+
+	it("can only return context to add, so a check that returns a boolean isn't ignored", () => {
+		const isAdmin = Math.random() > 0.5;
+		// @ts-expect-error A guard rejects by throwing.
+		route.guard(() => isAdmin);
+		// @ts-expect-error A guard rejects by throwing.
+		route.guard(async () => isAdmin);
+		// @ts-expect-error Values are added under `context`.
+		route.guard(() => ({ user: "Ada" }));
+		// @ts-expect-error A guard can't answer the request.
+		route.guard(() => respond("ok"));
+	});
+
+	it("don't add context that only some paths return as if it were always there", () => {
+		route
+			.guard(({ request }) => {
+				if (request.method === "GET") return;
+				return { context: { user: "Ada" } };
+			})
+			.handler(({ context }) => {
+				// @ts-expect-error The guard can return nothing.
+				void context.user.length;
+			});
+	});
+
+	it("can't be added after use(), whose context they wouldn't have", () => {
+		const used = route.use(({ next }) => next());
+		// @ts-expect-error It runs before `.use()`.
+		used.guard(() => {});
+		const contract = { get: contractRoute.get("/").response(type<string>()) };
+		const tree = implement(contract).use(({ next }) => next());
+		// @ts-expect-error It runs before `.use()`.
+		void tree.guard;
+		// @ts-expect-error It runs before `.use()`.
+		void tree.get.guard;
+	});
+});
+
 describe("middleware responses", () => {
 	type User = { id: string };
 	const user: User = { id: "1" };
@@ -580,26 +664,16 @@ describe("middleware responses", () => {
 				expectTypeOf(context.user).toEqualTypeOf<User>();
 				return "ok";
 			});
-		const reusable = route.middleware(({ respond, next }) =>
+		const defined = route.defineMiddleware(({ respond, next }) =>
 			Math.random() > 0.5 ? respond("cached") : next({ context: { user } }),
 		);
 		route
-			.use(reusable)
+			.use(defined)
 			.get("/")
 			.handler(({ context }) => {
 				expectTypeOf(context.user).toEqualTypeOf<User>();
 				return "ok";
 			});
-	});
-
-	it("accepts objects of the response shape without respond()", () => {
-		route.use(() => ({ status: 200, body: "cached" }));
-		route.use(async ({ next }) => {
-			const { body, status } = await next();
-			return { status, body };
-		});
-		// @ts-expect-error An object without response fields is not a response.
-		route.use(() => ({ id: "1" }));
 	});
 
 	it("receives respond limited to the statuses the route defines", () => {
@@ -636,37 +710,5 @@ describe("middleware responses", () => {
 				expectTypeOf(context.maybeUser).toEqualTypeOf<User | undefined>();
 				return "ok";
 			});
-	});
-
-	it("types static values like handler results", () => {
-		const handled = route.get("/").handler(() => ({ ok: true }));
-		const staticRoute = route.get("/").static({ ok: true });
-		expectTypeOf<InferClientResponse<typeof staticRoute>>().toEqualTypeOf<
-			InferClientResponse<typeof handled>
-		>();
-		// @ts-expect-error The defined body requires a string id.
-		route.get("/").response(type<{ id: string }>()).static({ id: 1 });
-		// @ts-expect-error Static values are not awaited.
-		route.get("/").static(Promise.resolve("ok"));
-		// @ts-expect-error Static values are not called.
-		route.get("/").static(() => "ok");
-		// @ts-expect-error Streams can be sent only once.
-		route.get("/").static(new ReadableStream());
-		// A Response is cloned for every request, but respond() options can't apply to it.
-		route.get("/").static(new Response("ok"));
-		// @ts-expect-error Return a Response directly.
-		route.get("/").static(respond(new Response("ok"), { status: 200 }));
-	});
-
-	it("omits static() from routes that read the request or run middleware", () => {
-		// @ts-expect-error The path has params.
-		route.get("/:id").static("ok");
-		// @ts-expect-error The prefix has params.
-		route.prefix("/orgs/:org").static("ok");
-		// @ts-expect-error The route defines a request segment.
-		route.get("/").query(type<{ page: string }>()).static("ok");
-		const withMiddleware = route.use(({ next }) => next()).get("/");
-		// @ts-expect-error The route runs middleware.
-		withMiddleware.static("ok");
 	});
 });

@@ -53,9 +53,9 @@ describe("implement types", () => {
 
 	it("passes handler fields and transformed requests through middleware", () => {
 		implementation
-			.use(({ context, next }) => {
+			.guard(({ context }) => {
 				expectTypeOf(context.requestId).toEqualTypeOf<string>();
-				return next({ context: { tenant: "t" } });
+				return { context: { tenant: "t" } };
 			})
 			.users.get.use(({ params, context, next }) => {
 				expectTypeOf(params.id).toEqualTypeOf<number>();
@@ -103,26 +103,15 @@ describe("implement types", () => {
 		>().toEqualTypeOf<Readonly<ExtendContext<DefaultContext, Values>>>();
 	});
 
-	it("offers handler() on contract routes with responses and static() on those without request input or middleware", () => {
+	it("offers handler() on contract routes with responses", () => {
 		const api = {
-			health: route.get("/health").response(type<{ ok: boolean }>()),
 			empty: route.delete("/session").response(noBody()),
 			file: route.get("/file").response(raw()),
 			inferred: route.get("/inferred"),
-			users: contract.users,
 		};
 		implement(api).empty.handler(() => respond(undefined, { status: 204 }));
 		implement(api).file.handler(() => new Response("file"));
 		// @ts-expect-error A contract route defines its responses.
 		implement(api).inferred.handler(() => "any value");
-		implement(api).health.static({ ok: true });
-		// @ts-expect-error The contract route has params.
-		implement(api).users.get.static({ name: "Ada" });
-		const leaf = implement(api).health.use(({ next }) => next());
-		// @ts-expect-error The leaf runs middleware.
-		leaf.static({ ok: true });
-		const tree = implement(api).use(({ next }) => next());
-		// @ts-expect-error The tree runs middleware.
-		tree.health.static({ ok: true });
 	});
 });

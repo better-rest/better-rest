@@ -129,7 +129,7 @@ const create = authenticated
 
 `transformOperation` changes each generated operation. It receives the route
 with its [metadata](/docs/middleware-and-context#metadata), so you can document the same
-rules that middleware enforces:
+rules that a guard enforces:
 
 ```ts
 const document = createOpenApiDocument(router, {

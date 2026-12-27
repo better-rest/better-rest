@@ -6,25 +6,37 @@ import type {
 } from "@better-rest/core/contract";
 import type { Merge } from "@better-rest/core/utils";
 import type { InitialContextOf } from "../builder/routeBuilder.types.ts";
-import type { ContextOption } from "./handleOptions.ts";
+import type { HttpRequest } from "../builder/httpRequest.ts";
+import type { ContextOption } from "../builder/context.ts";
 import {
 	toRuntimeImplementation,
 	type ImplementedRoute,
 } from "../routing/match.ts";
 import { executeRoute, type RouteResult } from "./executeRoute.ts";
-import type { RequestSegments } from "./validation.ts";
+import { validateRequestSegments, type RequestSegments } from "./validation.ts";
 import { toSseEvent } from "./sse.ts";
 
 /**
- * What `call()` takes: the request of a client call, plus the route's initial
- * `context`.
+ * What `call()` takes: the input of a client call, plus the route's initial
+ * `context` and the raw `request`.
  *
  * @see {@link https://better-rest.dev/docs/client/local-calls}
  */
 export type CallInput<TRoute extends ImplementedRoute> = Merge<
 	InferClientRequest<TRoute> &
-		ContextOption<InitialContextOf<TRoute["~betterrest"]>>
+		ContextOption<InitialContextOf<TRoute["~betterrest"]>> &
+		RequestOption
 >;
+
+/** The raw request of a call without HTTP. */
+export type RequestOption = {
+	/**
+	 * The `request` that middleware and the handler receive, such as to pass on
+	 * the headers of the one being served. It isn't read as input. Defaults to a
+	 * request with the route's method and path, without headers or a body.
+	 */
+	request?: HttpRequest;
+};
 
 type CallArgs<TRoute extends ImplementedRoute> =
 	{} extends CallInput<TRoute>
@@ -64,21 +76,34 @@ type CallResult<TRoute extends ImplementedRoute> = TRoute extends unknown
 
 const callRoute = async (
 	route: ImplementedRoute,
-	input: { context?: object } | undefined,
+	input: object | undefined,
 ) => {
 	const implementation = toRuntimeImplementation(route["~betterrest"]);
-	const { request } = implementation.route;
-	const { context, params, body, query, headers } = (input ??
-		{}) as RequestSegments & { context?: object };
-	const result = await executeRoute(implementation, {
-		params,
-		// As over HTTP, the handler receives only what the route defines, and a
-		// defined query and headers are at least `{}`.
-		body: request?.body && body,
-		query: request?.query && (query ?? {}),
-		headers: request?.headers && (headers ?? {}),
+	const { requestSchemas, route: definition } = implementation;
+	const defined = definition.request;
+	const { context, params, body, query, headers, request } = (input ??
+		{}) as RequestSegments & { context?: object } & RequestOption;
+	const result = await executeRoute(
+		implementation,
+		request ??
+			new Request(`http://localhost${definition.path ?? "/"}`, {
+				method: definition.method,
+			}),
 		context,
-	});
+		() => {
+			const segments: RequestSegments = {
+				params,
+				// As over HTTP, the handler receives only what the route defines, and a
+				// defined query and headers are at least `{}`.
+				body: defined?.body && body,
+				query: defined?.query && (query ?? {}),
+				headers: defined?.headers && (headers ?? {}),
+			};
+			return requestSchemas
+				? validateRequestSegments(requestSchemas, segments)
+				: segments;
+		},
+	);
 	// A returned `Response` is received as the fetch client receives it.
 	return result instanceof Response
 		? readResponse(result)
@@ -98,8 +123,5 @@ export function call<TRoute extends ImplementedRoute>(
 	route: TRoute,
 	...[input]: CallArgs<TRoute>
 ): CallResult<TRoute> {
-	return callRoute(
-		route,
-		input as { context?: object } | undefined,
-	) as CallResult<TRoute>;
+	return callRoute(route, input) as CallResult<TRoute>;
 }

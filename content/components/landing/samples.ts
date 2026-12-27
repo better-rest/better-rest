@@ -97,12 +97,11 @@ console.log(response.body.titel); // [!code error]
 // Property 'titel' does not exist. Did you mean 'title'?`;
 
 export const sharedLogic = `const authenticated = route
-	.$context<{ headers: Headers }>()
 	.error("UNAUTHORIZED", { status: 401 })
-	.use(({ context, errors, next }) => {
-		const user = context.headers.get("authorization");
+	.guard(({ request, errors }) => {
+		const user = request.headers.get("authorization");
 		if (!user) throw errors.UNAUTHORIZED();
-		return next({ context: { user } });
+		return { context: { user } };
 	});
 
 const me = authenticated

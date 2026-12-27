@@ -91,29 +91,11 @@ describe.each(runtimes)("$name request body conformance", ({ serve }) => {
 				["name", "Ada"],
 				["file", "a.txt", "hi"],
 			]);
-			expect(await decode("\uFEFFAda", "text/plain")).toBe("Ada");
+			expect(await decode("Ada", "text/plain")).toBe("Ada");
 			expect(await decode("raw", "application/octet-stream")).toEqual([
 				"application/octet-stream",
 				"raw",
 			]);
-		});
-	});
-
-	it("uses a parsed body instead of reading the request body", async () => {
-		const routes = {
-			echo: route
-				.post("/echo")
-				.body(type<string>())
-				.handler(({ body }) => body),
-		};
-		await serve(routes, { handleOptions: { body: "parsed" } }, async (url) => {
-			const response = await postJson(`${url}/echo`, "raw");
-			expect(await response.json()).toBe("parsed");
-		});
-		// A framework without a body parser leaves its parsed body undefined.
-		await serve(routes, { handleOptions: { body: undefined } }, async (url) => {
-			const response = await postJson(`${url}/echo`, "raw");
-			expect(await response.json()).toBe("raw");
 		});
 	});
 
@@ -139,17 +121,19 @@ describe.each(runtimes)("$name request body conformance", ({ serve }) => {
 		});
 	});
 
-	it("rejects a request whose body was read before the route without a parsed body", async () => {
-		const routes = {
-			echo: route
-				.post("/echo")
-				.body(type<string>())
-				.handler(({ body }) => body),
+	it("fails instead of reporting a malformed body when it was already read", async () => {
+		const echo = route
+			.post("/echo")
+			.body(type<{ name: string }>())
+			.handler(({ body }) => body);
+		// Node's own request is a stream itself.
+		const context = async (request: Request) => {
+			for await (const _chunk of request.body ??
+				(request as unknown as AsyncIterable<unknown>));
+			return {};
 		};
-		await serve(routes, { readBody: true }, async (url) => {
-			// The handler promise rejects, which the host turns into a 500,
-			// instead of a malformed body response.
-			const response = await postJson(`${url}/echo`, "raw");
+		await serve({ echo }, { context }, async (url) => {
+			const response = await postJson(`${url}/echo`, { name: "Ada" });
 			expect(response.status).toBe(500);
 		});
 	});

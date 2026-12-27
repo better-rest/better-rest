@@ -12,7 +12,7 @@ import type {
 	ServerRouteBuilderState,
 } from "./routeBuilder.types.ts";
 import type { DefaultContext } from "./context.ts";
-import { ServerRouteBuilder } from "./routeBuilder.ts";
+import { appendStep, ServerRouteBuilder } from "./routeBuilder.ts";
 
 const assertUnimplementedRoutes = (contract: Contract): void => {
 	if (isRouteLeaf(contract)) {
@@ -20,8 +20,10 @@ const assertUnimplementedRoutes = (contract: Contract): void => {
 		if (state.handler !== undefined) {
 			throw new Error("Cannot implement a route that already has a handler.");
 		}
-		if ((state.middleware?.length ?? 0) > 0) {
-			throw new Error("Cannot implement a route that already has middleware.");
+		if (state.guards || state.middleware) {
+			throw new Error(
+				"Cannot implement a route that already has guards or middleware.",
+			);
 		}
 		return;
 	}
@@ -31,29 +33,25 @@ const assertUnimplementedRoutes = (contract: Contract): void => {
 	}
 };
 
-const appendMiddlewareToRoutes = (
-	contract: Contract,
-	middleware: RuntimeRouteHandler,
-): Contract =>
-	mapContractRoutes(contract, (definition) => {
-		const state: ServerRouteBuilderState = definition;
-		return new ServerRouteBuilder({
-			...state,
-			middleware: [...(state.middleware ?? []), middleware],
-		});
-	}) as Contract;
-
 const createImplementer = (contract: Contract): object => {
 	if (isRouteLeaf(contract)) return contract;
 
+	const append =
+		(steps: "guards" | "middleware") => (step: RuntimeRouteHandler) =>
+			createImplementer(
+				mapContractRoutes(
+					contract,
+					(definition) =>
+						new ServerRouteBuilder(appendStep(definition, steps, step)),
+				) as Contract,
+			);
 	return {
 		...contract,
 		$context() {
 			return this;
 		},
-		use(callback: RuntimeRouteHandler) {
-			return createImplementer(appendMiddlewareToRoutes(contract, callback));
-		},
+		guard: append("guards"),
+		use: append("middleware"),
 	};
 };
 

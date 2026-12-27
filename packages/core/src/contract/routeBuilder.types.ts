@@ -10,7 +10,6 @@ import type {
 	RouteRequestDefinition,
 } from "./routeDefinition.ts";
 import type { EmptyObject, Merge } from "../utils/typeUtils.ts";
-import type { PathParamNames } from "./path.ts";
 
 export type BuilderState = {
 	method: HttpMethod | undefined;
@@ -66,10 +65,10 @@ type UnavailableReason<
 	TMethod extends string,
 > = TMethod extends "meta"
 	? "Declare the metadata shape with $meta() before adding metadata."
-	: TMethod extends "static"
-		? "Routes with request input, path params or middleware cannot be static."
-		: TMethod extends "prefix"
-			? "Add the prefix before the method, whose path includes it."
+	: TMethod extends "prefix"
+		? "Add the prefix before the method, whose path includes it."
+		: TMethod extends "guard"
+			? "Add guards before .use(), as they run."
 			: TMethod extends "body"
 				? "GET routes cannot define a body."
 				: "post" extends TState["omit"]
@@ -134,12 +133,6 @@ type JoinPrefix<
 		: `${TPrefix}${TPath}`
 	: TPath;
 
-// The server builder's `.static()` completes routes without request input, so
-// steps that add path params or request segments leave it out.
-type StaticWithPath<TPath> = [PathParamNames<TPath>] extends [never]
-	? never
-	: "static";
-
 export type WithPrefix<
 	TState extends BuilderState,
 	TPrefix extends AbsolutePath,
@@ -148,7 +141,6 @@ export type WithPrefix<
 	{
 		method: DefaultMethod<TState>;
 		prefix: JoinPrefix<TState["prefix"], TPrefix>;
-		omit: TState["omit"] | StaticWithPath<TPrefix>;
 	}
 >;
 
@@ -169,8 +161,7 @@ export type WithHttpMethod<
 			| TState["omit"]
 			| HttpMethodName
 			| "prefix"
-			| (TMethod extends "GET" ? "body" : never)
-			| StaticWithPath<TPath>;
+			| (TMethod extends "GET" ? "body" : never);
 	}
 >;
 
@@ -194,7 +185,6 @@ export type WithRequest<
 	TState,
 	{
 		method: DefaultMethod<TState>;
-		omit: TState["omit"] | "static";
 		request: AppendRequest<TState["request"], TKey, TSchema>;
 	}
 >;
@@ -203,7 +193,7 @@ export type WithBody<TState extends BuilderState, TSchema> = NextState<
 	TState,
 	{
 		method: DefaultMethod<TState>;
-		omit: TState["omit"] | "get" | "static";
+		omit: TState["omit"] | "get";
 		request: AppendRequest<TState["request"], "body", TSchema>;
 	}
 >;

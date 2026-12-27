@@ -38,9 +38,6 @@ export const resolveRoutePath = (
 export const getPathParamSegmentName = (segment: string) =>
 	segment.length > 1 && segment.startsWith(":") ? segment.slice(1) : undefined;
 
-export const isPathParamSegment = (segment: string) =>
-	getPathParamSegmentName(segment) !== undefined;
-
 export const getPathParamNames = (path: string) =>
 	path.split("/").flatMap((segment) => {
 		const name = getPathParamSegmentName(segment);

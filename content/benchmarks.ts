@@ -1,6 +1,6 @@
 // The tables are rendered by components/BenchmarkResults.astro, and by
 // `agents.markdownComponents` in blume.config.ts as Markdown for agents.
-import { clientInterceptor, createClient, route } from "@better-rest/core";
+import { createClient, route } from "@better-rest/core";
 import * as z from "zod";
 
 const cell = z.union([z.string(), z.object({ code: z.string() })]);
@@ -27,33 +27,27 @@ export const contract = {
 
 export type BenchmarkName = keyof typeof contract;
 
-// GitHub serves raw files as `text/plain`, so they are relabeled as JSON.
-const readAsJson = clientInterceptor(async ({ next }) => {
-	const { body, status } = await next();
-	return new Response(body, {
-		status,
-		headers: { "content-type": "application/json" },
-	});
-});
-
-// The files come from another repository, so their shape is checked.
-const validateResponses = clientInterceptor(async ({ next, route }) => {
-	const response = await next();
-	const result = await route.responses[response.status]?.body?.[
-		"~standard"
-	].validate(await response.clone().json());
-	if (result?.issues) {
-		throw new Error("The response failed validation.", {
-			cause: result.issues,
-		});
-	}
-	return response;
-});
-
 const client = createClient(contract, {
 	origin: "https://raw.githubusercontent.com",
 	mountPath: "/better-rest/benchmarks/main/results",
-	interceptors: [validateResponses, readAsJson],
+	fetch: async (request, init, route) => {
+		const { body, status } = await fetch(request, init);
+		// GitHub serves raw files as `text/plain`, so they are relabeled as JSON.
+		const response = new Response(body, {
+			status,
+			headers: { "content-type": "application/json" },
+		});
+		// The files come from another repository, so their shape is checked.
+		const result = await route?.responses?.[status]?.body?.[
+			"~standard"
+		].validate(await response.clone().json());
+		if (result?.issues) {
+			throw new Error("The response failed validation.", {
+				cause: result.issues,
+			});
+		}
+		return response;
+	},
 	// GitHub's CDN caches compressed copies apart, for 5 minutes, and can serve
 	// an old one after a push while the uncompressed copy is already new.
 	headers: { "accept-encoding": "identity" },

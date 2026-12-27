@@ -59,8 +59,6 @@ Each call narrows what the next can be, so an invalid route is a type error:
 - `.prefix()` can be called only before a method is chosen.
 - A status or error code can't be defined twice, and success statuses are
   `200` to `299`.
-- `.static()` can be called only on routes that read nothing from the request and run
-  no middleware.
 
 ### Requirements Reach the Caller
 
@@ -68,16 +66,15 @@ What a route needs is part of its type, so whoever serves or calls it must
 provide it:
 
 ```ts
-const auth = route.middleware<{
-	errors: { UNAUTHORIZED: typeof Unauthorized };
-}>(({ next }) => next());
-route.get("/me").use(auth); // type error: the route doesn't define UNAUTHORIZED
+const requireUser = route.error(Unauthorized).defineGuard(({ errors }) => {
+	throw errors.UNAUTHORIZED();
+});
+route.get("/me").guard(requireUser); // type error: the route doesn't define UNAUTHORIZED
 
 createApp({ me }); // type error: the routes require a user in context
 ```
 
-- Initial context is required by `createApp`, route handlers, `call()` and
-  MCP tools alike.
+- Initial context is required by `createApp`, `call()` and MCP tools alike.
 - A [contract](/docs/contract-first) implementation must match the contract's
   requests, responses and errors.
 

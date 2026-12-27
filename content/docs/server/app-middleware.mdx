@@ -1,0 +1,211 @@
+---
+title: App Middleware
+description: Run code around every request an app serves, such as for CORS, access logs and rate limits.
+---
+
+App middleware runs around every request an app serves, also when no route
+matches. Use it for what concerns HTTP and not one route, such as CORS or an
+access log:
+
+```ts server.ts
+import { createApp, defineAppMiddleware } from "@better-rest/server";
+import { router } from "./router.ts";
+
+const accessLog = defineAppMiddleware(async ({ request, route, next }) => {
+	const started = performance.now();
+	const response = await next();
+	const duration = performance.now() - started;
+	console.log(request.method, route?.path, response.status, duration);
+	return response;
+});
+
+export default createApp(router, {
+	middleware: [accessLog],
+});
+```
+
+It runs in order, with the first one outermost. List what every response needs,
+such as CORS headers, before middleware that can answer or throw. It's the same on
+every runtime, so it also works with `createApp` from `@better-rest/server/node`.
+
+Code that needs the route's input, context or typed errors belongs to the route
+instead, as a [guard or middleware](/docs/middleware-and-context). App
+middleware can't pass values to routes.
+
+## Arguments
+
+```ts
+type AppMiddlewareRequest<TArgs> = {
+	/** The request as it was sent: `method`, `url` and `headers`. */
+	request: HttpRequest;
+	/** The matched route's definition, or `undefined` when none matches. */
+	route: ResolvedRoute | undefined;
+	/** What was passed after the request, such as Cloudflare Workers' `env`. */
+	args: TArgs;
+	/** Builds a response with a status, headers or cookies. */
+	respond: Respond;
+	/**
+	 * Runs later middleware and the route, and returns the response. An error is
+	 * already an error response, so it isn't thrown. Call it only once.
+	 */
+	next: () => AppResponse | Promise<AppResponse>;
+};
+```
+
+To read `args`, declare them with a type argument. Serving the app without them
+is then a type error:
+
+```ts
+const audit = defineAppMiddleware<[env: Env]>(async ({ args: [env], next }) => {
+	const response = await next();
+	await env.AUDIT.send({ status: response.status });
+	return response;
+});
+```
+
+## The Response
+
+`next()` returns the response that's about to be sent:
+
+```ts
+type AppResponse = {
+	status: number;
+	/** The headers by lowercase name, without the cookies. */
+	headers: Record<string, string | undefined>;
+	/** `Set-Cookie` header values. */
+	cookies: string[];
+	/** The encoded body. Return it as it is, or send another with `respond()`. */
+	body: unknown;
+};
+```
+
+Return it as it is, or a copy with changes. If you change the status to `204`,
+`205` or `304`, it's sent without a body:
+
+```ts
+const securityHeaders = defineAppMiddleware(async ({ next }) => {
+	const response = await next();
+	return {
+		...response,
+		headers: { ...response.headers, "x-content-type-options": "nosniff" },
+	};
+});
+```
+
+- To send a response of your own, return `respond()` or a Fetch `Response`. Without
+  calling `next()`, the route doesn't run. Answering while it runs, such as after a
+  timeout, doesn't stop it.
+- Code that reads or changes a route's body, such as a cache, belongs to the route,
+  in [`.use()`](/docs/middleware-and-context#add-middleware).
+- `next()` returns before a streamed body is sent.
+
+It doesn't run for [local calls](/docs/client/local-calls) and
+[agent tools](/docs/agents/tools), which don't use HTTP.
+
+To work with the encoded bytes, such as to compress them, wrap `app.fetch` or the
+Node listener, or use a proxy.
+
+## Errors
+
+An error is already an error response when `next()` returns, whatever caused it:
+later middleware, the route, a request that matches none, the `context` function
+or a response that failed validation. A CORS header or an access log covers errors
+too, without `try`/`catch`.
+
+- To report an error or change what's sent for it, use
+  [`onError`](/docs/errors#change-what-is-sent).
+- To reject a request, throw a [`RouteError`](/docs/errors#outside-handlers). The
+  middleware before it receives the error response.
+- To catch an error as it was thrown, use a route's
+  [middleware](/docs/middleware-and-context#respond-and-catch).
+
+## Recipes
+
+These recipes show where the code goes. They're simplified, not complete
+solutions.
+
+### CORS
+
+Browsers let pages read responses from another origin only when the server allows
+it, and ask first with a
+[preflight](https://developer.mozilla.org/en-US/docs/Glossary/Preflight_request)
+`OPTIONS` request before some calls:
+
+```ts
+import { defineAppMiddleware } from "@better-rest/server";
+
+const allowOrigin = {
+	"access-control-allow-origin": "https://app.example.com",
+};
+
+const cors = defineAppMiddleware(async ({ request, respond, next }) => {
+	if (
+		request.method === "OPTIONS" &&
+		request.headers.has("access-control-request-method")
+	) {
+		return respond(undefined, {
+			status: 204,
+			headers: {
+				...allowOrigin,
+				"access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE",
+				"access-control-allow-headers": "authorization, content-type",
+			},
+		});
+	}
+	const response = await next();
+	return { ...response, headers: { ...response.headers, ...allowOrigin } };
+});
+```
+
+This allows one origin, without cookies.
+
+### Rate Limit
+
+```ts
+import { defineAppMiddleware, routeError } from "@better-rest/server";
+
+const TooManyRequests = routeError("TOO_MANY_REQUESTS", { status: 429 });
+
+const counts = new Map<string, number>();
+setInterval(() => counts.clear(), 60_000);
+
+const rateLimit = defineAppMiddleware(({ request, next }) => {
+	const client = request.headers.get("x-forwarded-for") ?? "";
+	const count = (counts.get(client) ?? 0) + 1;
+	counts.set(client, count);
+	if (count > 100) throw new TooManyRequests();
+	return next();
+});
+```
+
+`x-forwarded-for` holds the client's address when a proxy in front of the
+server sets it. The counts are in one process's memory, so for several instances,
+use a rate limiting library with a shared store. To limit each user instead, do
+it in a [guard](/docs/middleware-and-context#guards) after the one that finds the
+user.
+
+### Body Size Limit
+
+A body is read into memory before the handler runs. If neither the runtime nor a
+framework limits its size, check the declared length, and refuse bodies that
+don't declare one:
+
+```ts
+import { defineAppMiddleware, routeError } from "@better-rest/server";
+
+const LengthRequired = routeError("LENGTH_REQUIRED", { status: 411 });
+const PayloadTooLarge = routeError("PAYLOAD_TOO_LARGE", { status: 413 });
+
+const bodyLimit = defineAppMiddleware(({ request, next }) => {
+	const length = request.headers.get("content-length");
+	// Only requests with a content type have their body read.
+	if (length === null && request.headers.has("content-type")) {
+		throw new LengthRequired();
+	}
+	if (Number(length) > 1_048_576) throw new PayloadTooLarge();
+	return next();
+});
+```
+
+Browsers declare the length of JSON, forms and files. Clients and proxies that
+stream a body, with `transfer-encoding: chunked`, don't.

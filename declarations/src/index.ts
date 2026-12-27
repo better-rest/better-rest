@@ -1,16 +1,13 @@
 import {
-	clientInterceptor,
 	createClient,
 	extractContract,
 	route as contractRoute,
 } from "@better-rest/core";
 import {
-	createRouteHandlers,
+	defineAppMiddleware,
 	createApp,
-	createCatchAllHandler,
 	createToolsFromRoutes,
 	implement,
-	interceptor,
 	mergeTools,
 	noBody,
 	raw,
@@ -21,7 +18,6 @@ import {
 	toSentIssues,
 	type,
 } from "@better-rest/server";
-import * as node from "@better-rest/server/node";
 import { createTanstackQueryUtils } from "@better-rest/tanstack-query";
 
 const Unauthorized = routeError("UNAUTHORIZED", { status: 401 });
@@ -54,6 +50,8 @@ export const contractRaw = contractRoute.get("/raw").response(raw());
 export const withErrorClass = route.error(Unauthorized);
 export const withErrorCode = route.error("NOT_FOUND", { status: 404 });
 export const withMiddleware = route.use(({ next }) => next());
+export const withGuard = route.guard(() => ({ context: { requestId: "1" } }));
+export const withCheckingGuard = route.guard(() => {});
 export const respondingMiddleware = route
 	.response(schema)
 	.response(noBody())
@@ -76,17 +74,22 @@ export const authenticated = route
 	.use(({ next }) => next())
 	.$context<{ tenant: string }>();
 
-export const timing = route.middleware(({ next }) => next());
-export const injecting = route.middleware(({ next }) =>
+export const timing = route.defineMiddleware(({ next }) => next());
+export const injecting = route.defineMiddleware(({ next }) =>
 	next({ context: { requestId: "1" } }),
 );
 export const injected = route.use(injecting);
-export const typedMiddleware = route.middleware<{
-	headers: { authorization: string };
-	errors: { UNAUTHORIZED: typeof Unauthorized };
-}>(({ next }) => next());
-export const baseMiddleware = authenticated.middleware(({ headers, next }) =>
-	next({ context: { user: headers.authorization } }),
+export const definedGuard = authenticated.defineGuard(
+	({ request, context }) => ({
+		context: { address: request.headers.get("x-address"), by: context.user },
+	}),
+);
+export const guarded = route
+	.$context<{ user: string; tenant: string }>()
+	.error(Unauthorized)
+	.guard(definedGuard);
+export const baseMiddleware = authenticated.defineMiddleware(
+	({ headers, next }) => next({ context: { user: headers.authorization } }),
 );
 
 export const getItem = authenticated
@@ -137,6 +140,18 @@ export const implementedContext = implement(contract).$context<{
 export const implementedMiddleware = implement(contract).use(({ next }) =>
 	next(),
 );
+export const implementedGuard = implement(contract).guard(() => {});
+export const implementedLeafGuard = implement(contract).users.get.guard(() => ({
+	context: { requestId: "1" },
+}));
+export const audit = defineAppMiddleware<[env: { name: string }]>(({ next }) =>
+	next(),
+);
+export const accessLog = defineAppMiddleware(({ next }) => next());
+export const loggedApp = createApp(
+	{ get: route.get("/").handler(() => "ok") },
+	{ middleware: [accessLog] },
+);
 export const implementedLeaf = implement(contract).users.get.$context<{
 	tenant: string;
 }>();
@@ -147,13 +162,6 @@ export const implementedRoute = implement(contract).users.get.handler(
 export const app = createApp(router, {
 	context: { user: "user", tenant: "tenant" },
 });
-export const routeHandlers = createRouteHandlers(router);
-export const catchAllHandler = createCatchAllHandler(router);
-export const nodeApp = node.createApp(router, {
-	context: { user: "user", tenant: "tenant" },
-});
-export const nodeRouteHandlers = node.createRouteHandlers(router);
-export const nodeCatchAllHandler = node.createCatchAllHandler(router);
 export const toolsFromRoutes = createToolsFromRoutes(router);
 export const mergedTools = mergeTools(toolsFromRoutes);
 export const extractedContract = extractContract(router);
@@ -182,9 +190,6 @@ export const usersPage = queryUtils.users.list.infiniteQueryOptions({
 	getNextPageParam: (_last, _all, page) => page + 1,
 });
 
-export const passThrough = interceptor(({ next }) => next());
-export const nodePassThrough = node.interceptor(({ next }) => next());
-export const clientPassThrough = clientInterceptor(({ next }) => next());
 export const sentIssues = toSentIssues(
 	new RequestValidationIssues({ body: [], query: [], params: [], headers: [] }),
 );

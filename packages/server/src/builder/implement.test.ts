@@ -13,12 +13,11 @@ const contract = {
 };
 
 describe("implement", () => {
-	it("should apply root middleware to every route without changing the contract", async () => {
+	it("should apply root guards and middleware to every route without changing the contract", async () => {
 		const calls: string[] = [];
 		const implementation = implement(contract)
-			.use(({ next }) => {
+			.guard(() => {
 				calls.push("first");
-				return next();
 			})
 			.use(({ next }) => {
 				calls.push("second");
@@ -39,11 +38,12 @@ describe("implement", () => {
 		expect(calls).toEqual(["first", "second"]);
 	});
 
-	it("rejects contracts that already have a handler or middleware", () => {
+	it("rejects contracts that already have a handler, guards or middleware", () => {
 		const get = implement(contract.users.get);
 		expect(() =>
 			implement(get.handler(() => respond({ name: "Ada" }))),
 		).toThrow();
 		expect(() => implement(get.use(({ next }) => next()))).toThrow();
+		expect(() => implement(get.guard(() => {}))).toThrow();
 	});
 });

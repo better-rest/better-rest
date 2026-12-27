@@ -1,8 +1,8 @@
+import type { HttpRequest } from "./httpRequest.ts";
 import type {
 	DefaultMeta,
 	IsNonSuccessStatus,
 	LowercaseHeadersOptionCheck,
-	PathParamNames,
 	RawResponses,
 	RouteDefinition,
 	ServerRequest,
@@ -14,15 +14,10 @@ import type {
 	RespondBodyCheck,
 	RespondOptions,
 	ResponseEnvelope,
-	ResponseEnvelopeBase,
 	ResponseEnvelopeFields,
 } from "../pipeline/respond.ts";
 import type { SseServerEvent } from "../pipeline/sse.ts";
-import type {
-	DefaultContext,
-	ExtendContext,
-	InjectContext,
-} from "./context.ts";
+import type { DefaultContext, InjectContext } from "./context.ts";
 import type {
 	EmptyObject,
 	IsUnion,
@@ -198,8 +193,8 @@ export type RuntimeRouteHandler = (
 
 export type ServerRouteBuilderState = Partial<RouteDefinition> & {
 	readonly handler?: unknown;
+	readonly guards?: readonly RuntimeRouteHandler[];
 	readonly middleware?: readonly RuntimeRouteHandler[];
-	readonly static?: true;
 };
 
 type WithSseItems<T> =
@@ -287,6 +282,8 @@ export type RouteRequest<
 		route: TRoute;
 		context: Merge<Readonly<TContext>>;
 		errors: ErrorsOf<TRoute>;
+		/** The request as it was sent. `headers` are the validated ones. */
+		request: HttpRequest;
 		/** Builds a response with a status, headers or cookies. */
 		respond: RouteRespond<RespondStatusFor<TRoute>>;
 	}
@@ -368,45 +365,6 @@ export type ValidHandlerResult<TRoute extends RouteDefinition, TResult> =
 		? unknown
 		: ValidImplicitResult<TResult>;
 
-export type IsStaticRoute<TRoute> = keyof (TRoute extends {
-	request: infer TRequest;
-}
-	? TRequest
-	: EmptyObject) extends never
-	? [
-			| PathParamNames<TRoute extends { path: infer TPath } ? TPath : never>
-			| PathParamNames<
-					TRoute extends { prefix: infer TPrefix } ? TPrefix : never
-			  >,
-		] extends [never]
-		? true
-		: false
-	: false;
-
-type StaticBody<TResult> =
-	TResult extends ResponseEnvelopeBase<infer TBody> ? TBody : TResult;
-
-type Includes<T, TValue> = [Extract<T, TValue>] extends [never] ? false : true;
-
-// Functions are not called, and streams can be sent only once.
-export type ValidStaticResult<TRoute extends RouteDefinition, TResult> =
-	Includes<TResult | StaticBody<TResult>, PromiseLike<unknown>> extends true
-		? {
-				"~error": "Static values are not awaited. Use .handler() for async responses.";
-			}
-		: Includes<StaticBody<TResult>, (...args: never) => unknown> extends true
-			? {
-					"~error": "Static values are sent as is, not called. Use .handler() to compute a response.";
-				}
-			: Includes<
-						StaticBody<TResult>,
-						AsyncIterable<unknown> | ReadableStream
-				  > extends true
-				? {
-						"~error": "Static bodies cannot be streams, which can be sent only once. Use .handler() for streams.";
-					}
-				: ValidHandlerResult<TRoute, TResult>;
-
 type HandlerRequests<T> = T extends (...args: never) => unknown
 	? Parameters<T>[0]
 	: { [K in keyof T]: HandlerRequests<T[K]> };
@@ -440,8 +398,8 @@ export type InferServerResponse<TRoute extends HandlerTree> = HandlerResponses<
 declare const injectedContext: unique symbol;
 
 /**
- * A response middleware may return: the one from `next()`, a `respond()`
- * result, or an object of the same shape.
+ * A response middleware may return: the one from `next()` or a `respond()`
+ * result.
  */
 export type MiddlewareResponse = RespondOptions & { readonly body?: unknown };
 
@@ -479,11 +437,14 @@ type Controls = {
 	) => MaybePromise<NextResponse<TInjected>>;
 };
 
-type UnknownRequest = {
+type UnknownInput = {
 	params: unknown;
 	headers: unknown;
 	body: unknown;
 	query: unknown;
+};
+
+type UnknownRequest = UnknownInput & {
 	errors: Readonly<Record<string, unknown>>;
 };
 
@@ -509,8 +470,33 @@ export type MiddlewareRequest<
 	TContext extends object,
 > = RouteRequest<MiddlewareRoute<TRoute>, TContext> & UnknownRequest & Controls;
 
-/** The request reusable middleware receives. */
-export type ReusableMiddlewareRequest<
+/** What a guard receives: no input, since none is read yet. */
+export type GuardRequest<
+	TRoute extends RouteDefinition,
+	TContext extends object,
+> = Omit<
+	RouteRequest<MiddlewareRoute<TRoute>, TContext>,
+	keyof UnknownInput | "respond"
+>;
+
+/** What a guard returns: values to add to the context, or nothing. */
+export type GuardResult = { readonly context: object } | void;
+
+// A guard that adds context on some paths only makes it optional.
+type GuardedValues<TResult> = [TResult] extends [never]
+	? EmptyObject
+	: TResult extends { readonly context: infer TValues extends object }
+		? TValues
+		: EmptyObject;
+
+/** The context after a guard that returns `TResult`. */
+export type ContextAfterGuard<TContext extends object, TResult> = InjectContext<
+	TContext,
+	GuardedValues<TResult>
+>;
+
+/** What middleware from `defineMiddleware()` receives. */
+export type DefinedMiddlewareRequest<
 	TRequest extends RequestFields,
 	TContext extends object,
 	TMetaShape extends object = DefaultMeta,
@@ -523,56 +509,24 @@ export type ReusableMiddlewareRequest<
 			readonly meta?: Partial<TMetaShape>;
 		};
 		context: Readonly<TContext>;
+		/** The request as it was sent. */
+		request: HttpRequest;
 		/** Builds a response with a status, headers or cookies. */
 		respond: RouteRespond;
 	} & Controls;
 
-/** Middleware defined with `route.middleware()`. */
-export type ReusableMiddleware<
+/** What a guard from `defineGuard()` receives. */
+export type DefinedGuardRequest<
 	TRequest extends RequestFields,
 	TContext extends object,
-	TResult extends MaybePromise<MiddlewareResponse>,
 	TMetaShape extends object = DefaultMeta,
-> = ((
-	request: ReusableMiddlewareRequest<TRequest, TContext, TMetaShape>,
-) => TResult) & {
-	readonly "~betterrest": { readonly context?: TContext };
-};
-
-/** Any middleware defined with `route.middleware()`. */
-// oxlint-disable-next-line typescript/no-explicit-any
-export type AnyReusableMiddleware = ReusableMiddleware<any, any, any, any>;
-
-type MiddlewareContext<TMiddleware extends AnyReusableMiddleware> = NonNullable<
-	TMiddleware["~betterrest"]["context"]
+> = Pick<
+	DefinedMiddlewareRequest<TRequest, TContext, TMetaShape>,
+	"request" | "context" | "route" | "errors"
 >;
 
-type MissingContext<
-	TContext extends object,
-	TMiddleware extends AnyReusableMiddleware,
-> = Omit<MiddlewareContext<TMiddleware>, keyof TContext>;
-
-/**
- * The initial context after reusable middleware, with what it reads and the
- * route lacks.
- */
-export type InitialAfterReusable<
-	TInitial extends object,
-	TContext extends object,
-	TMiddleware extends AnyReusableMiddleware,
-> = ExtendContext<TInitial, MissingContext<TContext, TMiddleware>>;
-
-/** The context after reusable middleware, with what it reads and injects. */
-export type ContextAfterReusable<
-	TContext extends object,
-	TMiddleware extends AnyReusableMiddleware,
-> = ContextAfterInline<
-	ExtendContext<TContext, MissingContext<TContext, TMiddleware>>,
-	Awaited<ReturnType<TMiddleware>>
->;
-
-/** The context after inline middleware that returns `TResponse`. */
-export type ContextAfterInline<
+/** The context after middleware that returns `TResponse`. */
+export type ContextAfterMiddleware<
 	TContext extends object,
 	TResponse,
 > = InjectContext<TContext, InjectedOf<TResponse>>;

@@ -26,10 +26,9 @@ and [llms.txt](https://better-rest.dev/llms.txt) lists it for agents.
 - [Errors](#errors)
 - [Shared Errors](#shared-errors)
 - [Guards, Middleware, Context and Metadata](#guards-middleware-context-and-metadata)
-- [App Middleware and Errors](#app-middleware-and-errors)
+- [App Middleware](#app-middleware)
 - [Type Helpers](#type-helpers)
 - [Server-Sent Events](#server-sent-events)
-- [Report Errors](#report-errors)
 - [Node](#node)
 - [Frameworks](#frameworks)
 - [Calling Routes](#calling-routes)
@@ -102,9 +101,8 @@ A handler receives the validated `params`, `query`, `headers` and `body`, the
 `context`, the `route` with its metadata, the defined `errors`, `respond()` for
 statuses, headers and cookies, and the `request` as it was sent.
 
-[Validation](https://better-rest.dev/docs/http-behavior/validation),
-[Send Validation Issues](https://better-rest.dev/docs/errors#send-validation-issues) and
-[Handler Arguments](https://better-rest.dev/docs/route-builder#handler-arguments)
+[Validation](https://better-rest.dev/docs/http-behavior/validation)
+and [Handler Arguments](https://better-rest.dev/docs/route-builder#handler-arguments)
 
 ```ts
 import { route } from "@better-rest/server";
@@ -363,25 +361,15 @@ export default createApp(router, {
 });
 ```
 
-## App Middleware and Errors
+## App Middleware
 
 App middleware runs around every request, also when no route matches. `next()`
 returns the response, which is an error response when something failed.
-`onError` receives each error, and can return another one to send instead.
 
 [App Middleware](https://better-rest.dev/docs/server/app-middleware)
-and [Change What Is Sent](https://better-rest.dev/docs/errors#change-what-is-sent)
 
 ```ts
-import {
-	defineAppMiddleware,
-	createApp,
-	route,
-	routeError,
-} from "@better-rest/server";
-
-const Conflict = routeError("CONFLICT", { status: 409 });
-class DuplicateKeyError extends Error {}
+import { createApp, defineAppMiddleware, route } from "@better-rest/server";
 
 const accessLog = defineAppMiddleware(async ({ request, route, next }) => {
 	const response = await next();
@@ -389,21 +377,9 @@ const accessLog = defineAppMiddleware(async ({ request, route, next }) => {
 	return response;
 });
 
-const router = {
-	create: route.post("/posts").handler((): string => {
-		throw new DuplicateKeyError();
-	}),
-};
+const router = { hello: route.get("/hello").handler(() => "Hello") };
 
-export default createApp(router, {
-	middleware: [accessLog],
-	onError: (error) => {
-		if (error instanceof DuplicateKeyError) {
-			return new Conflict({ cause: error });
-		}
-		console.error(error);
-	},
-});
+export default createApp(router, { middleware: [accessLog] });
 ```
 
 ## Type Helpers
@@ -510,26 +486,6 @@ const client = createClient(router, {
 
 const { body } = await client.notifications();
 for await (const event of body) console.log(event.id, event.data.message);
-```
-
-## Report Errors
-
-`onError` receives each error the app sends, such as to log it. It can't change
-the response.
-
-[Report Errors](https://better-rest.dev/docs/errors#report-errors)
-
-```ts
-import { createApp, route, RouteError } from "@better-rest/server";
-
-const router = { hello: route.get("/hello").handler(() => "Hello") };
-
-export default createApp(router, {
-	onError: (error, { request, route }) => {
-		if (error instanceof RouteError && error.status < 500) return;
-		console.error(request.method, route?.path, error);
-	},
-});
 ```
 
 ## Node

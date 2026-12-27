@@ -70,8 +70,7 @@ flowchart TD
 ```
 
 [App middleware](/docs/server/app-middleware) runs around all of it after the
-match, except writing the response, so it also sees error responses. The app's
-`onError` sees every error on its way to becoming one, and can replace it.
+match, except writing the response, so it also sees error responses.
 
 ### Reading the Request
 
@@ -106,7 +105,7 @@ When a route has a body schema:
 
 Params, query and body are validated together, along with the headers when
 there's no body schema. One `BAD_REQUEST` error holds the issues of all of them
-as its `cause`, for middleware and `onError` to read. The client doesn't receive them.
+as its `cause`. The client doesn't receive them.
 Stacked schemas for the same part run in order, and their outputs merge.
 
 ### Middleware and Handler
@@ -125,9 +124,9 @@ and the body is [encoded by its value](/docs/http-behavior/wire-format#bodies) a
 
 ### Errors
 
-[Errors](/docs/errors) can be thrown from anywhere in the pipeline. They pass back
-through the middleware first, which can catch or replace them, and then to
-`onError`.
+[Errors](/docs/errors) can be thrown from anywhere in the pipeline. A route's
+middleware can catch those of later middleware and the handler. App middleware
+receives every error as a response.
 
 ## Performance
 

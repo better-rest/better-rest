@@ -8,16 +8,11 @@ import {
 	eventStreamType,
 	type Sent,
 } from "../pipeline/response.ts";
-import {
-	frameSseStream,
-	reportStreamError,
-	type ReportError,
-} from "../pipeline/sse.ts";
+import { frameSseStream } from "../pipeline/sse.ts";
 
 const pipeStream = async (
 	response: ServerResponse,
 	stream: AsyncIterable<unknown>,
-	report: ReportError | undefined,
 ) => {
 	try {
 		// With a web stream, `pipeline()` only notices that the client left at the
@@ -28,17 +23,8 @@ const pipeStream = async (
 				: stream,
 			response,
 		);
-	} catch (error) {
-		// The response is closed, either since the stream failed or the client left.
-		// A stream that fails because the client left gives both errors.
-		const errors: unknown[] =
-			error instanceof AggregateError ? error.errors : [error];
-		for (const cause of errors) {
-			const { code } = cause as NodeJS.ErrnoException;
-			if (code !== "ERR_STREAM_PREMATURE_CLOSE") {
-				reportStreamError(cause, report);
-			}
-		}
+	} catch {
+		// The stream failed or the client left, and the response is closed.
 	}
 };
 
@@ -48,7 +34,6 @@ const writeStream = (
 	status: number,
 	headers: OutgoingHttpHeaders,
 	stream: AsyncIterable<unknown>,
-	report?: ReportError,
 ): void | Promise<void> => {
 	response.writeHead(status, headers);
 	// A stream may not send for a while, so the client receives the headers first.
@@ -59,7 +44,7 @@ const writeStream = (
 		response.end();
 		return;
 	}
-	return pipeStream(response, stream, report);
+	return pipeStream(response, stream);
 };
 
 // Sends each body as a Fetch `Response` would.
@@ -68,11 +53,10 @@ const writeBody = (
 	status: number,
 	headers: OutgoingHttpHeaders,
 	body: BodyValue | null,
-	report?: ReportError,
 ): void | Promise<void> => {
 	if (body instanceof Blob) {
 		headers["content-length"] = body.size;
-		return writeStream(response, status, headers, body.stream(), report);
+		return writeStream(response, status, headers, body.stream());
 	}
 	if (body instanceof FormData || body instanceof URLSearchParams) {
 		const encoded = new Response(body);
@@ -83,7 +67,7 @@ const writeBody = (
 		return writeStream(response, status, headers, encoded.body!);
 	}
 	if (isAsyncIterable(body)) {
-		return writeStream(response, status, headers, body, report);
+		return writeStream(response, status, headers, body);
 	}
 	if (body === null) {
 		response.writeHead(status, headers);
@@ -104,7 +88,6 @@ const writeBody = (
 export const writeResult = (
 	result: Sent,
 	response: ServerResponse,
-	report: ReportError | undefined,
 ): void | Promise<void> => {
 	// Such as by a framework's timeout.
 	if (response.headersSent) return;
@@ -112,7 +95,7 @@ export const writeResult = (
 		const headers: OutgoingHttpHeaders = Object.fromEntries(result.headers);
 		const cookies = result.headers.getSetCookie();
 		if (cookies.length) headers["set-cookie"] = cookies;
-		return writeBody(response, result.status, headers, result.body, report);
+		return writeBody(response, result.status, headers, result.body);
 	}
 	const { status, body } = result;
 	const headers: OutgoingHttpHeaders = {};
@@ -125,10 +108,9 @@ export const writeResult = (
 		headers["content-type"] = eventStreamType;
 		// Keeps proxies from caching or buffering the stream.
 		headers["cache-control"] ??= "no-cache";
-		const stream = frameSseStream(body.stream, body.sse, report);
-		// Its framing reports a failure.
+		const stream = frameSseStream(body.stream, body.sse);
 		return writeBody(response, status, headers, stream);
 	}
 	headers["content-type"] = body.contentType;
-	return writeBody(response, status, headers, body.data, report);
+	return writeBody(response, status, headers, body.data);
 };

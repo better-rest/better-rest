@@ -106,8 +106,7 @@ describe.skipIf("Bun" in globalThis)("Node createApp", () => {
 		await handled;
 	});
 
-	it("reports a download that fails, but not a client that leaves", async () => {
-		const failure = new Error("read failed");
+	it("breaks a download that fails, and cancels one whose client leaves", async () => {
 		let isCancelled = false;
 		const routes = {
 			fails: route.get("/fails").handler(
@@ -115,7 +114,7 @@ describe.skipIf("Bun" in globalThis)("Node createApp", () => {
 					new ReadableStream({
 						start: (controller) =>
 							controller.enqueue(new TextEncoder().encode("a")),
-						pull: () => Promise.reject(failure),
+						pull: () => Promise.reject(new Error("read failed")),
 					}),
 			),
 			endless: route.get("/endless").handler(
@@ -129,20 +128,17 @@ describe.skipIf("Bun" in globalThis)("Node createApp", () => {
 					}),
 			),
 		};
-		const reported: unknown[] = [];
-		const onError = (error: unknown) => void reported.push(error);
-		await serve(createApp(routes, { onError }), async (url) => {
+		await serve(createApp(routes), async (url) => {
 			const reader = (await fetch(`${url}/endless`)).body!.getReader();
 			await reader.read();
 			await reader.cancel();
 			await vi.waitFor(() => expect(isCancelled).toBe(true));
 			const failed = fetch(`${url}/fails`).then((response) => response.text());
 			await expect(failed).rejects.toThrow();
-			await vi.waitFor(() => expect(reported).toEqual([failure]));
 		});
 	});
 
-	it("cancels a stream returned after the client left, without reporting it", async () => {
+	it("cancels a stream returned after the client left", async () => {
 		let isCancelled = false;
 		const routes = {
 			late: route.get("/late").handler(async ({ context }) => {
@@ -154,10 +150,8 @@ describe.skipIf("Bun" in globalThis)("Node createApp", () => {
 				});
 			}),
 		};
-		const onError = vi.fn();
 		const controller = new AbortController();
 		const app = createApp(routes, {
-			onError,
 			context: (_request, left: Promise<void>) => ({ left }),
 		});
 		await serve(
@@ -174,7 +168,6 @@ describe.skipIf("Bun" in globalThis)("Node createApp", () => {
 				await vi.waitFor(() => expect(isCancelled).toBe(true));
 			},
 		);
-		expect(onError).not.toHaveBeenCalled();
 	});
 
 	it("gives routes the parts of a request that Fetch has", async () => {

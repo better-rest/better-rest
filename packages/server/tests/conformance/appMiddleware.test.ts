@@ -201,11 +201,9 @@ describe.each(runtimes)("$name app middleware", ({ serve }) => {
 	it("answers without the route, and sends its errors through the middleware before it", async () => {
 		const handler = vi.fn(() => "ok");
 		const statuses: number[] = [];
-		const onError = vi.fn();
 		await serve(
 			{ get: route.get("/").handler(handler) },
 			{
-				onError,
 				middleware: [
 					async ({ next }) => {
 						const response = await next();
@@ -254,7 +252,6 @@ describe.each(runtimes)("$name app middleware", ({ serve }) => {
 			},
 		);
 		expect(statuses).toEqual([429, 200, 302, 200, 500, 200, 500]);
-		expect(onError).toHaveBeenCalledTimes(3);
 	});
 
 	it("sends no body when it changes the status to one without", async () => {

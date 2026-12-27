@@ -102,28 +102,12 @@ type CreateAppOptions = {
 	 * Runs around every request, in order with the first one outermost.
 	 */
 	middleware?: AppMiddleware<TArgs>[];
-	/**
-	 * Called with each error, such as for logging. Return a `RouteError` or a
-	 * Fetch `Response` to send it instead. A `RouteError` it throws is sent
-	 * too. Async work in it isn't awaited, so it can't change the response.
-	 */
-	onError?: (
-		error: unknown,
-		info: ErrorInfo,
-	) => RouteError | Response | void | Promise<void>;
 	/** Skips request validation. The types stay as if the schemas ran. */
 	disableRequestValidation?: boolean;
 	/** Skips response validation. The types stay as if the schemas ran. */
 	disableResponseValidation?: boolean;
 	/** Options of event streams. */
 	sse?: SseOptions;
-};
-
-type ErrorInfo = {
-	/** The request as it was sent. */
-	request: HttpRequest;
-	/** The route's definition, or `undefined` when none matches. */
-	route: ResolvedRoute | undefined;
 };
 ```
 

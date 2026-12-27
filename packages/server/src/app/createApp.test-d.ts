@@ -1,5 +1,5 @@
 import { route } from "../builder/routeBuilder.ts";
-import { RouteError, type ResolvedRoute } from "@better-rest/core";
+import type { ResolvedRoute } from "@better-rest/core";
 import { defineAppMiddleware, type AppResponse } from "./appMiddleware.ts";
 import { createApp, type App } from "./createApp.ts";
 import { createApp as createNodeApp, type NodeApp } from "../node/createApp.ts";
@@ -72,14 +72,5 @@ describe("createApp", () => {
 		});
 		// @ts-expect-error Middleware returns a response.
 		defineAppMiddleware(({ next }) => void next());
-	});
-
-	it("lets onError return only what can be sent, and not from async work", () => {
-		createApp(routes, { onError: async () => {} });
-		createApp(routes, { onError: () => new RouteError("GONE") });
-		// @ts-expect-error Nothing awaits it.
-		createApp(routes, { onError: async () => new RouteError("GONE") });
-		// @ts-expect-error A plain object isn't an error.
-		createApp(routes, { onError: () => ({ code: "GONE" }) });
 	});
 });

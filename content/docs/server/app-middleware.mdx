@@ -109,8 +109,6 @@ later middleware, the route, a request that matches none, the `context` function
 or a response that failed validation. A CORS header or an access log covers errors
 too, without `try`/`catch`.
 
-- To report an error or change what's sent for it, use
-  [`onError`](/docs/errors#change-what-is-sent).
 - To reject a request, throw a [`RouteError`](/docs/errors#outside-handlers). The
   middleware before it receives the error response.
 - To catch an error as it was thrown, use a route's

@@ -115,4 +115,3 @@ app.use("/api", (req, res) => api(req, res, req.user));
 
 The app sends every error itself, so the framework's error handling doesn't see
 them, and a request under its path that matches no route gets `ROUTE_NOT_FOUND`.
-Log or change errors with [`onError`](/docs/errors#report-errors).

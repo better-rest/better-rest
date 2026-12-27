@@ -49,47 +49,6 @@ describe.each(runtimes)("$name error conformance", ({ serve }) => {
 		});
 	});
 
-	it("sends the RouteError or Response that onError returns, or the RouteError it throws, instead", async () => {
-		const Conflict = routeError("CONFLICT", { status: 409 });
-		const reported: unknown[] = [];
-		const routes = {
-			mapped: route.get("/mapped").handler((): string => {
-				throw new RangeError("duplicate key");
-			}),
-			thrown: route.get("/thrown").handler((): string => {
-				throw new URIError("not allowed");
-			}),
-			failing: route.get("/failing").handler((): string => {
-				throw new SyntaxError("onError fails");
-			}),
-		};
-		await serve(
-			routes,
-			{
-				onError: (error, { route }) => {
-					reported.push(error);
-					if (error instanceof RangeError) {
-						return new Conflict({ cause: error });
-					}
-					if (error instanceof URIError) throw new Conflict();
-					if (error instanceof SyntaxError) throw new Error("bug in onError");
-					if (!route) return new Response("Not here", { status: 404 });
-				},
-			},
-			async (url) => {
-				const mapped = await fetch(`${url}/mapped`);
-				expect(mapped.status).toBe(409);
-				expect(await mapped.json()).toMatchObject({ code: "CONFLICT" });
-				expect((await fetch(`${url}/thrown`)).status).toBe(409);
-				const missing = await fetch(`${url}/missing`);
-				expect(missing.status).toBe(404);
-				expect(await missing.text()).toBe("Not here");
-				expect((await fetch(`${url}/failing`)).status).toBe(500);
-			},
-		);
-		expect(reported).toHaveLength(4);
-	});
-
 	it("sends HEAD errors without a body", async () => {
 		const fail = route.get("/fail").handler((): string => {
 			throw new Error("handler failed");

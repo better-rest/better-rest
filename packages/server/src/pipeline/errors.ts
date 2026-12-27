@@ -43,7 +43,7 @@ export class RequestValidationIssues {
  * The issues of a request that failed validation, by part, with only each
  * issue's `message` and the keys of its `path`.
  *
- * @see {@link https://better-rest.dev/docs/errors#send-validation-issues}
+ * @see {@link https://better-rest.dev/docs/errors#built-in-errors}
  */
 export type SentRequestValidationIssues = {
 	[TPart in keyof RequestValidationIssues]: {
@@ -65,7 +65,7 @@ const toSentIssue = ({ message, path }: ValidationIssue) => ({
  * input and values JSON can't encode, such as a bigint. Some messages quote
  * the input too.
  *
- * @see {@link https://better-rest.dev/docs/errors#send-validation-issues}
+ * @see {@link https://better-rest.dev/docs/errors#built-in-errors}
  */
 export function toSentIssues(
 	issues: RequestValidationIssues,
@@ -81,7 +81,7 @@ export function toSentIssues(
 /**
  * The built-in error sent when the request body cannot be decoded or request
  * validation fails. A validation failure has the issues as its `cause`, which
- * isn't sent. Send them with {@link toSentIssues}, from middleware.
+ * isn't sent.
  *
  * @remarks Add it to a route with `.error()` for the client to type it.
  *

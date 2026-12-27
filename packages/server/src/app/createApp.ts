@@ -83,14 +83,14 @@ const fetchRuntime: Runtime<Request, undefined, Response> = {
 		return request;
 	},
 	toHttpRequest: (request) => request,
-	write: (result, _target, report) => toResponse(result, report),
+	write: (result) => toResponse(result),
 };
 
 /**
  * Creates an app that serves a route tree.
  *
  * @remarks Route errors are sent as error responses, and anything else thrown
- * as `INTERNAL_SERVER_ERROR`, unless `onError` returns something else.
+ * as `INTERNAL_SERVER_ERROR`.
  *
  * @see {@link https://better-rest.dev/docs/server/serving-routes#create-an-app}
  */

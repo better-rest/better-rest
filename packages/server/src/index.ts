@@ -65,7 +65,7 @@ export {
 	type AppMiddlewareResult,
 	type AppResponse,
 } from "./app/appMiddleware.ts";
-export type { AppOptions, ErrorInfo } from "./app/serveRoutes.ts";
+export type { AppOptions } from "./app/serveRoutes.ts";
 export type { HttpRequest } from "./builder/httpRequest.ts";
 export { call, type CallInput, type RequestOption } from "./pipeline/call.ts";
 export {

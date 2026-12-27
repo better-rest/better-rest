@@ -7,7 +7,7 @@ import {
 import { isThenable } from "@better-rest/core/utils";
 import { asRouteError } from "./errors.ts";
 import type { RouteResult } from "./executeRoute.ts";
-import { frameSseStream, type ReportError } from "./sse.ts";
+import { frameSseStream } from "./sse.ts";
 
 export const eventStreamType = "text/event-stream";
 
@@ -107,10 +107,9 @@ const createBodyResponse = (
 const createEventStreamResponse = (
 	{ stream, sse }: EventStreamBody,
 	status: number,
-	report: ReportError | undefined,
 ): Response => {
 	const response = createResponse(
-		toBodyInit(frameSseStream(stream, sse, report)),
+		toBodyInit(frameSseStream(stream, sse)),
 		status,
 	);
 	response.headers.set("content-type", eventStreamType);
@@ -136,13 +135,13 @@ export const addHeaders = (
 	for (const cookie of cookies ?? []) add("set-cookie", cookie);
 };
 
-export const toResponse = (result: Sent, report?: ReportError): Response => {
+export const toResponse = (result: Sent): Response => {
 	if (result instanceof Response) return result;
 	const { status, body } = result;
 	const response = !body
 		? createResponse(null, status)
 		: "stream" in body
-			? createEventStreamResponse(body, status, report)
+			? createEventStreamResponse(body, status)
 			: createBodyResponse(body, status);
 	addHeaders(result, (name, value) => {
 		if (name === "set-cookie") response.headers.append(name, value);

@@ -140,7 +140,7 @@ describe("createClient types", () => {
 		createClient(contract, { fetch: globalThis.fetch });
 		createClient(contract, {
 			fetch: (request, init, route) => {
-				expectTypeOf(route?.path).toEqualTypeOf<`/${string}` | undefined>();
+				expectTypeOf(route.path).toEqualTypeOf<`/${string}`>();
 				return fetch(request, init);
 			},
 		});

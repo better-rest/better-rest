@@ -62,7 +62,7 @@ describe("createClient", () => {
 		const signals: AbortSignal[] = [];
 		const fetch: FetchLike = async (request, init, route) => {
 			const send = async (request: Request) => {
-				calls.push(`${request.url} ${route?.path} ${await request.text()}`);
+				calls.push(`${request.url} ${route.path} ${await request.text()}`);
 				signals.push(request.signal);
 				return request.headers.get("authorization") === "Bearer fresh"
 					? Response.json(init?.credentials)

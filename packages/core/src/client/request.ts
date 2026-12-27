@@ -27,12 +27,12 @@ export type ClientFetchOptions = Omit<FetchOptions, "signal">;
  */
 export type FetchLike = (
 	request: Request,
-	init?: RequestInit,
+	init: RequestInit | undefined,
 	/**
 	 * The called route's definition. With an extracted contract, it has only the
 	 * method and path.
 	 */
-	route?: CalledRoute,
+	route: CalledRoute,
 ) => Promise<Response>;
 
 /**

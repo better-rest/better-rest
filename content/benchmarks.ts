@@ -38,7 +38,7 @@ const client = createClient(contract, {
 			headers: { "content-type": "application/json" },
 		});
 		// The files come from another repository, so their shape is checked.
-		const result = await route?.responses?.[status]?.body?.[
+		const result = await route.responses?.[status]?.body?.[
 			"~standard"
 		].validate(await response.clone().json());
 		if (result?.issues) {

@@ -153,12 +153,12 @@ const client = createClient(getContract(), {
 type FetchLike = (
 	request: Request,
 	/** The call's and the client's `fetchOptions`, to pass on to `fetch`. */
-	init?: RequestInit,
+	init: RequestInit | undefined,
 	/**
 	 * The called route's definition. With an extracted contract, it has only the
 	 * method and path.
 	 */
-	route?: CalledRoute,
+	route: CalledRoute,
 ) => Promise<Response>;
 ```
 
@@ -174,7 +174,7 @@ const client = createClient(contract, {
 	origin: "https://api.example.com",
 	fetch: async (request, init, route) => {
 		const response = await fetch(request, init);
-		const schema = route?.responses?.[response.status]?.body;
+		const schema = route.responses?.[response.status]?.body;
 		const result = await schema?.["~standard"].validate(
 			await response.clone().json(), // the client reads the original
 		);

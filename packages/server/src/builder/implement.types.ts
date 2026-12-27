@@ -122,6 +122,22 @@ type ContractMetaShape<TContract> = TContract extends ContractRoute
 			[TKey in keyof TContract]: ContractMetaShape<TContract[TKey]>;
 		}[keyof TContract];
 
+// A union, whose keys are the errors that every route defines.
+type ContractErrors<TContract> = TContract extends ContractRoute
+	? TContract["~betterrest"] extends { errors: infer TErrors }
+		? TErrors
+		: EmptyObject
+	: {
+			[TKey in keyof TContract]: ContractErrors<TContract[TKey]>;
+		}[keyof TContract];
+
+// A step for the whole tree can throw only what each of its routes defines. The
+// requests that have it use `NoInfer`, or inferring the callback's result would
+// also walk the types of every error.
+type SharedErrors<TContract> = {
+	errors: Pick<ContractErrors<TContract>, keyof ContractErrors<TContract>>;
+};
+
 /** The `guard()` method of a contract implementer tree, until it has `use()` middleware. */
 export type ImplementerRootGuard<
 	TContract extends Contract,
@@ -131,10 +147,12 @@ export type ImplementerRootGuard<
 	/** Adds a guard to each route in this implementation tree, which runs before the request's input is read. @see {@link https://better-rest.dev/docs/middleware-and-context#guards} */
 	guard<TResult extends MaybePromise<GuardResult>>(
 		guard: (
-			request: DefinedGuardRequest<
-				EmptyObject,
-				TContext,
-				ContractMetaShape<TContract>
+			request: NoInfer<
+				DefinedGuardRequest<
+					SharedErrors<TContract>,
+					TContext,
+					ContractMetaShape<TContract>
+				>
 			>,
 		) => TResult,
 	): ContractImplementerRoot<
@@ -161,10 +179,12 @@ export type ImplementerRootMethods<
 	/** Applies middleware to each route in this implementation tree. @see {@link https://better-rest.dev/docs/middleware-and-context} */
 	use<TResult extends MaybePromise<MiddlewareResponse>>(
 		middleware: (
-			request: DefinedMiddlewareRequest<
-				EmptyObject,
-				TContext,
-				ContractMetaShape<TContract>
+			request: NoInfer<
+				DefinedMiddlewareRequest<
+					SharedErrors<TContract>,
+					TContext,
+					ContractMetaShape<TContract>
+				>
 			>,
 		) => TResult,
 	): ContractImplementerRoot<

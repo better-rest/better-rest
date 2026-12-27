@@ -73,6 +73,16 @@ describe("implement types", () => {
 			});
 	});
 
+	it("types a tree's errors as the ones all its routes define", () => {
+		const base = route.error("UNAUTHORIZED", { status: 401 });
+		const a = base.get("/a");
+		const b = base.get("/b").error("GONE", { status: 410 });
+		implement({ a, nested: { b } }).guard(({ errors }) => {
+			expectTypeOf(errors.UNAUTHORIZED).toBeFunction();
+			expectTypeOf(errors.GONE).toBeUnknown();
+		});
+	});
+
 	it("accepts separately typed handlers and extends context", () => {
 		const handler: RouteHandler<
 			(typeof transformed)["~betterrest"],

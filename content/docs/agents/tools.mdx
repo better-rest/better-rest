@@ -93,7 +93,7 @@ type ToolCallOptions = {
 	 * The `request` that middleware and the handler receive, such as to pass on
 	 * the headers of the one being served. It isn't read as input.
 	 */
-	request?: HttpRequest;
+	request?: Partial<HttpRequest>;
 };
 ```
 

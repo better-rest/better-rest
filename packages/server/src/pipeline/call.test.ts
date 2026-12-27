@@ -98,18 +98,32 @@ describe("call", () => {
 		await expect(call(implementation, { body: { id: 1 } })).rejects.toBe(gone);
 	});
 
-	it("passes the request it's given, or one without headers", async () => {
+	it("passes the request it's given, with defaults for what it leaves out", async () => {
 		const implementation = route
-			.get("/me")
+			.post("/me")
 			.guard(({ request }) => ({
 				context: { user: request.headers.get("authorization") },
 			}))
-			.handler(({ context }) => context.user);
-		const request = new Request("http://localhost/", {
-			headers: { authorization: "Ada" },
+			.handler(({ context, request }) => ({
+				user: context.user,
+				method: request.method,
+				path: new URL(request.url).pathname,
+			}));
+		const headers = new Headers({ authorization: "Ada" });
+		const request = new Request("http://localhost/served", { headers });
+		expect((await call(implementation, { request })).body).toEqual({
+			user: "Ada",
+			method: "GET",
+			path: "/served",
 		});
-		expect((await call(implementation, { request })).body).toBe("Ada");
-		expect((await call(implementation)).body).toBeNull();
+		expect((await call(implementation, { request: { headers } })).body).toEqual(
+			{ user: "Ada", method: "POST", path: "/me" },
+		);
+		expect((await call(implementation)).body).toEqual({
+			user: null,
+			method: "POST",
+			path: "/me",
+		});
 	});
 
 	it("receives an omitted query and headers as empty objects, as over HTTP", async () => {

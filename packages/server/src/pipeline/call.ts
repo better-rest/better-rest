@@ -32,10 +32,10 @@ export type CallInput<TRoute extends ImplementedRoute> = Merge<
 export type RequestOption = {
 	/**
 	 * The `request` that middleware and the handler receive, such as to pass on
-	 * the headers of the one being served. It isn't read as input. Defaults to a
-	 * request with the route's method and path, without headers or a body.
+	 * the headers of the one being served. It isn't read as input. What it leaves
+	 * out defaults to the route's method and path, without headers.
 	 */
-	request?: HttpRequest;
+	request?: Partial<HttpRequest>;
 };
 
 type CallArgs<TRoute extends ImplementedRoute> =
@@ -85,10 +85,11 @@ const callRoute = async (
 		{}) as RequestSegments & { context?: object } & RequestOption;
 	const result = await executeRoute(
 		implementation,
-		request ??
-			new Request(`http://localhost${definition.path ?? "/"}`, {
-				method: definition.method,
-			}),
+		{
+			method: request?.method ?? definition.method,
+			url: request?.url ?? `http://localhost${definition.path ?? "/"}`,
+			headers: request?.headers ?? new Headers(),
+		},
 		context,
 		() => {
 			const segments: RequestSegments = {

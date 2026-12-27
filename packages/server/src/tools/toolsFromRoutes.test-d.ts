@@ -14,7 +14,7 @@ describe("route tool types", () => {
 		void tools[0]!.call({}, { context: { user: "ada" } });
 		void tools[0]!.call(
 			{},
-			{ context: { user: "ada" }, request: new Request("http://localhost") },
+			{ context: { user: "ada" }, request: { headers: new Headers() } },
 		);
 	});
 

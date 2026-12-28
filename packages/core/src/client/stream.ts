@@ -18,11 +18,13 @@ const lineBreak = /\r\n|\r|\n/;
 
 export async function* parseSseStream(
 	response: Response & { body: ReadableStream<Uint8Array<ArrayBuffer>> },
+	lastEventId = "",
 ): AsyncIterable<SseEvent<unknown>> {
 	const decoded = response.body.pipeThrough(new TextDecoderStream());
 	let buffer = "";
-	// The last event ID persists across events, the other fields don't.
-	let id = "";
+	// The last event ID persists across events and reconnects, the other fields
+	// don't.
+	let id = lastEventId;
 	let data = "";
 	let event = "";
 	let retry: number | undefined;

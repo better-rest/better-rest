@@ -1,4 +1,5 @@
 import { route } from "../contract/routeBuilder.ts";
+import { sse } from "../contract/sse.ts";
 import { type } from "../standard-schema/type.ts";
 import { createClient } from "./createClient.ts";
 import type { FetchLike } from "./request.ts";
@@ -93,5 +94,27 @@ describe("createClient", () => {
 		expect(calls).toEqual([call, call]);
 		controller.abort();
 		expect(signals[1]!.aborted).toBe(true);
+	});
+
+	it("keeps the last event ID of a resumed stream until an event has one", async () => {
+		const contract = {
+			notifications: route
+				.get("/notifications")
+				.headers(type<{ "last-event-id"?: string }>())
+				.response(sse(type<number>())),
+		};
+		const client = createClient(contract, {
+			origin: "https://example.test",
+			fetch: async () =>
+				new Response("data: 1\n\nid: event_2\ndata: 2\n\n", {
+					headers: { "content-type": "text/event-stream" },
+				}),
+		});
+		const { body } = await client.notifications({
+			headers: { "last-event-id": "event_1" },
+		});
+		const ids = [];
+		for await (const event of body) ids.push(event.id);
+		expect(ids).toEqual(["event_1", "event_2"]);
 	});
 });

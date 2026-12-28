@@ -157,7 +157,10 @@ export const toResponseError = (response: ReceivedResponse): Error => {
 	});
 };
 
-export const readResponse = async (rawResponse: Response) => {
+export const readResponse = async (
+	rawResponse: Response,
+	lastEventId?: string,
+) => {
 	const { status } = rawResponse;
 	const mediaType = normalizeMediaType(rawResponse.headers.get("content-type"));
 	if (!rawResponse.ok || mediaType !== "text/event-stream") {
@@ -171,6 +174,7 @@ export const readResponse = async (rawResponse: Response) => {
 	}
 	const body = parseSseStream(
 		rawResponse as Response & { body: ReadableStream<Uint8Array<ArrayBuffer>> },
+		lastEventId,
 	);
 	return { status, ...readHeaders(rawResponse), body };
 };

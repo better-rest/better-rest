@@ -141,18 +141,23 @@ export const implementedMiddleware = implement(contract).use(({ next }) =>
 	next(),
 );
 export const implementedGuard = implement(contract).guard(() => {});
-export const implementedLeafGuard = implement(contract).users.get.guard(() => ({
-	context: { requestId: "1" },
-}));
+export const implementedLeafGuard = implement(contract).routes.users.get.guard(
+	() => ({
+		context: { requestId: "1" },
+	}),
+);
+export const implementedRouter = implement({ user: getUserContract })
+	.$context<{ user: string }>()
+	.router({ user: ({ params }) => ({ id: params.id }) });
 export const accessLog = defineAppMiddleware(({ next }) => next());
 export const loggedApp = createApp(
 	{ get: route.get("/").handler(() => "ok") },
 	{ middleware: [accessLog] },
 );
-export const implementedLeaf = implement(contract).users.get.$context<{
+export const implementedLeaf = implement(contract).routes.users.get.$context<{
 	tenant: string;
 }>();
-export const implementedRoute = implement(contract).users.get.handler(
+export const implementedRoute = implement(contract).routes.users.get.handler(
 	({ params }) => ({ id: params.id }),
 );
 

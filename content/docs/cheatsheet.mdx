@@ -752,15 +752,15 @@ export const contract = {
 import { createApp, implement } from "@better-rest/server";
 import { contract } from "./contract.ts";
 
-const router = {
+const router = implement(contract).router({
 	posts: {
-		get: implement(contract.posts.get).handler(({ params }) => ({
+		get: ({ params }) => ({
 			id: params.id,
 			title: "Hello",
 			body: "First post",
-		})),
+		}),
 	},
-};
+});
 
 export default createApp(router);
 ```

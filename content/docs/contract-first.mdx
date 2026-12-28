@@ -8,7 +8,8 @@ sidebar:
 A contract defines the HTTP interface without handlers: its paths, schemas and errors.
 The server implements it and clients import it, so neither needs the other's code. It uses
 the same builder as [implementation-first routes](/docs/route-builder), imported from
-`@better-rest/core`.
+`@better-rest/core`. The `route` of `@better-rest/server` would bring the server package into
+your client.
 
 ## When to Use It
 
@@ -66,44 +67,57 @@ schemas, [extract the contract](/docs/client/contract-extraction).
 
 ## Implement It
 
-`implement()` turns a contract route into a server route that needs only a
-handler:
+`implement()` takes the contract, and its `router()` takes a handler for each route:
 
-```ts server.ts
-import { createApp, implement } from "@better-rest/server";
+```ts router.ts
+import { implement } from "@better-rest/server";
 import { contract } from "./contract.ts";
 
-const create = implement(contract.posts.create).handler(({ body }) =>
-	createPost(body.title, body.body),
-);
-
-const get = implement(contract.posts.get).handler(({ params, errors }) => {
-	const post = findPost(params.id);
-	if (!post) throw errors.POST_NOT_FOUND();
-	return post;
+export const router = implement(contract).router({
+	posts: {
+		create: ({ body }) => createPost(body.title, body.body),
+		get: ({ params, errors }) => {
+			const post = findPost(params.id);
+			if (!post) throw errors.POST_NOT_FOUND();
+			return post;
+		},
+	},
 });
-
-export default createApp({ posts: { create, get } });
 ```
 
-Context, guards and middleware belong to the server, so add them to the
-`implement()` result. Pass a whole contract tree to share them with every
-route in it:
+`router()` completes the contract. A missing route is a type error, and so is a handler that
+doesn't match the contract. The result is an ordinary router, so
+[serve it](/docs/server/serving-routes) with `createApp()`.
+
+To serve routes that aren't in the contract, add them next to it, as in
+`{ ...router, health }`.
+
+### Guards, Middleware and Context
+
+These belong to the server. Add them before `router()`, and every route in it has them. They
+can throw the errors that every route in the contract defines.
+
+When a route needs more than that, take it from `routes` and complete it with `.handler()`:
 
 ```ts
-const posts = implement(contract.posts).guard(requireUser); // adds `user` to the context
+const api = implement(contract).$context<{ db: Db }>().guard(requireUser);
+const admin = api.guard(requireAdmin);
 
-export const router = {
+export const router = api.router({
 	posts: {
-		create: posts.create.handler(({ body, context }) =>
-			createPost(body.title, body.body, context.user),
+		get: ({ params, context }) => context.db.findPost(params.id),
+		create: admin.routes.posts.create.handler(({ body, context }) =>
+			context.db.createPost(body, context.user),
 		),
-		get: posts.get.handler(({ params }) => findPost(params.id)),
 	},
-};
+});
 ```
 
-They can throw the errors that every route in the tree defines.
+- `admin` is the same contract with one more guard, for the routes that share it. For a
+  single route, add the guard to the route: `api.routes.posts.create.guard(requireAdmin)`.
+- `router()` throws if a route doesn't have its guards and middleware, so a route can't skip
+  them by accident.
+- Routes from `routes` can also be completed in separate files and passed to one `router()`.
 
 ## Call It
 
@@ -130,19 +144,18 @@ import { createClient } from "@better-rest/core";
 import { createApp, implement } from "@better-rest/server";
 import { contract } from "./contract.ts";
 
-const mock = createApp({
-	posts: {
-		create: implement(contract.posts.create).handler(({ body }) => ({
-			id: "1",
-			...body,
-		})),
-		get: implement(contract.posts.get).handler(({ params }) => ({
-			id: params.id,
-			title: "Hello",
-			body: "First post",
-		})),
-	},
-});
+const mock = createApp(
+	implement(contract).router({
+		posts: {
+			create: ({ body }) => ({ id: "1", ...body }),
+			get: ({ params }) => ({
+				id: params.id,
+				title: "Hello",
+				body: "First post",
+			}),
+		},
+	}),
+);
 
 const client = createClient(contract, {
 	origin: "http://localhost",

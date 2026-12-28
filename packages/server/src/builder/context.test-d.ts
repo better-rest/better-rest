@@ -34,7 +34,7 @@ describe("context types", () => {
 		const contract = { get: route.get("/").response(type<string>()) };
 		implement(contract)
 			.$context<{ user: string }>()
-			.get.handler(({ context }) => {
+			.routes.get.handler(({ context }) => {
 				expectTypeOf(context.requestStartedAt).toEqualTypeOf<
 					number | undefined
 				>();
@@ -42,7 +42,7 @@ describe("context types", () => {
 				return "ok";
 			});
 		implement(contract)
-			.get.$context<{ user: string }>()
+			.routes.get.$context<{ user: string }>()
 			.handler(({ context }) => context.user);
 	});
 });

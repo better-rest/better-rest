@@ -1,9 +1,11 @@
 export { implement } from "./builder/implement.ts";
 export type {
+	ContractHandlers,
 	ContractImplementer,
 	ContractImplementerLeaf,
 	ContractImplementerNode,
-	ContractImplementerRoot,
+	ContractTree,
+	ImplementedRoutes,
 	ImplementerLeafGuard,
 	ImplementerRootGuard,
 	ImplementerRootMethods,

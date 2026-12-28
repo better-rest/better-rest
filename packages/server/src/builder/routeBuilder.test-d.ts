@@ -497,6 +497,17 @@ describe("implicit response inference", () => {
 		>();
 	});
 
+	it("infers the body of a response that has one of several statuses", () => {
+		const saved = route
+			.put("/")
+			.handler(({ respond }) =>
+				respond({ id: "1" }, { status: Math.random() > 0.5 ? 200 : 201 }),
+			);
+		type Client = InferClientResponse<typeof saved>;
+		expectTypeOf<Client["status"]>().toEqualTypeOf<200 | 201>();
+		expectTypeOf<Client["body"]["id"]>().toBeString();
+	});
+
 	it("infers plain bodies and envelopes per returned member", () => {
 		const mixed = route
 			.get("/")

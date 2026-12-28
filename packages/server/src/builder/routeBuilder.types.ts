@@ -120,9 +120,18 @@ type ResponseStatuses<TResponse> = TResponse extends {
 	? TStatus
 	: never;
 
+// One response can have several statuses, such as `isNew ? 201 : 200`.
+type ResponsesWithStatus<TResponse, TStatus> = TResponse extends {
+	status: infer TStatuses;
+}
+	? TStatus extends TStatuses
+		? TResponse
+		: never
+	: never;
+
 type InferredResponses<TResponse> = {
 	[TStatus in ResponseStatuses<TResponse>]: Merge<
-		ImplicitResponseDefinition<Extract<TResponse, { status: TStatus }>>
+		ImplicitResponseDefinition<ResponsesWithStatus<TResponse, TStatus>>
 	>;
 };
 

@@ -1,7 +1,7 @@
 {
 	"name": "@better-rest/core",
 	"version": "0.7.0",
-	"description": "Typed fetch client, route contracts and OpenAPI generation for better-rest.",
+	"description": "Typed fetch client and route contracts for better-rest.",
 	"keywords": [
 		"api-contract",
 		"arktype",
@@ -10,7 +10,6 @@
 		"end-to-end-type-safety",
 		"fetch-client",
 		"http-client",
-		"openapi",
 		"rest",
 		"standard-schema",
 		"type-safe-api",

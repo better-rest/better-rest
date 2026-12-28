@@ -1,0 +1,630 @@
+{
+	"openapi": "3.2.1",
+	"info": {
+		"title": "Blog API",
+		"version": "0.0.0"
+	},
+	"paths": {
+		"/posts": {
+			"get": {
+				"operationId": "posts.list",
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Page"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/posts/{id}": {
+			"get": {
+				"operationId": "posts.get",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Post"
+								}
+							}
+						}
+					}
+				}
+			},
+			"put": {
+				"operationId": "posts.save",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"201": {
+						"headers": {
+							"location": {
+								"required": true,
+								"schema": {
+									"type": "string"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"saved": {
+											"type": "boolean"
+										},
+										"authors": {
+											"type": "array",
+											"items": {
+												"$ref": "#/components/schemas/User"
+											}
+										}
+									},
+									"required": [
+										"saved",
+										"authors"
+									]
+								}
+							}
+						}
+					},
+					"204": {},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"code": {
+											"type": "string",
+											"enum": [
+												"UNAUTHORIZED"
+											]
+										},
+										"message": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"code",
+										"message"
+									]
+								}
+							}
+						}
+					}
+				}
+			},
+			"delete": {
+				"operationId": "posts.remove",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"204": {}
+				}
+			}
+		},
+		"/posts/{id}/preview": {
+			"get": {
+				"operationId": "posts.preview",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"anyOf": [
+										{
+											"type": "object",
+											"properties": {
+												"state": {
+													"type": "string",
+													"enum": [
+														"ready"
+													]
+												},
+												"draft": {
+													"$ref": "#/components/schemas/Draft"
+												}
+											},
+											"required": [
+												"state",
+												"draft"
+											]
+										},
+										{
+											"type": "object",
+											"properties": {
+												"state": {
+													"type": "string",
+													"enum": [
+														"missing"
+													]
+												}
+											},
+											"required": [
+												"state"
+											]
+										}
+									]
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/posts/{id}/comments": {
+			"get": {
+				"operationId": "posts.comments",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"$ref": "#/components/schemas/Comment"
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/posts/count": {
+			"get": {
+				"operationId": "posts.count",
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/account": {
+			"get": {
+				"operationId": "account",
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Account"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/notifications": {
+			"get": {
+				"operationId": "notifications",
+				"responses": {
+					"200": {
+						"content": {
+							"text/event-stream": {
+								"itemSchema": {
+									"type": "object",
+									"required": [
+										"data"
+									],
+									"properties": {
+										"data": {
+											"type": "string",
+											"contentMediaType": "application/json",
+											"contentSchema": {
+												"anyOf": [
+													{
+														"type": "object",
+														"properties": {
+															"type": {
+																"type": "string",
+																"enum": [
+																	"comment"
+																]
+															},
+															"comment": {
+																"$ref": "#/components/schemas/Comment"
+															}
+														},
+														"required": [
+															"type",
+															"comment"
+														]
+													},
+													{
+														"type": "object",
+														"properties": {
+															"type": {
+																"type": "string",
+																"enum": [
+																	"like"
+																]
+															},
+															"user": {
+																"$ref": "#/components/schemas/User"
+															}
+														},
+														"required": [
+															"type",
+															"user"
+														]
+													}
+												]
+											}
+										},
+										"event": {
+											"type": "string"
+										},
+										"id": {
+											"type": "string"
+										},
+										"retry": {
+											"type": "integer",
+											"minimum": 0
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/avatar": {
+			"get": {
+				"operationId": "avatar",
+				"responses": {
+					"200": {
+						"content": {
+							"*/*": {
+								"schema": {}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/export": {
+			"get": {
+				"operationId": "export",
+				"responses": {
+					"200": {
+						"content": {
+							"text/csv": {
+								"schema": {
+									"type": "string"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/proxy": {
+			"get": {
+				"operationId": "proxy",
+				"responses": {
+					"default": {
+						"description": "Response inferred from the route handler; not documented."
+					}
+				}
+			}
+		}
+	},
+	"components": {
+		"schemas": {
+			"Page": {
+				"type": "object",
+				"properties": {
+					"items": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/Post"
+						}
+					},
+					"nextCursor": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				},
+				"required": [
+					"items",
+					"nextCursor"
+				]
+			},
+			"Post": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"title": {
+						"type": "string"
+					},
+					"visibility": {
+						"$ref": "#/components/schemas/Visibility"
+					},
+					"author": {
+						"type": "object",
+						"properties": {
+							"id": {
+								"type": "string"
+							},
+							"name": {
+								"type": "string",
+								"description": "The name shown next to posts."
+							}
+						},
+						"required": [
+							"id",
+							"name"
+						]
+					},
+					"editor": {
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/User"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"publishedAt": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"location": {
+						"type": "array",
+						"prefixItems": [
+							{
+								"type": "number",
+								"format": "double"
+							},
+							{
+								"type": "number",
+								"format": "double"
+							}
+						],
+						"minItems": 2,
+						"maxItems": 2
+					},
+					"translations": {
+						"type": "object",
+						"additionalProperties": {
+							"type": "string"
+						}
+					},
+					"metadata": {}
+				},
+				"required": [
+					"id",
+					"title",
+					"visibility",
+					"author",
+					"editor",
+					"location",
+					"translations",
+					"metadata"
+				],
+				"description": "A published or drafted post."
+			},
+			"Visibility": {
+				"type": "string",
+				"enum": [
+					"public",
+					"private"
+				]
+			},
+			"User": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string",
+						"description": "The name shown next to posts."
+					},
+					"nickname": {
+						"type": "string",
+						"deprecated": true
+					}
+				},
+				"required": [
+					"id",
+					"name"
+				],
+				"description": "A person who writes posts."
+			},
+			"Draft": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"blocks": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/Block"
+						}
+					}
+				},
+				"required": [
+					"id",
+					"blocks"
+				]
+			},
+			"Block": {
+				"anyOf": [
+					{
+						"type": "object",
+						"properties": {
+							"type": {
+								"type": "string",
+								"enum": [
+									"text"
+								]
+							},
+							"text": {
+								"type": "string"
+							}
+						},
+						"required": [
+							"type",
+							"text"
+						]
+					},
+					{
+						"type": "object",
+						"properties": {
+							"type": {
+								"type": "string",
+								"enum": [
+									"image"
+								]
+							},
+							"url": {
+								"type": "string"
+							},
+							"size": {
+								"type": "number",
+								"enum": [
+									1,
+									2
+								]
+							}
+						},
+						"required": [
+							"type",
+							"url"
+						]
+					}
+				]
+			},
+			"Comment": {
+				"type": "object",
+				"properties": {
+					"text": {
+						"type": "string"
+					},
+					"sentAt": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"replies": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/Comment"
+						}
+					}
+				},
+				"required": [
+					"text",
+					"sentAt",
+					"replies"
+				]
+			},
+			"Account": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"createdAt": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"deletedAt": {
+						"anyOf": [
+							{
+								"type": "string",
+								"format": "date-time"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"logins": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"format": "date-time"
+						}
+					}
+				},
+				"required": [
+					"id",
+					"createdAt",
+					"deletedAt",
+					"logins"
+				]
+			}
+		}
+	}
+}

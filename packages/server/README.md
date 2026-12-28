@@ -9,8 +9,10 @@ and [llms.txt](https://better-rest.dev/llms.txt) lists it for agents.
 
 - [`@better-rest/server`](https://npmx.dev/package/@better-rest/server): routes and
   serving. Server code, including tests, only needs this package.
-- [`@better-rest/core`](https://npmx.dev/package/@better-rest/core): the client,
-  contracts and OpenAPI. Client code imports this package.
+- [`@better-rest/core`](https://npmx.dev/package/@better-rest/core): the client
+  and contracts. Client code imports this package.
+- [`@better-rest/openapi`](https://npmx.dev/package/@better-rest/openapi): OpenAPI
+  documents.
 - [`@better-rest/tanstack-query`](https://npmx.dev/package/@better-rest/tanstack-query):
   TanStack Query options and keys.
 
@@ -809,12 +811,17 @@ export const client = createClient(contract);
 
 ## OpenAPI
 
-Generate an OpenAPI document from the routes.
+Generate an OpenAPI document from the routes. `generateOpenApiDocument()` from
+`@better-rest/openapi/infer` also documents responses that routes don't define,
+from the types of their handlers.
 
-[OpenAPI](https://better-rest.dev/docs/openapi)
+[Creating the Document](https://better-rest.dev/docs/openapi/creating-the-document),
+[Inferred Responses](https://better-rest.dev/docs/openapi/inferred-responses) and
+[Serving the Document](https://better-rest.dev/docs/openapi/serving-the-document)
 
 ```ts
-import { createOpenApiDocument, route } from "@better-rest/server";
+import { createOpenApiDocument } from "@better-rest/openapi";
+import { route } from "@better-rest/server";
 import * as z from "zod";
 
 const router = {

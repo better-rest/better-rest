@@ -6,6 +6,7 @@ export type {
 	OpenApiRouteOptions,
 	ResolvedRoute,
 	RouteDefinition,
+	RouteRequestDefinition,
 } from "./routeDefinition.ts";
 export type { Contract } from "./contract.ts";
 export type {
@@ -39,12 +40,14 @@ export {
 	RouteError,
 	routeError,
 	type RouteErrorClassFor,
+	type RouteErrorDefinition,
 } from "./routeError.ts";
 export {
 	getPathParamNames,
 	getPathParamSegmentName,
 	joinPrefix,
 	mountPrefix,
+	replacePathParams,
 	type PathParamNames,
 } from "./path.ts";
 export type { RawResponses } from "./raw.ts";
@@ -55,6 +58,7 @@ export type {
 	LocalResponse,
 	ResponseDefinition,
 	ResponseHeadersSchema,
+	RouteResponses,
 	ServerResponse,
 	ServerResponseBody,
 	ServerResponseHeaders,

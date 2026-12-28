@@ -1,7 +1,4 @@
-import type {
-	CreateOpenApiDocumentOptions,
-	RouteError,
-} from "@better-rest/core";
+import type { RouteError } from "@better-rest/core";
 import { isJsonType, normalizeMediaType } from "@better-rest/core/body";
 import {
 	contentTypesOf,
@@ -16,6 +13,7 @@ import {
 	isObject,
 	resolveReference,
 	withStandardJsonSchema,
+	type SchemaConverter,
 	type StandardSchemaV1,
 } from "@better-rest/core/standard-schema";
 import type { EmptyObject } from "@better-rest/core/utils";
@@ -159,7 +157,7 @@ export type CreateToolsFromRoutesOptions = {
 	 * library fails to convert, such as Zod with dates. An argument that neither
 	 * this nor the schema's library converts accepts any value.
 	 */
-	schemaConverter?: CreateOpenApiDocumentOptions["schemaConverter"];
+	schemaConverter?: SchemaConverter;
 	/**
 	 * Called with each error a call returns. An error that isn't a `RouteError`
 	 * arrives as `INTERNAL_SERVER_ERROR` with the original as its `cause`.

@@ -1,0 +1,62 @@
+---
+title: Serving the Document
+description: Serve the OpenAPI document from your app, with Swagger UI to browse it.
+---
+
+[App middleware](/docs/server/app-middleware) can answer requests for the document, and
+for a page that shows it, before they reach the routes. This recipe uses
+[Swagger UI](https://swagger.io/tools/swagger-ui/) from a CDN, so there's nothing to
+install:
+
+```ts openapi.ts
+import { createOpenApiDocument } from "@better-rest/openapi";
+import { defineAppMiddleware } from "@better-rest/server";
+import { router } from "./router.ts";
+
+const document = createOpenApiDocument(router, {
+	info: { title: "Blog API", version: "1.0.0" },
+});
+
+const page = `<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>Blog API</title>
+		<link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css" />
+	</head>
+	<body>
+		<div id="swagger-ui"></div>
+		<script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+		<script>
+			SwaggerUIBundle({ url: "/openapi.json", dom_id: "#swagger-ui" });
+		</script>
+	</body>
+</html>`;
+
+export const openapi = defineAppMiddleware(({ request, respond, next }) => {
+	const { pathname } = new URL(request.url);
+	if (pathname === "/openapi.json") return respond(document);
+	if (pathname === "/docs") {
+		return respond(page, { headers: { "content-type": "text/html" } });
+	}
+	return next();
+});
+```
+
+```ts server.ts
+import { createApp } from "@better-rest/server";
+import { openapi } from "./openapi.ts";
+import { router } from "./router.ts";
+
+export default createApp(router, { middleware: [openapi] });
+```
+
+Since neither is a route, they aren't in the document or the client.
+
+To leave them out in production, add the middleware by environment:
+
+```ts server.ts
+export default createApp(router, {
+	middleware: process.env.NODE_ENV === "production" ? [] : [openapi],
+});
+```

@@ -1,0 +1,69 @@
+{
+	"name": "@better-rest/openapi",
+	"version": "0.7.0",
+	"description": "OpenAPI documents from better-rest routes, with responses inferred from TypeScript types.",
+	"keywords": [
+		"better-rest",
+		"documentation",
+		"json-schema",
+		"openapi",
+		"openapi-generator",
+		"rest",
+		"standard-schema",
+		"swagger",
+		"type-inference",
+		"typescript"
+	],
+	"homepage": "https://better-rest.dev",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/better-rest/better-rest.git",
+		"directory": "packages/openapi"
+	},
+	"files": [
+		"dist"
+	],
+	"type": "module",
+	"sideEffects": false,
+	"main": "./src/index.ts",
+	"types": "./src/index.ts",
+	"exports": {
+		".": "./src/index.ts",
+		"./infer": "./src/infer/index.ts"
+	},
+	"publishConfig": {
+		"main": "./dist/index.js",
+		"types": "./dist/index.d.ts",
+		"exports": {
+			".": {
+				"types": "./dist/index.d.ts",
+				"import": "./dist/index.js",
+				"default": "./dist/index.js"
+			},
+			"./infer": {
+				"types": "./dist/infer/index.d.ts",
+				"import": "./dist/infer/index.js",
+				"default": "./dist/infer/index.js"
+			}
+		}
+	},
+	"scripts": {
+		"build": "tsc -p tsconfig.json",
+		"typecheck": "tsc -p tsconfig.json --noEmit --declaration false"
+	},
+	"dependencies": {
+		"@better-rest/core": "workspace:*"
+	},
+	"devDependencies": {
+		"@better-rest/server": "workspace:*"
+	},
+	"peerDependencies": {
+		"typescript": "^7.1.2"
+	},
+	"peerDependenciesMeta": {
+		"typescript": {
+			"optional": true
+		}
+	}
+}

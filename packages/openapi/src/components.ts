@@ -6,9 +6,9 @@ import {
 	resolveReference,
 	type JsonSchema,
 	type Reference,
-} from "../standard-schema/jsonSchema.ts";
-import type { StandardSchemaV1 } from "../standard-schema/index.ts";
-import type { SchemaConverter } from "./operation.ts";
+	type SchemaConverter,
+	type StandardSchemaV1,
+} from "@better-rest/core/standard-schema";
 
 type Component = {
 	name: string;

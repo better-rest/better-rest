@@ -14,6 +14,7 @@ const repoUrl = `https://github.com/better-rest/better-rest`;
 
 const packages = [
 	["core", "packages/core/CHANGELOG.md"],
+	["openapi", "packages/openapi/CHANGELOG.md"],
 	["server", "packages/server/CHANGELOG.md"],
 	["tanstack-query", "packages/tanstack-query/CHANGELOG.md"],
 ] as const;

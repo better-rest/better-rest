@@ -1,12 +1,14 @@
 ---
-title: OpenAPI
-description: Generate an OpenAPI document from your routes.
-sidebar:
-  icon: file-json
+title: Creating the Document
+description: Generate an OpenAPI document from your routes and their schemas.
 ---
 
+```package-install
+npm i @better-rest/openapi
+```
+
 ```ts
-import { createOpenApiDocument } from "@better-rest/server";
+import { createOpenApiDocument } from "@better-rest/openapi";
 
 const document = createOpenApiDocument(router, {
 	info: { title: "Blog API", version: "1.0.0" },
@@ -14,25 +16,19 @@ const document = createOpenApiDocument(router, {
 });
 ```
 
-`createOpenApiDocument()` is also exported from `@better-rest/core`, for a shared
-contract.
+It takes a router or a [contract](/docs/contract-first).
 
-To serve the document, such as for Scalar or Swagger UI, return it from a route next
-to the ones it describes:
-
-```ts
-const openapi = route.get("/openapi.json").handler(() => document);
-
-export default createApp({ ...router, openapi });
-```
+[Serve it](/docs/openapi/serving-the-document) with a page to browse the API, or generate a client in
+another language from it.
 
 ## What's Documented
 
 Every route becomes an operation, with its method, path, parameters, request
 body, responses and errors.
 
-- Only responses defined with `.response()` are documented. A route with
-  inferred responses gets a placeholder `default` response.
+- `createOpenApiDocument()` documents only responses defined with `.response()`.
+  A route without one gets a placeholder `default` response, unless you document
+  its [inferred responses](/docs/openapi/inferred-responses).
 - Each defined error is a JSON response for its status. Errors that share a
   status are documented as one response with a `oneOf`.
 - Built-in errors are documented only when the route defines them.

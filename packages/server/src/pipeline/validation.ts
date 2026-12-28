@@ -104,7 +104,7 @@ const validateStackedRequestSegment = (
 	const validateRest = (result: SegmentValidationResult) => {
 		if (result.issues) return result;
 		if (typeof result.value !== "object" || result.value === null) {
-			throw new Error("Stacked request schema outputs must be objects.");
+			throw new TypeError("Stacked request schema outputs must be objects.");
 		}
 		return validateStackedRequestSegment(schemas, input, index + 1, {
 			...merged,

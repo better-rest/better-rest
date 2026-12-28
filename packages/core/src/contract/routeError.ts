@@ -226,7 +226,7 @@ export function routeError<
 ): RouteErrorClassFor<TCode, TOptions> {
 	const { status = 400, message, data, headers, description } = options ?? {};
 	if (!Number.isInteger(status) || status < 400 || status > 599) {
-		throw new Error(`Error status "${status}" must be from 400 to 599.`);
+		throw new RangeError(`Error status "${status}" must be from 400 to 599.`);
 	}
 
 	const validate = (

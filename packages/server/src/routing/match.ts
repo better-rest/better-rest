@@ -86,7 +86,7 @@ export function toRuntimeImplementation(
 		// A path from the route's keys adds no dynamic segments to the prefix.
 		getPathParamNames(route.path ?? route.prefix ?? "").length === 0
 	) {
-		throw new Error(
+		throw new TypeError(
 			`Route "${route.method} ${route.path ?? route.prefix ?? "(derived path)"}" defines params, but its path has no dynamic segments.`,
 		);
 	}
@@ -117,7 +117,7 @@ const segmentPattern = /^(?::[\w-]+|[\w.~@-][\w.~@:-]*)$/;
 const assertPathSyntax = (path: string) => {
 	for (const segment of splitPath(path)) {
 		if (segmentPattern.test(segment)) continue;
-		throw new Error(
+		throw new TypeError(
 			`Route path "${path}" has an invalid segment "${segment}". A segment is a ":name" param, or letters, digits and "-._~@:".`,
 		);
 	}
@@ -203,7 +203,7 @@ const addRoute = <TRoute extends { method: string; path: string }>(
 			continue;
 		}
 		if (paramNames.includes(name)) {
-			throw new Error(
+			throw new TypeError(
 				`Route path "${route.path}" repeats the param "${name}".`,
 			);
 		}

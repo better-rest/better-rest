@@ -53,7 +53,7 @@ const normalizeDefinedResponse = (
 	const { route } = implementation;
 	const schema = route.responses[status];
 	if (!schema) {
-		throw new Error(
+		throw new TypeError(
 			`Route response for "${route.method} ${route.path}" returned status ${status}, which it does not define.`,
 		);
 	}
@@ -110,13 +110,15 @@ const normalizeImplicitResponse = (
 	const status = envelope?.status ?? 200;
 	// Errors are thrown, so inferred statuses are successful.
 	if (!Number.isInteger(status) || status < 200 || status > 299) {
-		throw new Error(
+		throw new RangeError(
 			`Inferred response status "${status}" must be from 200 to 299.`,
 		);
 	}
 	// `new Response()` rejects it with a less helpful error.
 	if (body !== undefined && (status === 204 || status === 205)) {
-		throw new Error(`Inferred response status "${status}" can't have a body.`);
+		throw new TypeError(
+			`Inferred response status "${status}" can't have a body.`,
+		);
 	}
 	return toImplicitResult(status, envelope, body, sse);
 };

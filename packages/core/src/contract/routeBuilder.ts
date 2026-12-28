@@ -119,10 +119,12 @@ const addResponse = (
 ): RouteBuilderState => {
 	// Errors are defined with `.error()`, so responses are successful.
 	if (!Number.isInteger(status) || status < 200 || status > 299) {
-		throw new Error(`Response status "${status}" must be from 200 to 299.`);
+		throw new RangeError(
+			`Response status "${status}" must be from 200 to 299.`,
+		);
 	}
 	if ((status === 204 || status === 205) && (schema.body || schema.sse)) {
-		throw new Error(`Response status "${status}" can't have a body.`);
+		throw new TypeError(`Response status "${status}" can't have a body.`);
 	}
 	if (state.responses?.[status]) {
 		throw new Error(`Response status "${status}" has already been defined.`);

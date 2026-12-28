@@ -15,10 +15,12 @@ const assertUnimplementedRoutes = (contract: Contract): void => {
 	if (isRouteLeaf(contract)) {
 		const state: ServerRouteBuilderState = contract["~betterrest"];
 		if (state.handler !== undefined) {
-			throw new Error("Cannot implement a route that already has a handler.");
+			throw new TypeError(
+				"Cannot implement a route that already has a handler.",
+			);
 		}
 		if (state.guards || state.middleware) {
-			throw new Error(
+			throw new TypeError(
 				"Cannot implement a route that already has guards or middleware.",
 			);
 		}

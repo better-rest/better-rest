@@ -132,7 +132,7 @@ export function sseEvent<T>(
 		event.retry !== undefined &&
 		(!Number.isSafeInteger(event.retry) || event.retry < 0)
 	) {
-		throw new TypeError(
+		throw new RangeError(
 			"SSE retry must be a non-negative safe integer in milliseconds.",
 		);
 	}

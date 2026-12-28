@@ -26,6 +26,17 @@ export type Post = {
 	metadata: unknown;
 };
 
+// A row type computed from a table, as ORMs do.
+type Row<TColumns extends Record<string, { data: unknown }>> = {
+	[TName in keyof TColumns]: TColumns[TName]["data"];
+};
+export type Account = Row<{
+	id: { data: string };
+	createdAt: { data: Date };
+	deletedAt: { data: Date | null };
+	logins: { data: Date[] };
+}>;
+
 export type Page<TItem> = { items: TItem[]; nextCursor: string | null };
 
 export type Comment = { text: string; sentAt: Date; replies: Comment[] };

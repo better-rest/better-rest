@@ -52,7 +52,13 @@ describe("generateOpenApiDocument", () => {
 			const response = await app.fetch(new Request(`http://localhost/${name}`));
 			const schema = bodySchemaOf(document, `/${name}`);
 			expect(schema).toBeDefined();
-			const ajv = new Ajv2020({ strict: false });
+			const ajv = new Ajv2020({
+				strict: false,
+				formats: {
+					"date-time": (value) => new Date(value).toJSON() === value,
+					double: true,
+				},
+			});
 			ajv.validate(
 				{ ...schema, components: document.components },
 				await response.json(),
@@ -174,9 +180,52 @@ describe("generateOpenApiDocument", () => {
 			expect(document.components?.schemas).toEqual({
 				Post: {
 					type: "object",
-					properties: { id: { type: "string" }, sentAt: { type: "string" } },
+					properties: {
+						id: { type: "string" },
+						sentAt: { type: "string", format: "date-time" },
+					},
 					required: ["id", "sentAt"],
 				},
+			});
+		});
+
+		it("documents what toJSON() returns, with the format of dates", async () => {
+			const document = await generateFrom(
+				`class Price {
+					#cents = 100;
+					currency = "EUR";
+					toJSON() { return { amount: this.#cents / 100, validFrom: new Date() }; }
+				}
+				class Slug { value = "a"; toJSON() { return this.value; } }
+				declare const product: {
+					price: Price;
+					slug: Slug;
+					soldAt?: Date | null;
+					restocks: Record<string, Date>;
+				};
+				export const router = {
+					product: route.get("/product").handler(() => product),
+					now: route.get("/now").handler(() => new Date()),
+				};`,
+			);
+			const date = { type: "string", format: "date-time" };
+			expect(bodySchemaOf(document, "/now")).toEqual(date);
+			expect(bodySchemaOf(document, "/product")).toEqual({
+				type: "object",
+				properties: {
+					price: {
+						type: "object",
+						properties: {
+							amount: { type: "number", format: "double" },
+							validFrom: date,
+						},
+						required: ["amount", "validFrom"],
+					},
+					slug: { type: "string" },
+					soldAt: { anyOf: [date, { type: "null" }] },
+					restocks: { type: "object", additionalProperties: date },
+				},
+				required: ["price", "slug", "restocks"],
 			});
 		});
 
@@ -195,7 +244,9 @@ describe("generateOpenApiDocument", () => {
 				},
 				range: {
 					type: "array",
-					items: { anyOf: [{ type: "number" }, { type: "string" }] },
+					items: {
+						anyOf: [{ type: "number", format: "double" }, { type: "string" }],
+					},
 					minItems: 2,
 					maxItems: 2,
 				},

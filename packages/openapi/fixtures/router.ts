@@ -1,11 +1,13 @@
 import { route } from "@better-rest/server";
-import type { Notification } from "./models.ts";
+import type { Account, Notification } from "./models.ts";
 import { posts } from "./posts.ts";
 
+declare const account: Account;
 declare const notifications: Notification[];
 
 export const router = {
 	posts,
+	account: route.get("/account").handler(() => account),
 	notifications: route.get("/notifications").handler(async function* () {
 		yield* notifications;
 	}),

@@ -76,6 +76,8 @@ await writeFile("openapi.json", JSON.stringify(document));
 - The path is relative to the working directory and defaults to `router.ts`.
 - The file is imported to read the request schemas, so export the router from a file
   that doesn't start the server.
+- Types are documented as the JSON they're sent as, so a `Date` is a `date-time` string
+  and a class with `toJSON()` is what that returns.
 - Named types become `components.schemas`, with their TSDoc comments as descriptions.
 - Responses defined with `.response()` are documented from their schemas.
 - A handler that returns `any` or a Fetch `Response` keeps the placeholder, with a

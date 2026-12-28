@@ -61,6 +61,9 @@ type NamedType = { name: string; symbol: Symbol };
 
 type PropertyShape = { optional: boolean; type: Type };
 
+// The property that marks a string as a date in JSON.
+export const dateMark = "__betterRestDate";
+
 // Generic types that contain ever larger versions of themselves have no end.
 const maxDepth = 30;
 
@@ -430,6 +433,9 @@ export const createTypeConverter = (
 			const primitive = (await type.getTypes()).find(
 				({ flags }) => flags & TypeFlags.Primitive,
 			);
+			if (await checker.getPropertyOfType(type, dateMark)) {
+				return { type: "string", format: "date-time" };
+			}
 			if (primitive) return convert(primitive, location, options);
 		}
 		if ((await type.getCallSignatures()).length > 0) {
@@ -450,7 +456,10 @@ export const createTypeConverter = (
 			return { type: typeof value, ...(keepLiterals && { enum: [value] }) };
 		}
 		if (flags & TypeFlags.StringLike) return { type: "string" };
-		if (flags & TypeFlags.NumberLike) return { type: "number" };
+		// Without a format, some generators use a smaller type, such as Go's float32.
+		if (flags & TypeFlags.NumberLike) {
+			return { type: "number", format: "double" };
+		}
 		if (flags & TypeFlags.BooleanLike) return { type: "boolean" };
 		if (flags & (TypeFlags.Null | TypeFlags.Undefined | TypeFlags.Void)) {
 			return nullSchema;

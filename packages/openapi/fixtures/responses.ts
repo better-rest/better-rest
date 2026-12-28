@@ -1,5 +1,6 @@
 import { route } from "@better-rest/server";
 import { z } from "zod";
+import type { Account } from "./models.ts";
 
 interface User {
 	id: string;
@@ -23,6 +24,12 @@ const settings = z.object({
 	limit: z.number().nullable(),
 });
 
+const account: Account = {
+	id: "1",
+	createdAt: new Date(0),
+	deletedAt: null,
+	logins: [new Date(0)],
+};
 const user: User = {
 	id: "1",
 	name: "Ada",
@@ -51,17 +58,26 @@ const summary: Omit<User, "createdAt" | "deletedAt"> & { posts: number } = {
 };
 const changes: Partial<User> = { name: "Grace" };
 const views: Record<string, number> = { monday: 1 };
+class Price {
+	currency = "EUR";
+	#cents = 150;
+	toJSON() {
+		return { amount: this.#cents / 100, validFrom: new Date(0) };
+	}
+}
 const isFound = (id: string) => id === "1";
 
 // Handlers that run, unlike the ones of `router.ts`.
 export const responses = {
 	user: route.get("/user").handler(async () => user),
+	account: route.get("/account").handler(() => account),
 	users: route.get("/users").handler(() => users),
 	articles: route.get("/articles").handler(() => articles),
 	comment: route.get("/comment").handler(() => comment),
 	blocks: route.get("/blocks").handler(() => blocks),
 	summary: route.get("/summary").handler(() => summary),
 	changes: route.get("/changes").handler(() => changes),
+	price: route.get("/price").handler(() => ({ price: new Price() })),
 	views: route.get("/views").handler(() => views),
 	settings: route
 		.get("/settings")

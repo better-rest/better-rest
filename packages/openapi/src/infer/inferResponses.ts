@@ -13,6 +13,7 @@ import type { InferredResponse, InferredResponses } from "../document.ts";
 import {
 	coreFile,
 	createTypeConverter,
+	dateMark,
 	membersOf,
 	type JsonSchemaTarget,
 	type TypeConverter,
@@ -149,7 +150,8 @@ export const inferResponses = async (
 		const { program } = configured;
 
 		// A program with only the router and what it imports, plus the project's
-		// ambient types. The added file exists only in memory.
+		// ambient types. The added file exists only in memory, so marking what dates
+		// become in JSON changes no other types.
 		const typesFile = path.join(directory, "better-rest-inferred-responses.ts");
 		const snapshot = await api.createSnapshot({
 			fileSystem: {
@@ -157,6 +159,9 @@ export const inferResponses = async (
 				files: {
 					[typesFile]: `import type { InferClientResponse } from "${coreFile}";
 import type { ${exportName} as router } from "./${path.basename(routerFile)}";
+declare global {
+	interface Date { toJSON(key?: any): string & { readonly ${dateMark}: true } }
+}
 export type Responses = InferClientResponse<typeof router>;`,
 				},
 			},

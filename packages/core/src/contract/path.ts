@@ -69,6 +69,3 @@ export const replacePathParams = (
 			return name === undefined ? segment : replace(name);
 		})
 		.join("/");
-
-export const toOpenApiPath = (path: string) =>
-	replacePathParams(path, (name) => `{${name}}`);

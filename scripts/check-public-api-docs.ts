@@ -29,6 +29,7 @@ const readJson = (filePath: string) =>
 // Subpaths that are public API in addition to the package root. Other
 // subpaths are internal.
 const publicSubpaths: Record<string, readonly string[]> = {
+	"@better-rest/openapi": ["./infer"],
 	"@better-rest/server": ["./node"],
 };
 

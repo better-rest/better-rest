@@ -9,8 +9,10 @@ and [llms.txt](https://better-rest.dev/llms.txt) lists it for agents.
 
 - [`@better-rest/server`](https://npmx.dev/package/@better-rest/server): routes and
   serving. Server code, including tests, only needs this package.
-- [`@better-rest/core`](https://npmx.dev/package/@better-rest/core): the client,
-  contracts and OpenAPI. Client code imports this package.
+- [`@better-rest/core`](https://npmx.dev/package/@better-rest/core): the client
+  and contracts. Client code imports this package.
+- [`@better-rest/openapi`](https://npmx.dev/package/@better-rest/openapi): OpenAPI
+  documents.
 - [`@better-rest/tanstack-query`](https://npmx.dev/package/@better-rest/tanstack-query):
   TanStack Query options and keys.
 
@@ -22,14 +24,13 @@ and [llms.txt](https://better-rest.dev/llms.txt) lists it for agents.
 - [Responses](#responses)
   - [Defined Responses](#defined-responses)
   - [Raw Responses](#raw-responses)
-  - [Static Responses](#static-responses)
 - [HTTP Behavior](#http-behavior)
 - [Errors](#errors)
 - [Shared Errors](#shared-errors)
-- [Middleware, Context and Metadata](#middleware-context-and-metadata)
+- [Guards, Middleware, Context and Metadata](#guards-middleware-context-and-metadata)
+- [App Middleware](#app-middleware)
 - [Type Helpers](#type-helpers)
 - [Server-Sent Events](#server-sent-events)
-- [Interceptors](#interceptors)
 - [Node](#node)
 - [Frameworks](#frameworks)
 - [Calling Routes](#calling-routes)
@@ -68,8 +69,7 @@ console.log(status, body.message); // 200 "Hello", typed from the handler
 
 ## Methods and Paths
 
-A route without a method is a `POST`. A route without a path gets its path
-from its keys in the route tree. `:name` segments are string params.
+Each route sets its method and path. `:name` segments are string params.
 
 [Route Builder](https://better-rest.dev/docs/route-builder#method-and-path)
 
@@ -86,8 +86,9 @@ export const router = {
 			.handler(() => [{ id: "1", title: "Hello", body: "First post" }]), // GET /api/posts
 		get: base.get("/posts/:id").handler(({ params }) => ({ id: params.id })), // params.id: string
 		create: base
+			.post("/posts")
 			.body(z.object({ title: z.string(), body: z.string() }))
-			.handler(({ body }) => ({ id: "2", title: body.title, body: body.body })), // POST /api/posts/create
+			.handler(({ body }) => ({ id: "2", title: body.title, body: body.body })), // POST /api/posts
 	},
 };
 ```
@@ -99,13 +100,11 @@ as Zod, Valibot or ArkType. An invalid request gets a `400` and sees no validati
 headers arrive as strings, so their schemas coerce.
 
 A handler receives the validated `params`, `query`, `headers` and `body`, the
-`context`, the `route` with its metadata, the defined `errors`, and `respond()`
-for statuses, headers and cookies. To read the native `Request`, put it in the
-context.
+`context`, the `route` with its metadata, the defined `errors`, `respond()` for
+statuses, headers and cookies, and the `request` as it was sent.
 
-[Validation](https://better-rest.dev/docs/http-behavior/validation),
-[Send Validation Issues](https://better-rest.dev/docs/server/interceptors#send-validation-issues) and
-[Handler Arguments](https://better-rest.dev/docs/route-builder#handler-arguments)
+[Validation](https://better-rest.dev/docs/http-behavior/validation)
+and [Handler Arguments](https://better-rest.dev/docs/route-builder#handler-arguments)
 
 ```ts
 import { route } from "@better-rest/server";
@@ -194,19 +193,6 @@ import { route } from "@better-rest/server";
 const docs = route
 	.get("/docs")
 	.handler(() => Response.redirect("https://docs.example.com"));
-```
-
-### Static Responses
-
-Use `.static()` for a response that never changes. It's built once at startup,
-and skips middleware and interceptors.
-
-[Static Responses](https://better-rest.dev/docs/route-builder#static-responses)
-
-```ts
-import { route } from "@better-rest/server";
-
-const health = route.get("/health").static({ ok: true });
 ```
 
 ## HTTP Behavior
@@ -334,12 +320,12 @@ const get = route
 	.handler(({ params }) => findPost(params.id));
 ```
 
-## Middleware, Context and Metadata
+## Guards, Middleware, Context and Metadata
 
-Middleware runs around the handler and passes values to it through `context`.
-It receives the same arguments as the handler, plus `next`. Its types come from
-what the route declares before it. The server provides the initial context, and
-metadata lets shared middleware treat each route differently.
+`.guard()` decides whether the caller can use the route, before its input is
+read: throw to reject, or return `{ context }` to add values. `.use()` runs
+around the handler, after validation. The server provides the initial context, and
+metadata lets a shared guard treat each route differently.
 
 [Middleware and Context](https://better-rest.dev/docs/middleware-and-context)
 
@@ -348,12 +334,17 @@ import { createApp, route } from "@better-rest/server";
 
 const base = route
 	.$meta<{ access: "public" | "signed-in" }>()
-	.$context<{ headers: Headers }>() // provided by the app below
+	.$context<{ log: (message: string) => void }>() // provided by the app below
 	.error("UNAUTHORIZED", { status: 401 })
-	.use(({ route, context, errors, next }) => {
-		const user = context.headers.get("authorization");
+	.guard(({ route, request, errors }) => {
+		const user = request.headers.get("authorization");
 		if (!user && route.meta?.access !== "public") throw errors.UNAUTHORIZED();
-		return next({ context: { user } });
+		return { context: { user } };
+	})
+	.use(async ({ route, context, next }) => {
+		const response = await next();
+		context.log(`${route.path} ${response.status}`);
+		return response;
 	});
 
 const router = {
@@ -368,8 +359,31 @@ const router = {
 };
 
 export default createApp(router, {
-	context: (request) => ({ headers: request.headers }), // or an object, such as { db }
+	context: { log: console.log }, // or a function of the request
 });
+```
+
+## App Middleware
+
+App middleware runs around every request, also when no route matches. `next()`
+returns the response, which is an error response when something failed. Errors
+aren't logged by default, so log the response's `error` here.
+
+[App Middleware](https://better-rest.dev/docs/server/app-middleware)
+
+```ts
+import { createApp, defineAppMiddleware, route } from "@better-rest/server";
+
+const accessLog = defineAppMiddleware(async ({ request, route, next }) => {
+	const response = await next();
+	console.log(request.method, route?.path, response.status);
+	if (response.status >= 500) console.error(response.error);
+	return response;
+});
+
+const router = { hello: route.get("/hello").handler(() => "Hello") };
+
+export default createApp(router, { middleware: [accessLog] });
 ```
 
 ## Type Helpers
@@ -478,74 +492,39 @@ const { body } = await client.notifications();
 for await (const event of body) console.log(event.id, event.data.message);
 ```
 
-## Interceptors
-
-Interceptors run around every request before it's validated. Use them for
-app-wide work such as logging, CORS or rate limits. Use middleware for work
-that needs a route's typed input or adds context.
-
-[Interceptor Recipes](https://better-rest.dev/docs/server/interceptors#recipes)
-and [Middleware or Interceptor](https://better-rest.dev/docs/middleware-and-context#middleware-or-interceptor)
-
-```ts
-import { createApp, interceptor, onError, route } from "@better-rest/server";
-
-const logging = interceptor(async ({ request, next }) => {
-	const response = await next();
-	console.log(request.method, request.url, response.status);
-	return response;
-});
-
-const router = { hello: route.get("/hello").handler(() => "Hello") };
-
-export default createApp(router, {
-	interceptors: [logging, onError((error) => console.error(error))],
-});
-```
-
 ## Node
 
-`@better-rest/server/node` serves the same routes with `node:http`. Import
-interceptors from it too. They can write to the `ServerResponse`.
+`createApp` from `@better-rest/server/node` serves the same routes with
+`node:http`. It takes the same options.
 
 [Serving Routes](https://better-rest.dev/docs/server/serving-routes)
 
 ```ts
 import { createServer } from "node:http";
 import { route } from "@better-rest/server";
-import { createApp, interceptor } from "@better-rest/server/node";
+import { createApp } from "@better-rest/server/node";
 
 const router = { hello: route.get("/hello").handler(() => "Hello") };
 
-const requestId = interceptor(({ response, next }) => {
-	response.setHeader("x-request-id", crypto.randomUUID());
-	return next();
-});
-
-createServer(createApp(router, { interceptors: [requestId] })).listen(3000);
+createServer(createApp(router)).listen(3000);
 ```
 
 ## Frameworks
 
-Serve the same routes from any framework, either all under one of its routes or
-each one registered on the framework's router. The framework keeps serving
-its own pages and files, and the app's interceptors and middleware don't run
-for them.
+Serve the app under one path of any framework. Pass values from the framework,
+such as the user, after the request, and the `context` function receives them.
 
 [Framework Integration](https://better-rest.dev/docs/server/framework-integration)
 
 ```ts
 import { Hono } from "hono";
-import { createCatchAllHandler, route } from "@better-rest/server";
+import { createApp, route } from "@better-rest/server";
 
 const router = { hello: route.get("/hello").handler(() => "Hello") };
-const handler = createCatchAllHandler(router);
+const api = createApp(router, { mountPath: "/api" });
 
 const app = new Hono();
-app.all("/api/*", async (c) => {
-	const result = await handler(c.req.raw, { mountPath: "/api" });
-	return result.matched ? result.response : c.notFound();
-});
+app.all("/api/*", (c) => api.fetch(c.req.raw));
 
 export default app;
 ```
@@ -553,20 +532,13 @@ export default app;
 ```ts
 import express from "express";
 import { route } from "@better-rest/server";
-import { createRouteHandlers } from "@better-rest/server/node";
+import { createApp } from "@better-rest/server/node";
 
 const router = { hello: route.get("/hello").handler(() => "Hello") };
+const api = createApp(router, { mountPath: "/api" });
 
 const app = express();
-for (const { method, path, handle } of createRouteHandlers(router)) {
-	const key = method.toLowerCase() as
-		| "get"
-		| "post"
-		| "put"
-		| "patch"
-		| "delete";
-	app[key](path, (req, res) => handle(req, res));
-}
+app.use("/api", (req, res) => api(req, res));
 app.listen(3000);
 ```
 
@@ -611,6 +583,7 @@ export const router = {
 				return post;
 			}),
 		create: route
+			.post("/posts")
 			.body(z.object({ title: z.string(), body: z.string() }))
 			.handler(({ body }) => {
 				const post = { id: crypto.randomUUID(), ...body };
@@ -649,21 +622,15 @@ export default defineConfig({ plugins: [Macros()] });
 
 ### Client Options
 
-Set headers for every request, the server's mount path, and interceptors that
-run around each request.
+Set headers for every request, the server's mount path, and a `fetch` that
+wraps each request.
 
 [Fetch Client](https://better-rest.dev/docs/client/fetch-client#client-options)
 
 ```ts
 // client.ts
-import { clientInterceptor, createClient } from "@better-rest/core";
+import { createClient } from "@better-rest/core";
 import { getContract } from "./contract.ts" with { type: "macro" };
-
-const logging = clientInterceptor(async ({ request, next }) => {
-	const response = await next();
-	console.log(request.method, request.url, response.status);
-	return response;
-});
 
 export const client = createClient(getContract(), {
 	origin: "https://api.example.com",
@@ -671,7 +638,11 @@ export const client = createClient(getContract(), {
 	headers: {
 		authorization: () => `Bearer ${localStorage.getItem("token")}`,
 	},
-	interceptors: [logging],
+	fetch: async (request, init) => {
+		const response = await fetch(request, init);
+		console.log(request.method, request.url, response.status);
+		return response;
+	},
 });
 ```
 
@@ -736,8 +707,8 @@ export async function loadPost(id: string) {
 ### Local Calls
 
 `call()` runs one route with its validation and middleware, without HTTP, such
-as in server code that uses what the browser calls over the API. Here a server
-component calls it.
+as in server code that uses what the browser calls over the API. Pass the headers
+that guards read as `request: { headers }`. Here a server component calls it.
 
 [Local Calls](https://better-rest.dev/docs/client/local-calls)
 
@@ -754,8 +725,7 @@ export async function Post({ id }: { id: string }) {
 
 ## Testing
 
-Test one route with `call()`, or the whole app, including interceptors and
-encoding, with a client whose `fetch` is the app's.
+Test one route with `call()`, or the whole app, including encoding, with a client whose `fetch` is the app's.
 
 [Testing](https://better-rest.dev/docs/testing)
 
@@ -790,8 +760,9 @@ it("serves a post", async () => {
 
 ## Contract-first
 
-Define routes in a contract with `@better-rest/core`, and implement them on the
-server. The client imports the contract directly.
+Define routes in a contract with `@better-rest/core` when the interface has to
+exist without the server's code, such as for a client in another repository. The
+server implements it, and the client imports it directly.
 
 [Contract-first](https://better-rest.dev/docs/contract-first)
 
@@ -817,15 +788,15 @@ export const contract = {
 import { createApp, implement } from "@better-rest/server";
 import { contract } from "./contract.ts";
 
-const router = {
+const router = implement(contract).router({
 	posts: {
-		get: implement(contract.posts.get).handler(({ params }) => ({
+		get: ({ params }) => ({
 			id: params.id,
 			title: "Hello",
 			body: "First post",
-		})),
+		}),
 	},
-};
+});
 
 export default createApp(router);
 ```
@@ -845,7 +816,8 @@ Generate an OpenAPI document from the routes.
 [OpenAPI](https://better-rest.dev/docs/openapi)
 
 ```ts
-import { createOpenApiDocument, route } from "@better-rest/server";
+import { createOpenApiDocument } from "@better-rest/openapi";
+import { route } from "@better-rest/server";
 import * as z from "zod";
 
 const router = {
@@ -867,12 +839,28 @@ const document = createOpenApiDocument(router, {
 });
 ```
 
+At build time, `generateOpenApiDocument()` can also document responses that
+routes don't define, from the types of their handlers. It's experimental and
+needs TypeScript 7.1.
+
+[Inferred responses](https://better-rest.dev/docs/openapi#inferred-responses)
+
+```ts
+import { writeFile } from "node:fs/promises";
+import { generateOpenApiDocument } from "@better-rest/openapi/infer";
+
+const document = await generateOpenApiDocument("./router.ts", {
+	info: { title: "Blog API", version: "1.0.0" },
+});
+await writeFile("openapi.json", JSON.stringify(document));
+```
+
 ## MCP Tools
 
 `createToolsFromRoutes()` turns routes into tools for an MCP server or an agent
 SDK. Each call runs the route with its validation and middleware, and returns
-JSON, text, images or files by the body's content type. Pass the MCP request's
-credentials as `context`, and routes authorize tool calls the same way they
+JSON, text, images or files by the body's content type. Pass the MCP request
+as `request`, and routes authorize tool calls the same way they
 authorize HTTP requests.
 
 [Tools](https://better-rest.dev/docs/agents/tools) and

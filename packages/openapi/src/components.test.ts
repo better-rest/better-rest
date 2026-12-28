@@ -1,12 +1,10 @@
+import { route, sse, type } from "@better-rest/core";
 import { Validator } from "@seriousme/openapi-schema-validator";
 import { toStandardJsonSchema } from "@valibot/to-json-schema";
 import { scope } from "arktype";
 import * as v from "valibot";
 import { z } from "zod";
-import { route } from "../contract/routeBuilder.ts";
-import { sse } from "../contract/sse.ts";
-import type { StandardSchemaV1 } from "../standard-schema/index.ts";
-import { type } from "../standard-schema/type.ts";
+import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import { createOpenApiDocument } from "./document.ts";
 
 type Category = { name: string; children: Category[] };

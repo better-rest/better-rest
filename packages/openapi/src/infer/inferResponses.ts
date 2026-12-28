@@ -8,30 +8,22 @@ import {
 	type RawCompilerOptions,
 	type Type,
 } from "typescript/async";
-import type { CreateOpenApiDocumentOptions } from "@better-rest/core";
+import type { JsonSchema } from "@better-rest/core/standard-schema";
+import type { InferredResponse, InferredResponses } from "../document.ts";
 import {
+	coreFile,
 	createTypeConverter,
 	membersOf,
-	type JsonSchema,
 	type JsonSchemaTarget,
 	type TypeConverter,
 } from "./typeConverter.ts";
 
-/** The inferred responses of each route, as plain data that can be saved as JSON. */
-export type InferredResponses = NonNullable<
-	CreateOpenApiDocumentOptions["inferredResponses"]
->;
-
-type InferredResponse = InferredResponses["routes"][string][string];
-
-/** Options of `inferResponses()`. */
-export type InferResponsesOptions = {
-	/** The name of the exported router. Defaults to `"router"`. */
-	exportName?: string;
-	/** Defaults to `"draft-2020-12"`, which OpenAPI 3.1 and later use. */
-	target?: JsonSchemaTarget;
-	/** Receives each type that can't be converted. Defaults to `console.warn`. */
-	onWarning?: (message: string) => void;
+type InferResponsesOptions = {
+	exportName: string;
+	// The routes to infer, by their paths in the tree.
+	routePaths: readonly (readonly string[])[];
+	target: JsonSchemaTarget;
+	onWarning: (message: string) => void;
 };
 
 // Codes of imports that can't be resolved, whose types would silently become `any`.
@@ -144,24 +136,10 @@ const createResponseReader = (
 	};
 };
 
-/**
- * Infers the responses of routes that don't define them, from the TypeScript
- * types of their handlers.
- *
- * @remarks Experimental. Pass the result to `createOpenApiDocument()` as
- * `inferredResponses`. It needs TypeScript and the source files, so generate it
- * at build time.
- */
-export async function inferResponses(
-	file: string,
-	options: InferResponsesOptions = {},
-): Promise<InferredResponses> {
-	const {
-		exportName = "router",
-		target = "draft-2020-12",
-		onWarning = console.warn,
-	} = options;
-	const routerFile = path.resolve(file);
+export const inferResponses = async (
+	routerFile: string,
+	{ exportName, routePaths, target, onWarning }: InferResponsesOptions,
+): Promise<InferredResponses> => {
 	const directory = path.dirname(routerFile);
 	const api = new API({ cwd: directory });
 	try {
@@ -177,7 +155,7 @@ export async function inferResponses(
 			fileSystem: {
 				kind: "layer",
 				files: {
-					[typesFile]: `import type { InferClientResponse } from "@better-rest/server";
+					[typesFile]: `import type { InferClientResponse } from "${coreFile}";
 import type { ${exportName} as router } from "./${path.basename(routerFile)}";
 export type Responses = InferClientResponse<typeof router>;`,
 				},
@@ -209,50 +187,33 @@ export type Responses = InferClientResponse<typeof router>;`,
 			converter,
 			target === "openapi-3.0",
 		);
+		const responsesType = await checker.getDeclaredTypeOfSymbol(symbol);
 		const routes: InferredResponses["routes"] = {};
-		const visit = async (type: Type, routePath: readonly string[]) => {
+		for (const routePath of routePaths) {
 			const key = routePath.join(".");
-			const members = await membersOf(type);
-			const statuses = await Promise.all(
-				members.map((member) =>
-					checker.getTypeOfPropertyOfType(member, "status"),
-				),
-			);
-			// A route's type is its responses. In the tree, `status` could only be
-			// another route.
-			if (statuses.some((status) => status?.isNumberLiteralType())) {
-				const responses: InferredResponses["routes"][string] = {};
-				for (const [index, member] of members.entries()) {
-					const status = statuses[index];
-					if (!status?.isNumberLiteralType()) continue;
-					responses[status.value] = await readResponse(
-						member,
-						`${key} ${status.value}`,
-					);
-				}
-				routes[key] = responses;
-				return;
+			let type: Type | undefined = responsesType;
+			for (const name of routePath) {
+				type = type && (await checker.getTypeOfPropertyOfType(type, name));
+			}
+			const responses: InferredResponses["routes"][string] = {};
+			for (const member of type ? await membersOf(type) : []) {
+				const status = await checker.getTypeOfPropertyOfType(member, "status");
+				if (!status?.isNumberLiteralType()) continue;
+				responses[status.value] = await readResponse(
+					member,
+					`${key} ${status.value}`,
+				);
 			}
 			// Handlers that return `any` or a `Response` can send any status.
-			if (
-				statuses.some((status) => status && status.flags & TypeFlags.Number)
-			) {
+			if (Object.keys(responses).length === 0) {
 				onWarning(
-					`${key}: the handler returns any or a Response, so its responses aren't documented.`,
+					`${key}: the responses can't be inferred from the handler, such as when it returns any or a Response.`,
 				);
-				return;
 			}
-			if (!type.isObjectType()) return;
-			for (const property of await type.getProperties()) {
-				await visit(await checker.getTypeOfSymbol(property), [
-					...routePath,
-					property.name,
-				]);
-			}
-		};
-		await visit(await checker.getDeclaredTypeOfSymbol(symbol), []);
+			routes[key] = responses;
+		}
 		return { routes, $defs: converter.$defs };
 	} finally {
 		await api.close();
 	}
-}
+};

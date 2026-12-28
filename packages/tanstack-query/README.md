@@ -9,8 +9,10 @@ and [llms.txt](https://better-rest.dev/llms.txt) lists it for agents.
 
 - [`@better-rest/server`](https://npmx.dev/package/@better-rest/server): routes and
   serving. Server code, including tests, only needs this package.
-- [`@better-rest/core`](https://npmx.dev/package/@better-rest/core): the client,
-  contracts and OpenAPI. Client code imports this package.
+- [`@better-rest/core`](https://npmx.dev/package/@better-rest/core): the client
+  and contracts. Client code imports this package.
+- [`@better-rest/openapi`](https://npmx.dev/package/@better-rest/openapi): OpenAPI
+  documents.
 - [`@better-rest/tanstack-query`](https://npmx.dev/package/@better-rest/tanstack-query):
   TanStack Query options and keys.
 
@@ -814,7 +816,8 @@ Generate an OpenAPI document from the routes.
 [OpenAPI](https://better-rest.dev/docs/openapi)
 
 ```ts
-import { createOpenApiDocument, route } from "@better-rest/server";
+import { createOpenApiDocument } from "@better-rest/openapi";
+import { route } from "@better-rest/server";
 import * as z from "zod";
 
 const router = {
@@ -834,6 +837,22 @@ const router = {
 const document = createOpenApiDocument(router, {
 	info: { title: "Blog API", version: "1.0.0" },
 });
+```
+
+At build time, `generateOpenApiDocument()` can also document responses that
+routes don't define, from the types of their handlers. It's experimental and
+needs TypeScript 7.1.
+
+[Inferred responses](https://better-rest.dev/docs/openapi#inferred-responses)
+
+```ts
+import { writeFile } from "node:fs/promises";
+import { generateOpenApiDocument } from "@better-rest/openapi/infer";
+
+const document = await generateOpenApiDocument("./router.ts", {
+	info: { title: "Blog API", version: "1.0.0" },
+});
+await writeFile("openapi.json", JSON.stringify(document));
 ```
 
 ## MCP Tools

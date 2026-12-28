@@ -8,8 +8,13 @@ export { validateStandardSchema } from "./standardSchemaValidator.ts";
 export {
 	copySchema,
 	isObject,
+	lookUpReference,
 	queryArrayKeys,
+	referenceKey,
 	resolveReference,
 	toStandardJsonSchema,
 	withStandardJsonSchema,
+	type JsonSchema,
+	type Reference,
+	type SchemaConverter,
 } from "./jsonSchema.ts";

@@ -1,18 +1,18 @@
-import type {
-	DefaultMeta,
-	RouteRequestDefinition,
-	RouteDefinition,
-} from "../contract/routeDefinition.ts";
-import type {
-	ResponseDefinition,
-	ResponseHeadersSchema,
-} from "../contract/response.ts";
-import type { RouteErrorDefinition } from "../contract/routeError.ts";
-import type { StandardSchemaV1 } from "../standard-schema/index.ts";
+import {
+	contentTypesOf,
+	getPathParamNames,
+	type DefaultMeta,
+	type ResponseDefinition,
+	type ResponseHeadersSchema,
+	type RouteDefinition,
+	type RouteErrorDefinition,
+	type RouteRequestDefinition,
+} from "@better-rest/core/contract";
+import {
+	queryArrayKeys,
+	type StandardSchemaV1,
+} from "@better-rest/core/standard-schema";
 import type { DocumentSchemas, SchemaProperty } from "./components.ts";
-import { contentTypesOf } from "../contract/headers.ts";
-import { getPathParamNames } from "../contract/path.ts";
-import { queryArrayKeys } from "../standard-schema/jsonSchema.ts";
 
 type OpenApiSchema = Record<string, unknown>;
 
@@ -64,11 +64,6 @@ export type OpenApiOperation = {
 	externalDocs?: OpenApiExternalDocs;
 	[key: `x-${string}`]: unknown;
 };
-
-export type SchemaConverter = (
-	schema: StandardSchemaV1,
-	mode: "input" | "output",
-) => OpenApiSchema | undefined;
 
 export type OperationTransformContext = {
 	/** The route, with `meta` typed by `DefaultMeta`. */

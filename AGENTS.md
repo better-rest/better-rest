@@ -2,10 +2,10 @@
 
 `better-rest` is type-safe REST APIs for TypeScript, used as the framework or as a library in another one. Implementation-first is the recommended approach and what the docs show; contract-first is also supported. It's before 1.0, so breaking changes are fine and need no compatibility shims.
 
-- `packages/core` (`@better-rest/core`): contracts, the client and OpenAPI.
+- `packages/core` (`@better-rest/core`): contracts and the client.
 - `packages/server` (`@better-rest/server`): routes, serving and validation. An app takes a Fetch `Request`. On Node, `@better-rest/server/node` reads and writes Node's own request and response, without Fetch.
+- `packages/openapi` (`@better-rest/openapi`): OpenAPI documents. `@better-rest/openapi/infer` is experimental and infers responses from TypeScript types with the compiler API, so only it imports `typescript`, an optional peer.
 - `packages/tanstack-query` (`@better-rest/tanstack-query`): TanStack Query options and keys.
-- `packages/openapi-inference` (`@better-rest/openapi-inference`): experimental and private. Infers the responses OpenAPI documents from TypeScript types, with the compiler API.
 - `declarations/`: exports values built with the public API, and fails its typecheck when an exported type can't be named from a package entry point. Add a case when the public API gains a builder stage or result type.
 - `content/`: the docs, in MDX with [Blume](https://useblume.dev/).
 
@@ -18,7 +18,7 @@
 
 ## Public API
 
-- The public API is each package root and `@better-rest/server/node`. Other subpaths are internal.
+- The public API is each package root, `@better-rest/server/node` and `@better-rest/openapi/infer`. Other subpaths are internal.
 - Export each public symbol by name, never with `export *`.
 - Each exported declaration has a TSDoc comment on the declaration itself, not the re-export. Internal declarations have none.
 - A `//` comment gives a reason the code doesn't show.

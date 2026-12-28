@@ -1,9 +1,11 @@
-import type { Contract } from "../contract/contract.ts";
-import { route } from "../contract/routeBuilder.ts";
-import { noBody } from "../contract/noBody.ts";
-import { raw } from "../contract/raw.ts";
-import { sse } from "../contract/sse.ts";
-import { type } from "../standard-schema/type.ts";
+import {
+	noBody,
+	raw,
+	route,
+	sse,
+	type,
+	type Contract,
+} from "@better-rest/core";
 import {
 	createOpenApiDocument,
 	type CreateOpenApiDocumentOptions,

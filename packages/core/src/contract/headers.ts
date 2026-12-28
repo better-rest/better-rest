@@ -1,6 +1,9 @@
-import type { SchemaConverter } from "../openapi/operation.ts";
 import type { StandardSchemaV1 } from "../standard-schema/index.ts";
-import { isObject, resolveReference } from "../standard-schema/jsonSchema.ts";
+import {
+	isObject,
+	resolveReference,
+	type SchemaConverter,
+} from "../standard-schema/jsonSchema.ts";
 
 type UppercaseKeys<T> = T extends object
 	? string extends keyof T

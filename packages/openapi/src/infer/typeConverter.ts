@@ -1,5 +1,6 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import type { JsonSchema } from "@better-rest/core/standard-schema";
 import {
 	ElementFlags,
 	SymbolFlags,
@@ -20,8 +21,6 @@ import {
 	isInterfaceDeclaration,
 	isTypeAliasDeclaration,
 } from "typescript/ast/is";
-
-export type JsonSchema = Record<string, unknown>;
 
 export type JsonSchemaTarget = "draft-2020-12" | "openapi-3.0";
 
@@ -72,10 +71,14 @@ export const membersOf = async (type: Type): Promise<readonly Type[]> => {
 	return (origin?.isUnionType() ? origin : type).getTypes();
 };
 
+// The core that this package uses, since the router's own package may not depend
+// on it. TypeScript's paths have forward slashes on every platform.
+export const coreFile = fileURLToPath(
+	import.meta.resolve("@better-rest/core"),
+).replaceAll("\\", "/");
+
 // The directory of better-rest's own types, when it isn't in `node_modules`.
-const corePath = path.dirname(
-	fileURLToPath(import.meta.resolve("@better-rest/core")),
-);
+const corePath = path.posix.dirname(coreFile);
 
 const isFromLibrary = ({ declarations }: Symbol) =>
 	declarations.some(

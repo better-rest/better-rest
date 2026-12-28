@@ -7,7 +7,12 @@
 	"commit": false,
 	"ignore": [],
 	"fixed": [
-		["@better-rest/core", "@better-rest/server", "@better-rest/tanstack-query"]
+		[
+			"@better-rest/core",
+			"@better-rest/openapi",
+			"@better-rest/server",
+			"@better-rest/tanstack-query"
+		]
 	],
 	"linked": [],
 	"updateInternalDependencies": "patch"

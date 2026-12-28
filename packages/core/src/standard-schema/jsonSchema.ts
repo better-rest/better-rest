@@ -5,6 +5,11 @@ import type {
 
 export type JsonSchema = Record<string, unknown>;
 
+export type SchemaConverter = (
+	schema: StandardSchemaV1,
+	mode: "input" | "output",
+) => JsonSchema | undefined;
+
 export const isObject = (value: unknown): value is JsonSchema =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -96,12 +101,7 @@ export const toStandardJsonSchema = (
 
 export const withStandardJsonSchema =
 	(
-		converter:
-			| ((
-					schema: StandardSchemaV1,
-					mode: "input" | "output",
-			  ) => JsonSchema | undefined)
-			| undefined,
+		converter: SchemaConverter | undefined,
 		target: StandardJSONSchemaV1.Target,
 	) =>
 	(

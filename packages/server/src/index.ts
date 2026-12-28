@@ -72,7 +72,6 @@ export type { HttpRequest } from "./builder/httpRequest.ts";
 export { call, type CallInput, type RequestOption } from "./pipeline/call.ts";
 export {
 	createClient,
-	createOpenApiDocument,
 	extractContract,
 	isRouteError,
 	noBody,
@@ -92,7 +91,6 @@ export type {
 	ClientHeaders,
 	ClientPromise,
 	Contract,
-	CreateOpenApiDocumentOptions,
 	DefaultMeta,
 	FetchLike,
 	FetchOptions,
@@ -102,7 +100,6 @@ export type {
 	InferClientResponse,
 	InferClientStreamData,
 	ResolvedRoute,
-	OpenApiDocument,
 	RawResponse,
 	ResponseOptions,
 	RouteDefinition,

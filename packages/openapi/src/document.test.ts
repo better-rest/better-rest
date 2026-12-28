@@ -1,6 +1,4 @@
-import { route } from "../contract/routeBuilder.ts";
-import { noBody } from "../contract/noBody.ts";
-import { type } from "../standard-schema/type.ts";
+import { noBody, route, type } from "@better-rest/core";
 import { createOpenApiDocument } from "./document.ts";
 
 describe("document", () => {

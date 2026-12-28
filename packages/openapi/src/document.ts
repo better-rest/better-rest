@@ -1,20 +1,24 @@
-import type { Contract } from "../contract/contract.ts";
-import { toOpenApiPath } from "../contract/path.ts";
-import { contractRouteEntries } from "../contract/traversal.ts";
-import type {
-	OpenApiOperation,
-	OperationTransformContext,
-	SchemaConverter,
-} from "./operation.ts";
-import type { RouteResponses } from "../contract/response.ts";
-import type { StandardSchemaV1 } from "../standard-schema/index.ts";
-import { type } from "../standard-schema/type.ts";
-import { createDocumentSchemas } from "./components.ts";
-import { createOperation } from "./operation.ts";
+import { type } from "@better-rest/core";
+import {
+	contractRouteEntries,
+	replacePathParams,
+	type Contract,
+	type RouteDefinition,
+	type RouteResponses,
+} from "@better-rest/core/contract";
 import {
 	isObject,
 	withStandardJsonSchema,
-} from "../standard-schema/jsonSchema.ts";
+	type JsonSchema,
+	type SchemaConverter,
+	type StandardSchemaV1,
+} from "@better-rest/core/standard-schema";
+import { createDocumentSchemas } from "./components.ts";
+import {
+	createOperation,
+	type OpenApiOperation,
+	type OperationTransformContext,
+} from "./operation.ts";
 
 type OpenApiPathItem = Partial<
 	Record<"get" | "post" | "put" | "delete" | "patch", OpenApiOperation>
@@ -73,37 +77,31 @@ export type CreateOpenApiDocumentOptions = Partial<
 	 * nor its library converts is documented as `{}`.
 	 */
 	schemaConverter?: SchemaConverter;
-	/**
-	 * Experimental: the responses of routes that don't define them, as data that
-	 * `@better-rest/openapi-inference` generates from their TypeScript types.
-	 */
-	inferredResponses?: InferredResponses;
 	/** Changes each generated operation. */
 	transformOperation?: (context: OperationTransformContext) => OpenApiOperation;
 };
 
-type InferredResponses = {
-	/** Responses by status, by the route's path in the tree, such as `posts.get`. */
-	routes: Record<
-		string,
-		Record<
-			string,
-			{
-				body?: Record<string, unknown>;
-				sse?: Record<string, unknown>;
-				headers?: Record<string, unknown>;
-			}
-		>
-	>;
-	/** The definitions the schemas reference. */
-	$defs: Record<string, unknown>;
+export type InferredResponse = {
+	body?: JsonSchema;
+	sse?: JsonSchema;
+	headers?: JsonSchema;
 };
+
+export type InferredResponses = {
+	// By the route's path in the tree, such as `posts.get`, and by status.
+	routes: Record<string, Record<string, InferredResponse>>;
+	// The definitions the schemas reference.
+	$defs: JsonSchema;
+};
+
+export const hasUndefinedResponse = (route: RouteDefinition) =>
+	Object.keys(route.responses).length === 0 && !route.raw;
 
 // Gives inferred responses the form of defined ones, so both are documented the
 // same way. Their schemas are never validated, only looked up.
 const createInferredSchemas = (inferred: InferredResponses | undefined) => {
-	const jsonSchemas = new Map<StandardSchemaV1, Record<string, unknown>>();
-	const toSchema = (jsonSchema: Record<string, unknown>) => {
+	const jsonSchemas = new Map<StandardSchemaV1, JsonSchema>();
+	const toSchema = (jsonSchema: JsonSchema) => {
 		const schema = type<Record<string, unknown>>();
 		jsonSchemas.set(schema, { ...jsonSchema, $defs: inferred?.$defs });
 		return schema;
@@ -125,20 +123,15 @@ const createInferredSchemas = (inferred: InferredResponses | undefined) => {
 	return { jsonSchemas, responsesOf };
 };
 
-/**
- * Generates an OpenAPI document from a route tree or contract.
- *
- * @see {@link https://better-rest.dev/docs/openapi}
- */
-export function createOpenApiDocument(
+export const createDocument = (
 	contract: Contract,
-	options: CreateOpenApiDocumentOptions = {},
-): OpenApiDocument {
+	options: CreateOpenApiDocumentOptions,
+	inferredResponses?: InferredResponses,
+): OpenApiDocument => {
 	const {
 		openapi = "3.2.1",
 		info,
 		schemaConverter,
-		inferredResponses,
 		transformOperation,
 		...fields
 	} = options;
@@ -164,7 +157,7 @@ export function createOpenApiDocument(
 			route,
 			routePath,
 			operation: createOperation(
-				Object.keys(route.responses).length === 0 && !route.raw
+				hasUndefinedResponse(route)
 					? { ...route, responses: inferred.responsesOf(routePath) }
 					: route,
 				{ openapi, schemas },
@@ -185,7 +178,7 @@ export function createOpenApiDocument(
 	}
 
 	for (const context of operations) {
-		const path = toOpenApiPath(context.route.path);
+		const path = replacePathParams(context.route.path, (name) => `{${name}}`);
 		const method = context.route.method.toLowerCase() as keyof OpenApiPathItem;
 		document.paths[path] ??= {};
 		document.paths[path][method] =
@@ -193,4 +186,16 @@ export function createOpenApiDocument(
 	}
 
 	return document;
+};
+
+/**
+ * Generates an OpenAPI document from a route tree or contract.
+ *
+ * @see {@link https://better-rest.dev/docs/openapi}
+ */
+export function createOpenApiDocument(
+	contract: Contract,
+	options: CreateOpenApiDocumentOptions = {},
+): OpenApiDocument {
+	return createDocument(contract, options);
 }

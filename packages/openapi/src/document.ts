@@ -91,6 +91,10 @@ export const jsonSchemaTargetOf = ({
 }: CreateOpenApiDocumentOptions): JsonSchemaTarget =>
 	openapi.startsWith("3.0.") ? "openapi-3.0" : "draft-2020-12";
 
+// Joined with dots, the route `"a.b"` and the route `b` in `a` would be the same.
+export const routeKeyOf = (routePath: readonly string[]) =>
+	JSON.stringify(routePath);
+
 export type InferredResponse = {
 	body?: JsonSchema;
 	sse?: JsonSchema;
@@ -98,7 +102,7 @@ export type InferredResponse = {
 };
 
 export type InferredResponses = {
-	// By the route's path in the tree, such as `posts.get`, and by status.
+	// By `routeKeyOf()` and status.
 	routes: Record<string, Record<string, InferredResponse>>;
 	// The definitions the schemas reference.
 	$defs: JsonSchema;
@@ -118,7 +122,7 @@ const createInferredSchemas = (inferred: InferredResponses | undefined) => {
 	};
 	const responsesOf = (routePath: readonly string[]): RouteResponses =>
 		Object.fromEntries(
-			Object.entries(inferred?.routes[routePath.join(".")] ?? {}).map(
+			Object.entries(inferred?.routes[routeKeyOf(routePath)] ?? {}).map(
 				([status, response]) => [
 					status,
 					Object.fromEntries(

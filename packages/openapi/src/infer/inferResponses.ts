@@ -9,10 +9,11 @@ import {
 	type Type,
 } from "typescript/async";
 import type { JsonSchema } from "@better-rest/core/standard-schema";
-import type {
-	InferredResponse,
-	InferredResponses,
-	JsonSchemaTarget,
+import {
+	routeKeyOf,
+	type InferredResponse,
+	type InferredResponses,
+	type JsonSchemaTarget,
 } from "../document.ts";
 import {
 	coreFile,
@@ -198,10 +199,10 @@ export type Responses = InferClientResponse<typeof router>;`,
 		const responsesType = await checker.getDeclaredTypeOfSymbol(symbol);
 		const routes: InferredResponses["routes"] = {};
 		for (const routePath of routePaths) {
-			const key = routePath.join(".");
+			const name = routePath.join(".");
 			let type: Type | undefined = responsesType;
-			for (const name of routePath) {
-				type = type && (await checker.getTypeOfPropertyOfType(type, name));
+			for (const key of routePath) {
+				type = type && (await checker.getTypeOfPropertyOfType(type, key));
 			}
 			const responses: InferredResponses["routes"][string] = {};
 			for (const member of type ? await membersOf(type) : []) {
@@ -209,16 +210,16 @@ export type Responses = InferClientResponse<typeof router>;`,
 				if (!status?.isNumberLiteralType()) continue;
 				responses[status.value] = await readResponse(
 					member,
-					`${key} ${status.value}`,
+					`${name} ${status.value}`,
 				);
 			}
 			// Handlers that return `any` or a `Response` can send any status.
 			if (Object.keys(responses).length === 0) {
 				onWarning(
-					`${key}: the responses can't be inferred from the handler, such as when it returns any or a Response.`,
+					`${name}: the responses can't be inferred from the handler, such as when it returns any or a Response.`,
 				);
 			}
-			routes[key] = responses;
+			routes[routeKeyOf(routePath)] = responses;
 		}
 		return { routes, $defs: converter.$defs };
 	} finally {

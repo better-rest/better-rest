@@ -95,5 +95,10 @@ export const responses = {
 		.handler(() =>
 			isFound("1") ? { found: true, user } : { found: false, reason: "gone" },
 		),
+	upsert: route
+		.get("/upsert")
+		.handler(({ respond }) =>
+			respond({ saved: true }, { status: isFound("1") ? 200 : 201 }),
+		),
 	missing: route.get("/missing").handler(() => (isFound("2") ? user : null)),
 };

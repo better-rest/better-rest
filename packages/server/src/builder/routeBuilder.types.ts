@@ -1,7 +1,7 @@
 import type { HttpRequest } from "./httpRequest.ts";
 import type {
 	DefaultMeta,
-	IsNonSuccessStatus,
+	IsStatusOutside,
 	LowercaseHeadersOptionCheck,
 	RawResponses,
 	RouteDefinition,
@@ -153,16 +153,16 @@ type InvalidStreamEnvelope<TEnvelope> = TEnvelope extends unknown
 		: never
 	: never;
 
-type NonSuccessStatus<TEnvelope> = TEnvelope extends {
+type InvalidStatus<TEnvelope> = TEnvelope extends {
 	status: infer TStatus extends number;
 }
-	? true extends IsNonSuccessStatus<TStatus>
+	? true extends IsStatusOutside<TStatus, 2 | 3 | 4 | 5>
 		? TStatus
 		: never
 	: never;
 
 type NoContentWithBody<TEnvelope> = TEnvelope extends {
-	status: 204 | 205;
+	status: 204 | 205 | 304;
 	body: infer TBody;
 }
 	? [TBody] extends [undefined]
@@ -179,10 +179,9 @@ type ValidImplicitResult<TResult> =
 			: ValidEnvelopes<EnvelopeOf<TAwaited>>
 		: never;
 
-// Errors are thrown, so returned statuses are successful.
 type ValidEnvelopes<TEnvelope> = [
 	| InvalidStreamEnvelope<TEnvelope>
-	| NonSuccessStatus<TEnvelope>
+	| InvalidStatus<TEnvelope>
 	| NoContentWithBody<TEnvelope>,
 ] extends [never]
 	? unknown

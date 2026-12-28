@@ -13,6 +13,7 @@ export {
 } from "./request.ts";
 export {
 	readResponse,
+	toResponseError,
 	type InferClientError,
 	type InferClientErrors,
 	type InferClientResponse,

@@ -100,14 +100,12 @@ describe("routeBuilder types", () => {
 		route.get("/").response(sse(post)).response(post);
 	});
 
-	it("rejects response statuses outside 200 to 299", () => {
+	it("rejects response statuses outside 200 to 599", () => {
 		const post = type<{ id: string }>();
-		route.get("/").response(post, { status: 299 });
+		route.get("/").response(post, { status: 599 });
 		route.get("/").response(post, { status: 200 as number });
-		// @ts-expect-error Errors use .error(), and other statuses raw().
-		route.get("/").response(post, { status: 404 });
-		// @ts-expect-error Errors use .error(), and other statuses raw().
-		route.get("/").response(noBody(), { status: 302 });
+		// @ts-expect-error The status can't be sent as a response.
+		route.get("/").response(post, { status: 600 });
 	});
 
 	it("rejects a body for a 204 response", () => {

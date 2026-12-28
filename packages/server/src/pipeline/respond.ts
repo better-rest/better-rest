@@ -10,7 +10,10 @@ const respondBrand = Symbol("better-rest.respond");
  * @see {@link https://better-rest.dev/docs/route-builder#responses}
  */
 export type RespondOptions = {
-	/** From 200 to 299. Defaults to the only status the route defines, or `200`. */
+	/**
+	 * From 200 to 599. Defaults to the only status the route defines, or `200`.
+	 * The client types only `2xx` responses.
+	 */
 	status?: number;
 	/** Response headers. A `content-type` header selects how the body is sent. */
 	headers?: Record<string, unknown>;

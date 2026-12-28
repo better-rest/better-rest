@@ -23,6 +23,35 @@ describe.each(runtimes)("$name response conformance", ({ name, serve }) => {
 		});
 	});
 
+	it("sends a redirect returned with respond()", async () => {
+		const redirectTo = () =>
+			respond(undefined, {
+				status: 303,
+				headers: { location: "/login" },
+				cookies: ["session=; Max-Age=0"],
+			});
+		const routes = {
+			inferred: route.get("/inferred").handler(redirectTo),
+			defined: route
+				.get("/defined")
+				.response(noBody(), {
+					status: 303,
+					headers: type<{ location: string }>(),
+				})
+				.handler(redirectTo),
+		};
+		await serve(routes, {}, async (url) => {
+			for (const path of ["inferred", "defined"]) {
+				const response = await fetch(`${url}/${path}`, { redirect: "manual" });
+				expect(response.status).toBe(303);
+				expect(response.headers.get("location")).toBe("/login");
+				expect(response.headers.getSetCookie()).toEqual([
+					"session=; Max-Age=0",
+				]);
+			}
+		});
+	});
+
 	it("fails instead of sending a 204 with a body", async () => {
 		const status: number = 204;
 		const invalid = route

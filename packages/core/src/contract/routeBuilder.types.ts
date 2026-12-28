@@ -271,24 +271,27 @@ export type AfterRawResponseCheck<TState extends BuilderState> =
 export type NewStatusCheck<TState extends BuilderState, TOptions> =
 	StatusFor<TOptions> extends keyof TState["responses"]
 		? { "~error": "The route already defines a response for this status." }
-		: true extends IsNonSuccessStatus<StatusFor<TOptions>>
+		: true extends IsStatusOutside<StatusFor<TOptions>, 2 | 3 | 4 | 5>
 			? {
-					"~error": "Response statuses are from 200 to 299. Define errors with .error(), and redirects and other statuses with .response(raw()).";
+					"~error": "Response statuses are from 200 to 599.";
 				}
 			: unknown;
 
 export type BodyStatusCheck<TOptions> =
-	StatusFor<TOptions> extends 204 | 205
-		? { "~error": "Statuses 204 and 205 have no body. Use noBody()." }
+	StatusFor<TOptions> extends 204 | 205 | 304
+		? { "~error": "Statuses 204, 205 and 304 have no body. Use noBody()." }
 		: unknown;
 
 type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
 
 // A widened `number` is checked at runtime instead.
-export type IsNonSuccessStatus<TStatus extends number> = number extends TStatus
+export type IsStatusOutside<
+	TStatus extends number,
+	TClass extends 2 | 3 | 4 | 5,
+> = number extends TStatus
 	? false
 	: TStatus extends unknown
-		? `${TStatus}` extends `2${Digit}${Digit}`
+		? `${TStatus}` extends `${TClass}${Digit}${Digit}`
 			? false
 			: true
 		: never;

@@ -117,13 +117,13 @@ const addResponse = (
 	status: number,
 	schema: ResponseDefinition,
 ): RouteBuilderState => {
-	// Errors are defined with `.error()`, so responses are successful.
-	if (!Number.isInteger(status) || status < 200 || status > 299) {
+	if (!Number.isInteger(status) || status < 200 || status > 599) {
 		throw new RangeError(
-			`Response status "${status}" must be from 200 to 299.`,
+			`Response status "${status}" must be from 200 to 599.`,
 		);
 	}
-	if ((status === 204 || status === 205) && (schema.body || schema.sse)) {
+	const hasNoBody = status === 204 || status === 205 || status === 304;
+	if (hasNoBody && (schema.body || schema.sse)) {
 		throw new TypeError(`Response status "${status}" can't have a body.`);
 	}
 	if (state.responses?.[status]) {
@@ -311,7 +311,7 @@ export class RouteBuilder<
 		});
 	}
 
-	/** Defines a successful response, JSON unless its headers declare a `content-type`. The status defaults to 200. @see {@link https://better-rest.dev/docs/route-builder#defined-responses} */
+	/** Defines a response, JSON unless its headers declare a `content-type`. The status defaults to 200. @see {@link https://better-rest.dev/docs/route-builder#defined-responses} */
 	response<
 		const TSchema extends StandardSchemaV1,
 		const TOptions extends ResponseOptions | undefined = undefined,
@@ -324,7 +324,7 @@ export class RouteBuilder<
 	): [TSchema] extends [unknown]
 		? BuilderFor<TKind, WithResponse<TState, { body: TSchema }, TOptions>>
 		: never;
-	/** Defines a successful Server-Sent Event stream response with `sse(schema)`. The status defaults to 200. @see {@link https://better-rest.dev/docs/server-sent-events} */
+	/** Defines a Server-Sent Event stream response with `sse(schema)`. The status defaults to 200. @see {@link https://better-rest.dev/docs/server-sent-events} */
 	response<
 		const TSchema extends StandardSchemaV1,
 		const TOptions extends ResponseOptions | undefined = undefined,
@@ -337,7 +337,7 @@ export class RouteBuilder<
 	): [TSchema] extends [unknown]
 		? BuilderFor<TKind, WithResponse<TState, { sse: TSchema }, TOptions>>
 		: never;
-	/** Defines a successful response without a body with `noBody()`. The status defaults to 204. @see {@link https://better-rest.dev/docs/route-builder#no-content-responses} */
+	/** Defines a response without a body with `noBody()`. The status defaults to 204. @see {@link https://better-rest.dev/docs/route-builder#no-content-responses} */
 	response<const TOptions extends ResponseOptions = EmptyObject>(
 		noBody: NoBodyResponse &
 			AfterRawResponseCheck<TState> &

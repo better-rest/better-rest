@@ -17,6 +17,7 @@ import {
 	addHeaders,
 	encodeResult,
 	eventStreamType,
+	hasNoBody,
 	type EncodedResult,
 	type Sent,
 } from "../pipeline/response.ts";
@@ -126,10 +127,6 @@ const toAppResponse = ({ sent, error }: Reply): AppResponse => {
 	}
 	return { status, headers, cookies, body, error };
 };
-
-// Fetch refuses to create a response with a body for these.
-const hasNoBody = (status: number) =>
-	status === 204 || status === 205 || status === 304;
 
 const fromAppResponse = (returned: AppResponse): Sent => {
 	const { status } = returned;

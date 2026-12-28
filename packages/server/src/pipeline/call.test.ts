@@ -56,6 +56,15 @@ describe("call", () => {
 		});
 	});
 
+	it("rejects like the fetch client for a returned error status", async () => {
+		const implementation = route
+			.get("/")
+			.handler(() => respond({ reason: "missing" }, { status: 404 }));
+		await expect(call(implementation)).rejects.toMatchObject({
+			cause: { status: 404, body: { reason: "missing" } },
+		});
+	});
+
 	it("rejects like the fetch client for defined, built-in and other errors", async () => {
 		const NotFound = routeError("NOT_FOUND", {
 			status: 404,

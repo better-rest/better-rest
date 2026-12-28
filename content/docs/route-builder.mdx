@@ -67,7 +67,7 @@ How a handler responds depends on the status:
 | Status         | In the handler                  | In the client                                |
 | -------------- | ------------------------------- | -------------------------------------------- |
 | `2xx`          | Return the body, or `respond()` | The call resolves with the typed response    |
-| `3xx`          | Return a Fetch `Response`       | The call gets the redirect target's response |
+| `3xx`          | Return `respond()`              | The call gets the redirect target's response |
 | `4xx` or `5xx` | Throw an [error](/docs/errors)  | The call rejects, with typed defined errors  |
 
 A Fetch `Response` also covers anything else the builder can't describe.
@@ -87,7 +87,7 @@ const create = route
 	.handler(({ body, respond }) => {
 		const post = createPost(body);
 		return respond(post, {
-			status: 201, // 200 to 299
+			status: 201,
 			headers: { location: `/posts/${post.id}` },
 			cookies: ["seen=1; HttpOnly"],
 		});
@@ -102,6 +102,10 @@ The returned value becomes:
 - A `Blob`, bytes, a form or a `ReadableStream`: [sent as they
   are](/docs/http-behavior/wire-format#bodies).
 - Anything else: a JSON body.
+
+Returning a `4xx` or `5xx` with `respond()` works but isn't recommended. The
+client's types never include it, and OpenAPI documents only do when it's a defined
+response. Throw an error instead.
 
 ### Defined Responses
 
@@ -155,16 +159,30 @@ route
   `respond(undefined, { status: 204 })`.
 - Without `.response()`, a handler that returns nothing sends an empty `200`.
 
+### Redirects
+
+Return `respond()` with the status and a `location` header:
+
+```ts
+route.post("/logout").handler(({ respond }) =>
+	respond(undefined, {
+		status: 303,
+		headers: { location: "/login" },
+		cookies: ["session=; Max-Age=0"],
+	}),
+);
+```
+
+- `fetch` follows the redirect, so the client types the route's response as
+  `status: number` and `body: unknown`.
+- To define it, such as in a contract, use
+  `.response(noBody(), { status: 303, headers })`.
+
 ### Raw Responses
 
-Return a Fetch `Response` for what the builder doesn't support or typing doesn't
-help with:
-
-- A redirect, or another status that is neither a success nor an error, such as
-  `304`.
-- An error that isn't JSON, such as an HTML page.
-- A response that a library creates for its own client, such as an
-  [AI SDK chat](/docs/agents/ai-sdk#chat):
+Return a Fetch `Response` when you already have one and typing it doesn't help,
+such as one that a library creates for its own client. Here it's an
+[AI SDK chat](/docs/agents/ai-sdk#chat):
 
 ```ts
 route.post("/chat").handler(() =>
@@ -183,14 +201,6 @@ For every returned `Response`:
 - Declare the response with `.response(raw(), { description })` to describe it
   in [OpenAPI](/docs/openapi/creating-the-document). A [contract](/docs/contract-first) route
   must declare it.
-
-### Redirects
-
-A redirect is a raw response:
-
-```ts
-route.get("/docs").handler(() => Response.redirect("https://docs.example.com"));
-```
 
 ## Stacking Calls
 

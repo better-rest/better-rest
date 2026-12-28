@@ -21,7 +21,7 @@ import { fromRawEnvelope } from "./rawResponse.ts";
 import type { SseOptions } from "./sse.ts";
 import { isThenable, type MaybePromise } from "@better-rest/core/utils";
 import type { AppOptions } from "../app/serveRoutes.ts";
-import { isEventStreamType } from "./response.ts";
+import { hasNoBody, isEventStreamType } from "./response.ts";
 
 export type PipelineOptions = Pick<
 	AppOptions,
@@ -108,14 +108,13 @@ const normalizeImplicitResponse = (
 	sse: SseOptions | undefined,
 ): RouteResult => {
 	const status = envelope?.status ?? 200;
-	// Errors are thrown, so inferred statuses are successful.
-	if (!Number.isInteger(status) || status < 200 || status > 299) {
+	if (!Number.isInteger(status) || status < 200 || status > 599) {
 		throw new RangeError(
-			`Inferred response status "${status}" must be from 200 to 299.`,
+			`Inferred response status "${status}" must be from 200 to 599.`,
 		);
 	}
 	// `new Response()` rejects it with a less helpful error.
-	if (body !== undefined && (status === 204 || status === 205)) {
+	if (body !== undefined && hasNoBody(status)) {
 		throw new TypeError(
 			`Inferred response status "${status}" can't have a body.`,
 		);
@@ -163,8 +162,8 @@ const normalizeHandlerResult = (
 	if (defaultStatus === undefined) {
 		return normalizeImplicitResponse(envelope, body, options.sse);
 	}
-	// Types only allow plain bodies on routes with a single defined status, and
-	// a missing `respond()` status on its only or 200 status.
+	// Types only allow a plain body, or `respond()` without a status, for the
+	// route's only status or 200.
 	return normalizeDefinedResponse(
 		implementation,
 		envelope,

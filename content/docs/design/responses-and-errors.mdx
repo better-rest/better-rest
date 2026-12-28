@@ -1,11 +1,10 @@
 ---
 title: Responses and Errors
-description: Why success is returned, errors are thrown, and redirects are a raw response.
+description: Why success is returned, errors are thrown, and redirects are untyped.
 ---
 
-A handler returns a `2xx`, throws a `4xx` or `5xx`, and returns a Fetch
-`Response` for a redirect or anything else. Each is handled in the way that fits
-what the caller does with it.
+A handler returns a `2xx` or a redirect, and throws a `4xx` or `5xx`. Each is
+handled in the way that fits what the caller does with it.
 
 ## Success Is Returned
 
@@ -62,9 +61,9 @@ project.
 ## Every Other Status Rejects
 
 Not every response comes from a route. A proxy or gateway in front of the server
-can answer with its own `502` page, and a handler can return a `Response` with an
-error status. The client rejects these too. Without a JSON `code`, the error is a
-plain `Error` with the response's status, headers and body as its `cause`.
+can answer with its own `502` page, and a handler can return an error status. The
+client rejects these too. Without a JSON `code`, the error is a plain `Error` with
+the response's status, headers and body as its `cause`.
 
 If they resolved, the types would be wrong: a call typed as status `200` with a
 post as its body would resolve with a `502` and an HTML page. Rejecting every
@@ -74,9 +73,9 @@ that call still resolves with the page's text typed as a post. This is rarer, an
 the client can't detect it, since an extracted contract has no schemas to check the
 body against.
 
-## Redirects Are a Raw Response
+## Redirects Are Untyped
 
 A redirect has no body to type or validate. `fetch` follows it before the client
 reads the response, so the caller gets the response of another URL, which the
 route can't describe. A redirect method on the builder would add API without
-adding types, and the runtime's `Response` can already express it.
+adding types, and `respond()` can already express it.

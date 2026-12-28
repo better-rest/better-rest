@@ -1,5 +1,5 @@
 import type { ClientPromise, InferClientRequest } from "@better-rest/core";
-import { readResponse } from "@better-rest/core/client";
+import { readResponse, toResponseError } from "@better-rest/core/client";
 import type {
 	ClientRouteError,
 	LocalResponse,
@@ -106,9 +106,10 @@ const callRoute = async (
 		},
 	);
 	// A returned `Response` is received as the fetch client receives it.
-	return result instanceof Response
-		? readResponse(result)
-		: toCallResult(result);
+	if (result instanceof Response) return readResponse(result);
+	const response = toCallResult(result);
+	if (response.status > 299) throw toResponseError(response);
+	return response;
 };
 
 /**

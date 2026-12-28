@@ -6,6 +6,8 @@ import type { SseEvent } from "./sse.ts";
 import type { Json } from "./json.ts";
 import type { ErrorSchemaValue, RouteError } from "./routeError.ts";
 import type { Merge } from "../utils/typeUtils.ts";
+import type { RawResponses } from "./raw.ts";
+import type { IsStatusOutside } from "./routeBuilder.types.ts";
 
 export type ResponseHeadersSchema = StandardSchemaV1<
 	unknown,
@@ -26,7 +28,7 @@ export type ResponseDefinition = {
  * @see {@link https://better-rest.dev/docs/route-builder#defined-responses}
  */
 export type ResponseOptions = {
-	/** From 200 to 299. Defaults to `200`. */
+	/** From 200 to 599. Defaults to `200`. The client types only `2xx` responses. */
 	status?: number;
 	headers?: ResponseHeadersSchema;
 	/** Describes the response in OpenAPI. */
@@ -168,12 +170,15 @@ type ResponseStatus<TStatus> = TStatus extends number
 		? TNumber
 		: never;
 
+// A call only resolves with a successful response, so others aren't typed.
 type ResponseEntryFor<
 	TSide extends ReceivingSide | "server",
 	TStatus extends number,
 	TResponse,
 > = TSide extends ReceivingSide
-	? ClientResponseEntry<TStatus, TResponse, TSide>
+	? true extends IsStatusOutside<TStatus, 2>
+		? never
+		: ClientResponseEntry<TStatus, TResponse, TSide>
 	: ServerResponseEntry<TStatus, TResponse>;
 
 // The conditional always matches. It keeps editors and declaration emit from
@@ -189,12 +194,23 @@ type ResponseUnion<
 		}[keyof TResponses]
 	: never;
 
-export type DefinedClientResponse<E extends RouteDefinition> = ResponseUnion<
+type RedirectStatus = 301 | 302 | 303 | 307 | 308;
+
+// `fetch` follows a redirect to a response of another URL, so a route that may
+// redirect can resolve with any response, like one defined with `raw()`.
+type ReceivedResponse<
+	E extends RouteDefinition,
+	TSide extends ReceivingSide,
+> = [Extract<keyof E["responses"], RedirectStatus>] extends [never]
+	? ResponseUnion<E, TSide>
+	: ClientResponseEntry<number, RawResponses[number], TSide>;
+
+export type DefinedClientResponse<E extends RouteDefinition> = ReceivedResponse<
 	E,
 	"client"
 >;
 
-export type LocalResponse<E extends RouteDefinition> = ResponseUnion<
+export type LocalResponse<E extends RouteDefinition> = ReceivedResponse<
 	E,
 	"local"
 >;

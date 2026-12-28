@@ -132,28 +132,27 @@ const readBody = async (rawResponse: Response, mediaType: string) => {
 	}
 };
 
-const readErrorResponse = async (
-	rawResponse: Response,
-	mediaType: string,
-): Promise<Error> => {
-	const { status } = rawResponse;
-	const body = await readBody(rawResponse, mediaType);
+type ReceivedResponse = {
+	status: number;
+	headers: Record<string, unknown>;
+	cookies: readonly string[];
+	body?: unknown;
+};
+
+// What a call rejects with for a response that isn't successful.
+export const toResponseError = (response: ReceivedResponse): Error => {
+	const { status, headers, cookies, body } = response;
 	const { code, message, data } = (body ?? {}) as Record<string, unknown>;
 	if (typeof code !== "string") {
-		// The cause mirrors the envelope of a successful response.
 		return new Error(`Request failed with status ${status}.`, {
-			cause: {
-				status,
-				...readHeaders(rawResponse),
-				body,
-			},
+			cause: response,
 		});
 	}
-
 	return new RouteError(code, {
 		status,
 		message: typeof message === "string" ? message : code,
-		...readHeaders(rawResponse),
+		headers,
+		cookies,
 		data,
 	});
 };
@@ -161,10 +160,11 @@ const readErrorResponse = async (
 export const readResponse = async (rawResponse: Response) => {
 	const { status } = rawResponse;
 	const mediaType = normalizeMediaType(rawResponse.headers.get("content-type"));
-	if (!rawResponse.ok) throw await readErrorResponse(rawResponse, mediaType);
-	if (mediaType !== "text/event-stream") {
+	if (!rawResponse.ok || mediaType !== "text/event-stream") {
 		const body = await readBody(rawResponse, mediaType);
-		return { status, ...readHeaders(rawResponse), body };
+		const response = { status, ...readHeaders(rawResponse), body };
+		if (!rawResponse.ok) throw toResponseError(response);
+		return response;
 	}
 	if (rawResponse.body === null) {
 		throw new Error("Server returned no stream body.");

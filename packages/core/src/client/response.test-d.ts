@@ -29,6 +29,23 @@ describe("client response inference", () => {
 		>().toEqualTypeOf<"NOT_FOUND">();
 	});
 
+	it("types only 2xx responses, and routes that may redirect loosely", () => {
+		const get = route
+			.get("/")
+			.response(type<string>())
+			.response(type<{ reason: string }>(), { status: 404 });
+		expectTypeOf<
+			InferClientResponse<typeof get>["status"]
+		>().toEqualTypeOf<200>();
+		const moved = get.response(noBody(), { status: 302 });
+		expectTypeOf<InferClientResponse<typeof moved>>().toEqualTypeOf<{
+			status: number;
+			body: unknown;
+			headers: Record<string, string>;
+			cookies: readonly string[];
+		}>();
+	});
+
 	it("uses transformed schema outputs in response unions", () => {
 		const value = route
 			.get("/")

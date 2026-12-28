@@ -465,8 +465,8 @@ describe("route pipeline", () => {
 		expect(await response.text()).toBe("hello");
 	});
 
-	it.each([199, 300])(
-		"rejects the inferred status %s outside 2xx",
+	it.each([199, 600])(
+		"rejects the inferred status %s outside 200 to 599",
 		async (status) => {
 			const response = await send(
 				route.get("/").handler(() => respond(undefined, { status })),

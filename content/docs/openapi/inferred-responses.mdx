@@ -74,9 +74,9 @@ export const router = {
   and a class with `toJSON()` is what that returns.
 - Named types become `components.schemas`, with their TSDoc comments as descriptions.
 - Responses defined with `.response()` are documented from their schemas.
-- A handler that returns `any` or a Fetch `Response` keeps the placeholder, with a
-  warning. A type inside a response that can't be converted is documented as `{}`, also
-  with a warning.
+- A handler that returns `any`, a redirect or a Fetch `Response` keeps the placeholder,
+  with a warning. A type inside a response that can't be converted is documented as `{}`,
+  also with a warning.
 
 Requests are always documented from their schemas. When a response has to be documented
 exactly, define it with `.response()` too.

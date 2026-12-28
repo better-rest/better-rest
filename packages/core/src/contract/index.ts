@@ -16,7 +16,7 @@ export type {
 	DefinitionFor,
 	DefinitionWithMethod,
 	NextState,
-	IsNonSuccessStatus,
+	IsStatusOutside,
 	AvailableCheck,
 	OmittedMethods,
 	RootBuilderState,

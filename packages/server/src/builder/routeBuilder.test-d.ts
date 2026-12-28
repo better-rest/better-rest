@@ -314,9 +314,23 @@ describe("implicit response inference", () => {
 		>();
 	});
 
-	it("rejects inferred statuses outside 2xx", () => {
-		// @ts-expect-error Errors are thrown instead of returned.
-		route.handler(() => respond({ message: "missing" }, { status: 404 }));
+	it("leaves returned error statuses out of the client's response", () => {
+		const get = route
+			.get("/")
+			.handler(() =>
+				Math.random() > 0.5 ? "ok" : respond("missing", { status: 404 }),
+			);
+		expectTypeOf<
+			InferClientResponse<typeof get>["status"]
+		>().toEqualTypeOf<200>();
+		expectTypeOf<
+			InferClientResponse<typeof get>["body"]
+		>().toEqualTypeOf<"ok">();
+	});
+
+	it("rejects inferred statuses outside 200 to 599", () => {
+		// @ts-expect-error The status can't be sent as a response.
+		route.handler(() => respond(undefined, { status: 600 }));
 	});
 
 	it("rejects a body on an inferred 204", () => {

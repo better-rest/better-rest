@@ -27,8 +27,8 @@ describe("routeBuilder", () => {
 		).toThrow();
 	});
 
-	it.each([199, 300])(
-		"rejects the response status %s outside 2xx",
+	it.each([199, 600])(
+		"rejects the response status %s outside 200 to 599",
 		(status) => {
 			expect(() => new RouteBuilder().response(noBody(), { status })).toThrow();
 		},

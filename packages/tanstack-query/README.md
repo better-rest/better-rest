@@ -124,11 +124,11 @@ const search = route
 
 ## Responses
 
-Return the body for a `200`, or `respond()` to set another `2xx` status, headers
-or cookies. For a `4xx` or `5xx`, throw an error. For a redirect or anything
-else, return a raw response.
+Return the body for a `200`, or `respond()` to set another status, headers or
+cookies, such as for a redirect. For a `4xx` or `5xx`, throw an error.
 
-[Responses](https://better-rest.dev/docs/route-builder#responses) and
+[Responses](https://better-rest.dev/docs/route-builder#responses),
+[Redirects](https://better-rest.dev/docs/route-builder#redirects) and
 [Why Errors Are Thrown](https://better-rest.dev/docs/design/responses-and-errors)
 
 ```ts
@@ -180,19 +180,18 @@ const remove = route
 
 ### Raw Responses
 
-Return a Fetch `Response` for a redirect, or when typing doesn't help, such as
-for an AI SDK chat stream. The client types its body as `unknown`. Declare it
-with `.response(raw(), { description })` to describe it in OpenAPI.
+Return a Fetch `Response` when you already have one and typing it doesn't help,
+such as one from another server. The client types its body as `unknown`. Declare
+it with `.response(raw(), { description })` to describe it in OpenAPI.
 
-[Raw Responses](https://better-rest.dev/docs/route-builder#raw-responses) and
-[Redirects](https://better-rest.dev/docs/route-builder#redirects)
+[Raw Responses](https://better-rest.dev/docs/route-builder#raw-responses)
 
 ```ts
 import { route } from "@better-rest/server";
 
-const docs = route
-	.get("/docs")
-	.handler(() => Response.redirect("https://docs.example.com"));
+const legacy = route
+	.get("/legacy")
+	.handler(() => fetch("https://legacy.example.com/posts"));
 ```
 
 ## HTTP Behavior

@@ -23,7 +23,7 @@ describe("implement", () => {
 				calls.push("second");
 				return next();
 			});
-		const get = implementation.users.get.handler(({ params }) => ({
+		const get = implementation.routes.users.get.handler(({ params }) => ({
 			name: params.id,
 		}));
 		expect(await call(get, { params: { id: "Ada" } })).toMatchObject({
@@ -31,11 +31,43 @@ describe("implement", () => {
 		});
 		expect(calls).toEqual(["first", "second"]);
 
-		const plain = implement(contract).users.get.handler(() => ({
+		const plain = implement(contract).routes.users.get.handler(() => ({
 			name: "Ada",
 		}));
 		await call(plain, { params: { id: "1" } });
 		expect(calls).toEqual(["first", "second"]);
+	});
+
+	it("completes a router from handlers, finished routes and extra routes", async () => {
+		const greeting = route.get("/greeting").response(type<string>());
+		const group = implement({ greeting })
+			.guard(() => ({ context: { name: "Grace" } }))
+			.router({ greeting: ({ context }) => context.name });
+		const api = implement({
+			...contract,
+			use: greeting,
+			group: { greeting },
+		}).guard(() => ({ context: { name: "Ada" } }));
+		const router = api.router({
+			users: { get: ({ context }) => ({ name: context.name }) },
+			use: api.routes.use
+				.guard(({ context }) => ({ context: { name: `${context.name}!` } }))
+				.handler(({ context }) => context.name),
+			group,
+			extra: implement(greeting).handler(() => "extra"),
+		});
+		const bodies = await Promise.all([
+			call(router.users.get, { params: { id: "1" } }),
+			call(router.use),
+			call(router.group.greeting),
+			call(router.extra),
+		]);
+		expect(bodies.map(({ body }) => body)).toEqual([
+			{ name: "Ada" },
+			"Ada!",
+			"Grace",
+			"extra",
+		]);
 	});
 
 	it("rejects contracts that already have a handler, guards or middleware", () => {

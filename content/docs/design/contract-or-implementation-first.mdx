@@ -44,9 +44,9 @@ export const contract = {
 ```
 
 ```ts router.ts
-const get = implement(contract.posts.get).handler(({ params }) =>
-	findPost(params.id),
-);
+export const router = implement(contract).router({
+	posts: { get: ({ params }) => findPost(params.id) },
+});
 ```
 
 The interface now exists without the server. A typed client doesn't need that, since

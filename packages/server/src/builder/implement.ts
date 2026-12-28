@@ -3,10 +3,7 @@ import {
 	mapContractRoutes,
 	type Contract,
 } from "@better-rest/core/contract";
-import type {
-	ContractImplementer,
-	ReservedImplementerKeyCheck,
-} from "./implement.types.ts";
+import type { ContractImplementer } from "./implement.types.ts";
 import type {
 	RuntimeRouteHandler,
 	ServerRouteBuilderState,
@@ -33,6 +30,29 @@ const assertUnimplementedRoutes = (contract: Contract): void => {
 	}
 };
 
+type RouterInput =
+	| RuntimeRouteHandler
+	| ServerRouteBuilder
+	| { [key: string]: RouterInput };
+
+const completeRoutes = (
+	implementer: Contract,
+	routes: RouterInput,
+): unknown => {
+	if (typeof routes === "function") {
+		return (implementer as unknown as ServerRouteBuilder).handler(routes);
+	}
+	if (isRouteLeaf(routes)) return routes;
+	const children = implementer as Record<string, Contract>;
+	return Object.fromEntries(
+		Object.entries(routes).map(([key, child]) => [
+			key,
+			// A group that isn't in the contract has only finished routes.
+			completeRoutes(children[key] ?? {}, child),
+		]),
+	);
+};
+
 const createImplementer = (contract: Contract): object => {
 	if (isRouteLeaf(contract)) return contract;
 
@@ -46,7 +66,8 @@ const createImplementer = (contract: Contract): object => {
 				) as Contract,
 			);
 	return {
-		...contract,
+		routes: contract,
+		router: (routes: RouterInput) => completeRoutes(contract, routes),
 		$context() {
 			return this;
 		},
@@ -56,13 +77,13 @@ const createImplementer = (contract: Contract): object => {
 };
 
 /**
- * Turns a contract route, or a tree of them, into server routes that need only
- * a handler.
+ * Turns a contract route into a server route that needs only a handler, or a
+ * tree of them into a `router()` that needs a handler for each.
  *
  * @see {@link https://better-rest.dev/docs/contract-first#implement-it}
  */
 export function implement<const TContract extends Contract>(
-	contract: TContract & ReservedImplementerKeyCheck<TContract>,
+	contract: TContract,
 ): ContractImplementer<TContract, DefaultContext> {
 	assertUnimplementedRoutes(contract);
 	return createImplementer(

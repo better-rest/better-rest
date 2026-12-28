@@ -213,7 +213,7 @@ describe("route errors", () => {
 		};
 		implement(contract)
 			.$context<{ db: Db }>()
-			.get.guard(requireUser)
+			.routes.get.guard(requireUser)
 			.handler(({ context }) => context.user.id);
 
 		// @ts-expect-error The route has no `db` in its context.
@@ -248,7 +248,7 @@ describe("route errors", () => {
 			.guard(readAddress)
 			.guard(requireUser)
 			.use(timing);
-		implemented.posts.get.handler(({ context }) => {
+		implemented.routes.posts.get.handler(({ context }) => {
 			expectTypeOf(context.address).toEqualTypeOf<string | null>();
 			expectTypeOf(context.user).toEqualTypeOf<string>();
 			return String(context.path);
@@ -556,7 +556,7 @@ describe("route metadata", () => {
 			expectTypeOf(route.meta).toEqualTypeOf<Partial<Access> | undefined>();
 			return next();
 		});
-		posts.list.use(({ route, next }) => {
+		posts.routes.list.use(({ route, next }) => {
 			expectTypeOf(route.meta).toEqualTypeOf<Access>();
 			return next();
 		});
@@ -628,7 +628,7 @@ describe("guards", () => {
 		// @ts-expect-error It runs before `.use()`.
 		void tree.guard;
 		// @ts-expect-error It runs before `.use()`.
-		void tree.get.guard;
+		void tree.routes.get.guard;
 	});
 });
 

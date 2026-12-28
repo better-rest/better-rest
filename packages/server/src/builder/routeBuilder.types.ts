@@ -334,8 +334,8 @@ type HandlerRouteOf<TRoute extends RouteDefinition> = Extract<
  * The full handler signature of a route.
  *
  * @remarks Infer it from a route before `.handler()` to write the handler
- * separately. Also takes a route tree or contract implementer, and returns a
- * tree of types.
+ * separately. Also takes a route tree, such as the `routes` of a contract
+ * implementer, and returns a tree of types.
  *
  * @see {@link https://better-rest.dev/docs/route-builder#type-helpers}
  */

@@ -66,44 +66,59 @@ schemas, [extract the contract](/docs/client/contract-extraction).
 
 ## Implement It
 
-`implement()` turns a contract route into a server route that needs only a
-handler:
+`implement()` takes the contract, and its `router()` takes a handler for each route:
 
-```ts server.ts
-import { createApp, implement } from "@better-rest/server";
+```ts router.ts
+import { implement } from "@better-rest/server";
 import { contract } from "./contract.ts";
 
-const create = implement(contract.posts.create).handler(({ body }) =>
-	createPost(body.title, body.body),
-);
-
-const get = implement(contract.posts.get).handler(({ params, errors }) => {
-	const post = findPost(params.id);
-	if (!post) throw errors.POST_NOT_FOUND();
-	return post;
+export const router = implement(contract).router({
+	posts: {
+		create: ({ body }) => createPost(body.title, body.body),
+		get: ({ params, errors }) => {
+			const post = findPost(params.id);
+			if (!post) throw errors.POST_NOT_FOUND();
+			return post;
+		},
+	},
 });
-
-export default createApp({ posts: { create, get } });
 ```
 
-Context, guards and middleware belong to the server, so add them to the
-`implement()` result. Pass a whole contract tree to share them with every
-route in it:
+A missing route is a type error, and so is a handler that doesn't match the contract. The
+result is an ordinary router, so [serve it](/docs/server/serving-routes) with `createApp()`.
+It can also have finished routes that aren't in the contract.
+
+### Guards, Middleware and Context
+
+These belong to the server, so add them before `router()` to share them with every route.
+They can throw the errors that every route in the contract defines. When one route needs
+more, take it from `routes` and finish it with `.handler()`:
 
 ```ts
-const posts = implement(contract.posts).guard(requireUser); // adds `user` to the context
+const api = implement(contract).$context<{ db: Db }>();
 
-export const router = {
+export const router = api.router({
 	posts: {
-		create: posts.create.handler(({ body, context }) =>
-			createPost(body.title, body.body, context.user),
-		),
-		get: posts.get.handler(({ params }) => findPost(params.id)),
+		get: ({ params, context }) => context.db.findPost(params.id),
+		create: api.routes.posts.create
+			.guard(requireUser) // adds `user` to the context
+			.handler(({ body, context }) =>
+				context.db.createPost(body, context.user),
+			),
 	},
-};
+});
 ```
 
-They can throw the errors that every route in the tree defines.
+### One Route
+
+`implement()` also takes a single route, such as to add it to a router that is otherwise
+implementation-first:
+
+```ts
+const get = implement(contract.posts.get).handler(({ params }) =>
+	findPost(params.id),
+);
+```
 
 ## Call It
 
@@ -130,19 +145,18 @@ import { createClient } from "@better-rest/core";
 import { createApp, implement } from "@better-rest/server";
 import { contract } from "./contract.ts";
 
-const mock = createApp({
-	posts: {
-		create: implement(contract.posts.create).handler(({ body }) => ({
-			id: "1",
-			...body,
-		})),
-		get: implement(contract.posts.get).handler(({ params }) => ({
-			id: params.id,
-			title: "Hello",
-			body: "First post",
-		})),
-	},
-});
+const mock = createApp(
+	implement(contract).router({
+		posts: {
+			create: ({ body }) => ({ id: "1", ...body }),
+			get: ({ params }) => ({
+				id: params.id,
+				title: "Hello",
+				body: "First post",
+			}),
+		},
+	}),
+);
 
 const client = createClient(contract, {
 	origin: "http://localhost",

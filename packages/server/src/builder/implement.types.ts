@@ -12,23 +12,11 @@ import type {
 	MiddlewareResponse,
 	DefinedGuardRequest,
 	DefinedMiddlewareRequest,
+	RouteHandler,
 } from "./routeBuilder.types.ts";
 import type { ExtendContext } from "./context.ts";
 
 type ContractRoute = { readonly "~betterrest": RouteDefinition };
-
-type ReservedKey = "use" | "guard" | "$context";
-
-// The root of an implementer tree has these methods, so the contract's top-level
-// keys can't use them.
-export type ReservedImplementerKeyCheck<TContract> =
-	TContract extends ContractRoute
-		? unknown
-		: {
-				[TKey in Extract<keyof TContract, ReservedKey>]: {
-					"~error": "`use`, `guard` and `$context` are reserved for the implementer's methods. Rename the top-level route or group.";
-				};
-			};
 
 // A contract is what clients rely on, so its routes define their responses
 // instead of inferring them from the handler.
@@ -40,10 +28,12 @@ type HasResponse<TRoute extends RouteDefinition> = [
 		: false
 	: true;
 
+type MissingResponseError = {
+	"~error": "Contract routes define their responses. Add .response() to the contract route.";
+};
+
 type MissingResponse = {
-	handler(handler: {
-		"~error": "Contract routes define their responses. Add .response() to the contract route.";
-	}): never;
+	handler(handler: MissingResponseError): never;
 };
 
 /** The `guard()` method of a contract route, until it has `use()` middleware. */
@@ -195,6 +185,62 @@ export type ImplementerRootMethods<
 	>;
 };
 
+type FinishedRoute<TRoute extends RouteDefinition = RouteDefinition> = {
+	readonly "~betterrest": TRoute & { readonly handler: unknown };
+};
+
+type FinishedRoutes =
+	| FinishedRoute
+	| { readonly [key: string]: FinishedRoutes };
+
+/** What `router()` takes for a contract: a handler or a finished route for each of its routes. */
+export type ContractHandlers<
+	TContract,
+	TContext extends object,
+> = TContract extends ContractRoute
+	? | (HasResponse<TContract["~betterrest"]> extends true
+				? RouteHandler<TContract["~betterrest"], TContext>
+				: MissingResponseError)
+		| FinishedRoute<TContract["~betterrest"]>
+	: {
+			readonly [TKey in keyof TContract]: ContractHandlers<
+				TContract[TKey],
+				TContext
+			>;
+		};
+
+// Routes that the contract doesn't have can't be plain handlers, which have no
+// method or path.
+type ExtraRoutes<TContract, TRoutes> = {
+	[TKey in keyof TRoutes]: TKey extends keyof TContract
+		? TContract[TKey] extends ContractRoute
+			? unknown
+			: ExtraRoutes<TContract[TKey], TRoutes[TKey]>
+		: FinishedRoutes;
+};
+
+/** The routes that `router()` returns, with each handler turned into a route. */
+export type ImplementedRoutes<
+	TContract,
+	TInitial extends object,
+	TContext extends object,
+	TRoutes,
+> = {
+	[TKey in keyof TRoutes]: TKey extends keyof TContract
+		? TContract[TKey] extends ContractRoute
+			? TRoutes[TKey] extends FinishedRoute
+				? TRoutes[TKey]
+				: ReturnType<
+						HandlerMethodFor<
+							TContract[TKey]["~betterrest"],
+							TInitial,
+							TContext
+						>["handler"]
+					>
+			: ImplementedRoutes<TContract[TKey], TInitial, TContext, TRoutes[TKey]>
+		: TRoutes[TKey];
+};
+
 /** The root of a contract implementer. */
 export type ContractImplementerRoot<
 	TContract extends Contract,
@@ -202,16 +248,19 @@ export type ContractImplementerRoot<
 	TContext extends object = TInitial,
 	TUsed extends boolean = false,
 > = TContract extends ContractRoute
-	? ContractImplementerNode<TContract, TInitial, TContext, TUsed>
+	? ContractImplementerLeaf<TContract, TInitial, TContext, TUsed>
 	: {
-			readonly [
-				TKey in Exclude<keyof TContract, ReservedKey>
-			]: ContractImplementerNode<
-				Extract<TContract[TKey], Contract>,
+			/** The contract's routes, to add guards, middleware or context to one of them. @see {@link https://better-rest.dev/docs/contract-first#implement-it} */
+			readonly routes: ContractImplementerNode<
+				TContract,
 				TInitial,
 				TContext,
 				TUsed
 			>;
+			/** Completes every route of the contract with a handler, or with a finished route. Routes that the contract doesn't have can be added. @see {@link https://better-rest.dev/docs/contract-first#implement-it} */
+			router<const TRoutes extends ContractHandlers<TContract, TContext>>(
+				routes: TRoutes & ExtraRoutes<TContract, TRoutes>,
+			): ImplementedRoutes<TContract, TInitial, TContext, TRoutes>;
 		} & ImplementerRootMethods<TContract, TInitial, TContext, TUsed> &
 			(TUsed extends true
 				? EmptyObject

@@ -1,6 +1,6 @@
 ---
 title: App Middleware
-description: Run code around every request an app serves, such as for CORS, access logs and rate limits.
+description: Run code around every request an app serves, such as for CORS and access logs.
 ---
 
 App middleware runs around every request an app serves, also when no route
@@ -148,34 +148,44 @@ This allows one origin, without cookies.
 
 ### Rate Limit
 
+Let a library count the requests, in a store that every instance of the server
+shares. This one uses
+[rate-limiter-flexible](https://github.com/animir/node-rate-limiter-flexible) with
+Redis, and limits each user in a [guard](/docs/middleware-and-context#guards) after
+the one that finds the user:
+
 ```ts
-import { defineAppMiddleware, routeError } from "@better-rest/server";
+import { RouteError } from "@better-rest/server";
+import { RateLimiterRedis, RateLimiterRes } from "rate-limiter-flexible";
 
-const TooManyRequests = routeError("TOO_MANY_REQUESTS", { status: 429 });
+const limiter = new RateLimiterRedis({
+	storeClient: redis,
+	points: 100, // requests
+	duration: 60, // seconds
+});
 
-const counts = new Map<string, number>();
-setInterval(() => counts.clear(), 60_000);
-
-const rateLimit = defineAppMiddleware(({ request, next }) => {
-	const client = request.headers.get("x-forwarded-for") ?? "";
-	const count = (counts.get(client) ?? 0) + 1;
-	counts.set(client, count);
-	if (count > 100) throw new TooManyRequests();
-	return next();
+const limited = authenticated.guard(async ({ context }) => {
+	try {
+		await limiter.consume(context.user.id);
+	} catch (error) {
+		if (!(error instanceof RateLimiterRes)) throw error; // such as Redis is down
+		throw new RouteError("RATE_LIMITED", {
+			status: 429,
+			headers: { "retry-after": String(Math.ceil(error.msBeforeNext / 1000)) },
+		});
+	}
 });
 ```
 
-`x-forwarded-for` holds the client's address when a proxy in front of the
-server sets it. The counts are in one process's memory, so for several instances,
-use a rate limiting library with a shared store. To limit each user instead, do
-it in a [guard](/docs/middleware-and-context#guards) after the one that finds the
-user.
+Without a user, such as on a login route, limit by the client's address. Take it from
+the runtime, or from a header that your proxy overwrites. Clients can send their own
+`x-forwarded-for`, and many proxies only add to it.
 
 ### Body Size Limit
 
-A body is read into memory before the handler runs. If neither the runtime nor a
-framework limits its size, check the declared length, and refuse bodies that
-don't declare one:
+A body is read into memory before the handler runs, and Node doesn't limit its size.
+If no proxy in front of it does either, check the declared length, and refuse bodies
+that don't declare one:
 
 ```ts
 import { defineAppMiddleware, routeError } from "@better-rest/server";
@@ -196,3 +206,6 @@ const bodyLimit = defineAppMiddleware(({ request, next }) => {
 
 Browsers declare the length of JSON, forms and files. Clients and proxies that
 stream a body, with `transfer-encoding: chunked`, don't.
+
+On other runtimes, use their own limit, such as `maxRequestBodySize` in
+`Bun.serve()`.

@@ -32,8 +32,9 @@ It needs TypeScript and the source files wherever it runs:
 - **When the server starts** is the simplest, and keeps the document up to date in
   development. In production, it works if you deploy the `.ts` files and install
   TypeScript as a regular dependency.
-- **In a build step**, the server needs neither. Use it when you bundle the server, or
-  install only production dependencies.
+- **In a build step**, the server needs neither. Use it when you bundle the server,
+  install only production dependencies, or have enough routes that generating slows down
+  the start.
 
 For a build step, write the document to a file:
 

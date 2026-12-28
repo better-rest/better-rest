@@ -1,5 +1,28 @@
 # @better-rest/core
 
+## 0.8.0
+
+### Minor Changes
+
+- d06ed14: Replaced interceptors with app middleware, and added `.guard()`.
+
+- `createApp({ middleware })` takes app middleware, defined with `defineAppMiddleware()`. It runs around every request, also when no route matches. `next()` can be called once and always returns a response, which is an error response when something failed, so its order no longer decides whether it sees an error. The response's `error` is the `RouteError` it was made from, such as to report it or to send another. The same middleware works on Fetch runtimes and Node.
+- `.defineGuard()` and `.defineMiddleware()` on a builder define a guard or middleware to add to several routes, typed by what the builder declares. They replace `.middleware()`. A route must now declare the context that it reads, which was added to the initial context before.
+- `.guard()` adds a check that runs before the request's input is read, wherever the schemas are defined. It throws to reject, and can return `{ context }` to add values.
+- Guards, middleware and handlers receive a `request` with the method, URL and headers as they were sent. `call()` and tools take one, or only a part of it, such as its headers.
+- Removed `interceptor()`, the `onError()` interceptor, `errorResponse()`, `writeErrorResponse()` and the `interceptors` option.
+- Removed `.static()`. Use `.handler()`, or on Bun, add a `Response` next to `app.routes`.
+- d06ed14: Removed `clientInterceptor()`, `ClientInterceptor` and the client's `interceptors` option. Pass a custom `fetch` instead, which now receives the called route as its third argument.
+- 972816a: `createOpenApiDocument()` and its types moved from `@better-rest/core` and `@better-rest/server` to `@better-rest/openapi`.
+
+### Patch Changes
+
+- 6b1dde3: Await any thenable, not only instances of `Promise`.
+- 9186b5e: Invalid values, such as a malformed route path, throw a `TypeError`, and statuses outside their range a `RangeError`, instead of a plain `Error`.
+- bacb406: General performance improvements.
+- 6b1dde3: Named and recursive schemas, such as Zod schemas with an `id`, resolve in OpenAPI documents and tools. In documents, their definitions move to `components.schemas`.
+- 6f5b9b2: `respond()` and `.response()` accept statuses from 200 to 599, so a redirect no longer needs a Fetch `Response`. The client still types only `2xx` responses.
+
 ## 0.7.0
 
 ### Minor Changes

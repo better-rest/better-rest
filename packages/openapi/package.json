@@ -59,7 +59,7 @@
 		"@better-rest/server": "workspace:*"
 	},
 	"peerDependencies": {
-		"typescript": "~7.1.2"
+		"typescript": "^7.1.2"
 	},
 	"peerDependenciesMeta": {
 		"typescript": {

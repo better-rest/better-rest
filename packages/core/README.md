@@ -841,7 +841,7 @@ const document = createOpenApiDocument(router, {
 
 At build time, `generateOpenApiDocument()` can also document responses that
 routes don't define, from the types of their handlers. It's experimental and
-needs TypeScript 7.1.
+needs TypeScript 7.1 or later.
 
 [Inferred responses](https://better-rest.dev/docs/openapi#inferred-responses)
 

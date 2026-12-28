@@ -289,7 +289,7 @@ importers:
         specifier: workspace:*
         version: link:../core
       typescript:
-        specifier: ~7.1.2
+        specifier: ^7.1.2
         version: 7.1.2
     devDependencies:
       '@better-rest/server':

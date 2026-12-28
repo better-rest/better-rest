@@ -55,10 +55,10 @@ body, responses and errors.
 
 `generateOpenApiDocument()` also documents the responses that routes don't define, from
 the TypeScript types of their handlers. It's experimental. It takes the path of the file
-that exports the router, and needs TypeScript 7.1:
+that exports the router, and needs TypeScript 7.1 or later:
 
 ```package-install
-npm i -D typescript@~7.1.2
+npm i -D typescript@^7.1.2
 ```
 
 Run it at build time, where the source files are:

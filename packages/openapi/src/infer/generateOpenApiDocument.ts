@@ -33,9 +33,9 @@ export type GenerateOpenApiDocumentOptions = CreateOpenApiDocumentOptions & {
  * Generates an OpenAPI document from the file that exports the routes, and
  * documents the responses that routes don't define from their TypeScript types.
  *
- * @remarks Experimental. It imports the file and needs TypeScript 7.1, so run it
- * at build time. The path is relative to the working directory and defaults to
- * `"router.ts"`.
+ * @remarks Experimental. It imports the file and needs TypeScript 7.1 or later, so
+ * run it at build time. The path is relative to the working directory and
+ * defaults to `"router.ts"`.
  *
  * @see {@link https://better-rest.dev/docs/openapi#inferred-responses}
  */

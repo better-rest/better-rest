@@ -3,7 +3,7 @@ import { toStandardJsonSchema } from "@valibot/to-json-schema";
 import { scope } from "arktype";
 import * as v from "valibot";
 import { z } from "zod";
-import { route } from "../contract/routeBuilder.ts";
+import { contractRoute } from "../contract/routeBuilder.ts";
 import { sse } from "../contract/sse.ts";
 import type { StandardSchemaV1 } from "../standard-schema/index.ts";
 import { type } from "../standard-schema/type.ts";
@@ -32,7 +32,7 @@ const routesWith = (
 	fields: StandardSchemaV1<{ slug: string }>,
 	body: StandardSchemaV1<object>,
 ) => ({
-	create: route
+	create: contractRoute
 		.post("/:slug")
 		.params(fields)
 		.query(fields)
@@ -40,7 +40,7 @@ const routesWith = (
 		.body(body)
 		.response(body, { headers: fields })
 		.error("TAKEN", { status: 409, data: body, headers: fields }),
-	events: route.get("/events").response(sse(body)),
+	events: contractRoute.get("/events").response(sse(body)),
 });
 
 describe("components", () => {
@@ -103,7 +103,7 @@ describe("components", () => {
 		const user = z.string().meta({ id: "User" });
 		const { components } = createOpenApiDocument(
 			{
-				create: route
+				create: contractRoute
 					.post("/posts")
 					.body(post)
 					.response(z.tuple([post, user])),
@@ -126,8 +126,8 @@ describe("components", () => {
 		const postBy = (author: z.ZodType) =>
 			z.object({ author: author.meta({ id: "User" }) }).meta({ id: "Post" });
 		const { components } = createOpenApiDocument({
-			first: route.get("/first").response(postBy(z.string())),
-			second: route.get("/second").response(postBy(z.number())),
+			first: contractRoute.get("/first").response(postBy(z.string())),
+			second: contractRoute.get("/second").response(postBy(z.number())),
 		});
 		expect(components!.schemas).toMatchObject({
 			Post: { properties: { author: { $ref: "#/components/schemas/User" } } },
@@ -142,8 +142,8 @@ describe("components", () => {
 			.object({ replies: z.lazy(() => z.array(comment)) })
 			.meta({ title: "Comment" });
 		const { paths, components } = createOpenApiDocument({
-			titled: route.get("/titled").response(comment),
-			untitled: route.get("/untitled").response(zodCategory),
+			titled: contractRoute.get("/titled").response(comment),
+			untitled: contractRoute.get("/untitled").response(zodCategory),
 		});
 		expect(Object.keys(components!.schemas!)).toEqual(["Comment", "Schema"]);
 		expect(paths["/untitled"]?.get?.responses[200]?.content).toEqual({
@@ -154,7 +154,7 @@ describe("components", () => {
 	it("keeps references of a schemaConverter to the user's components", () => {
 		const $ref = "#/components/schemas/Post";
 		const { paths } = createOpenApiDocument(
-			{ get: route.get("/").response(type<string>()) },
+			{ get: contractRoute.get("/").response(type<string>()) },
 			{
 				schemaConverter: () => ({ $ref }),
 				components: { schemas: { Post: { type: "string" } } },

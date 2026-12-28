@@ -1,4 +1,4 @@
-import { route } from "../contract/routeBuilder.ts";
+import { contractRoute } from "../contract/routeBuilder.ts";
 import { noBody } from "../contract/noBody.ts";
 import { type } from "../standard-schema/type.ts";
 import { routeError } from "../contract/routeError.ts";
@@ -15,9 +15,9 @@ import type { ExtraHeaders } from "../contract/request.ts";
 
 describe("createClient types", () => {
 	it("allows empty requests and optional or guaranteed segmented headers", () => {
-		const empty = createClient(route.get("/").response(noBody()));
+		const empty = createClient(contractRoute.get("/").response(noBody()));
 		empty();
-		const contract = route
+		const contract = contractRoute
 			.get("/")
 			.headers(type<{ token: string; optional?: string }>())
 			.response(noBody());
@@ -52,11 +52,11 @@ describe("createClient types", () => {
 	});
 
 	it("sends headers the route doesn't define with the defined ones", () => {
-		const get = route
+		const get = contractRoute
 			.get("/")
 			.headers(type<{ authorization: string; "x-tenant"?: string }>())
 			.response(noBody());
-		const client = createClient({ get, health: route.get("/health") });
+		const client = createClient({ get, health: contractRoute.get("/health") });
 		client.get({ headers: { authorization: "token", "x-trace-id": 1 } });
 		client.health({ headers: { "x-trace-id": "trace" } });
 		// @ts-expect-error A defined header is still required.
@@ -69,7 +69,7 @@ describe("createClient types", () => {
 
 	it("uses schema inputs for arguments and schema outputs for results", () => {
 		const contract = {
-			length: route
+			length: contractRoute
 				.body(type((value: string) => Number(value)))
 				.response(type((value: string) => value.length)),
 		};
@@ -91,7 +91,7 @@ describe("createClient types", () => {
 
 	it("narrows response envelopes by their defined status", async () => {
 		const client = createClient(
-			route
+			contractRoute
 				.get()
 				.response(type<{ name: string }>())
 				.response(type<{ id: string }>(), { status: 201 }),
@@ -103,12 +103,12 @@ describe("createClient types", () => {
 	});
 
 	it("infers the type helpers from client route functions like from routes", () => {
-		const get = route
+		const get = contractRoute
 			.get("/:id")
 			.headers(type<{ authorization: string; tenant: string }>())
 			.error(routeError("NOT_FOUND", { status: 404 }))
 			.response(type<{ name: string }>());
-		const events = route.get("/events").response(sse(type<number>()));
+		const events = contractRoute.get("/events").response(sse(type<number>()));
 		const clientHeaders = { authorization: "token" };
 		const client = createClient({ get, events }, { headers: clientHeaders });
 		expectTypeOf<InferClientRequest<typeof client.get>>().toEqualTypeOf<
@@ -136,7 +136,7 @@ describe("createClient types", () => {
 	});
 
 	it("types a custom fetch, whose route has a resolved path", () => {
-		const contract = { get: route.get("/") };
+		const contract = { get: contractRoute.get("/") };
 		createClient(contract, { fetch: globalThis.fetch });
 		createClient(contract, {
 			fetch: (request, init, route) => {

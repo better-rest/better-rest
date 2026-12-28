@@ -1,7 +1,7 @@
 import { type } from "../standard-schema/type.ts";
 import { extractContract } from "./extract.ts";
 import { noBody } from "./noBody.ts";
-import { RouteBuilder, route } from "./routeBuilder.ts";
+import { RouteBuilder, contractRoute } from "./routeBuilder.ts";
 import { routeError } from "./routeError.ts";
 import { sse } from "./sse.ts";
 
@@ -9,7 +9,7 @@ const schema = type<{ name: string }>();
 
 describe("routeBuilder", () => {
 	it("reuses partial routes without sharing later definitions", () => {
-		const base = route.body(schema);
+		const base = contractRoute.body(schema);
 		const first = base.response(schema);
 		const second = base.response(schema, { status: 201 });
 		const statuses = (builder: { "~betterrest": { responses: object } }) =>
@@ -41,7 +41,7 @@ describe("routeBuilder", () => {
 
 	it("defines errors by definition or inline and rejects conflicting codes", () => {
 		const Unauthorized = routeError("UNAUTHORIZED", { status: 401 });
-		const authed = route.error(Unauthorized);
+		const authed = contractRoute.error(Unauthorized);
 		const value = authed.error(Unauthorized).error("INVALID", { data: schema });
 		const { errors } = value["~betterrest"];
 		expect(errors.UNAUTHORIZED.status).toBe(401);
@@ -51,7 +51,7 @@ describe("routeBuilder", () => {
 	});
 
 	it("prepends prefixes in order to method paths and tree-derived paths", () => {
-		const api = route.prefix("/api").prefix("/v1");
+		const api = contractRoute.prefix("/api").prefix("/v1");
 		const contract = extractContract({
 			posts: api.get("/posts"),
 			root: api.get("/"),

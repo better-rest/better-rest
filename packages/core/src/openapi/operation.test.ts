@@ -1,5 +1,5 @@
 import type { Contract } from "../contract/contract.ts";
-import { route } from "../contract/routeBuilder.ts";
+import { contractRoute } from "../contract/routeBuilder.ts";
 import { noBody } from "../contract/noBody.ts";
 import { raw } from "../contract/raw.ts";
 import { sse } from "../contract/sse.ts";
@@ -51,7 +51,7 @@ describe("operation", () => {
 					}
 				: { type: "string" },
 		);
-		const defined = route
+		const defined = contractRoute
 			.get("/")
 			.response(body, { headers, description: "Created" });
 		expect(
@@ -77,7 +77,7 @@ describe("operation", () => {
 	it("documents defined errors grouped by status next to inferred responses", () => {
 		const data = type<{ id: string }>();
 		const headers = type<{ "retry-after": number }>();
-		const defined = route
+		const defined = contractRoute
 			.get("/")
 			.error("NOT_FOUND", { status: 404, data, description: "Missing" })
 			.error("GONE", { status: 404, headers, description: "Deleted" })
@@ -122,7 +122,7 @@ describe("operation", () => {
 	});
 
 	it("documents a raw response as the default response with its description", () => {
-		const legacy = route
+		const legacy = contractRoute
 			.get("/legacy")
 			.response(raw(), { description: "Legacy export" });
 		expect(operationOf(legacy).responses).toEqual({
@@ -143,7 +143,7 @@ describe("operation", () => {
 						},
 					};
 		expect(
-			operationOf(route.get("/").query(first).query(second), {
+			operationOf(contractRoute.get("/").query(first).query(second), {
 				schemaConverter,
 			}).parameters,
 		).toEqual([
@@ -166,7 +166,7 @@ describe("operation", () => {
 			authorization: string;
 		}>();
 		expect(
-			operationOf(route.get("/").headers(headers), {
+			operationOf(contractRoute.get("/").headers(headers), {
 				schemaConverter: () => ({
 					properties: {
 						"x-version": {
@@ -202,7 +202,7 @@ describe("operation", () => {
 			schema === headers
 				? { properties: { "content-type": { const: "text/csv" } } }
 				: { type: "object" };
-		const stacked = route.post("/").body(json).body(json);
+		const stacked = contractRoute.post("/").body(json).body(json);
 		expect(
 			operationOf(stacked, { schemaConverter: converter }).requestBody?.content,
 		).toEqual({
@@ -213,31 +213,36 @@ describe("operation", () => {
 				schema: { allOf: [{ type: "object" }, { type: "object" }] },
 			},
 		});
-		const csv = operationOf(route.post("/").headers(headers).body(json), {
-			schemaConverter: converter,
-		});
+		const csv = operationOf(
+			contractRoute.post("/").headers(headers).body(json),
+			{
+				schemaConverter: converter,
+			},
+		);
 		expect(csv.requestBody?.content).toEqual({
 			"text/csv": { schema: { type: "object" } },
 		});
 		// OpenAPI ignores a `content-type` header parameter.
 		expect(csv.parameters).toBeUndefined();
-		expect(operationOf(route.get("/")).requestBody).toBeUndefined();
+		expect(operationOf(contractRoute.get("/")).requestBody).toBeUndefined();
 	});
 
 	it("documents defined request bodies as required", () => {
 		const body = type<{ name: string }>();
-		expect(operationOf(route.post("/").body(body)).requestBody?.required).toBe(
-			true,
-		);
+		expect(
+			operationOf(contractRoute.post("/").body(body)).requestBody?.required,
+		).toBe(true);
 	});
 
 	it("omits content and descriptions a response doesn't have, and documents each event of a stream", () => {
-		expect(operationOf(route.get("/").response(noBody())).responses).toEqual({
+		expect(
+			operationOf(contractRoute.get("/").response(noBody())).responses,
+		).toEqual({
 			204: {},
 		});
 		expect(
 			operationOf(
-				route
+				contractRoute
 					.get("/")
 					.response(sse(type<string>()), { description: "Updates" }),
 				{ schemaConverter: () => ({ type: "string" }) },
@@ -270,7 +275,7 @@ describe("operation", () => {
 	it.each(["3.0.4", "3.1.2"] as const)(
 		"documents responses and streams with what OpenAPI %s supports",
 		(openapi) => {
-			const events = route
+			const events = contractRoute
 				.get("/")
 				.response(sse(type<string>()))
 				.response(noBody());
@@ -282,7 +287,7 @@ describe("operation", () => {
 	);
 
 	it("defaults the operation id to the key path and passes the operation and path into the hook", () => {
-		const list = route
+		const list = contractRoute
 			.get("/users")
 			.query(type<{ q: string }>())
 			.response(noBody());
@@ -316,11 +321,11 @@ describe("operation", () => {
 			{ name: "slug", in: "path", required: true, schema: { type: "string" } },
 		];
 		const params = type<{ id: string; slug: string }>();
-		expect(operationOf(route.get("/users/:id/posts/:slug")).parameters).toEqual(
-			asStrings,
-		);
 		expect(
-			operationOf(route.get("/users/:id/posts/:slug").params(params), {
+			operationOf(contractRoute.get("/users/:id/posts/:slug")).parameters,
+		).toEqual(asStrings);
+		expect(
+			operationOf(contractRoute.get("/users/:id/posts/:slug").params(params), {
 				schemaConverter: () => ({
 					properties: { id: { type: "integer" }, other: { type: "string" } },
 				}),
@@ -333,7 +338,7 @@ describe("operation", () => {
 
 	it("documents query arrays without brackets when the server receives them without", () => {
 		const tags = { type: "array", items: { type: "string" } };
-		const list = route.get("/").query(
+		const list = contractRoute.get("/").query(
 			withJsonSchema<{ tags?: string[] }>(() => ({
 				type: "object",
 				properties: { tags },
@@ -353,7 +358,7 @@ describe("operation", () => {
 
 	it("documents other query arrays the way the client sends them", () => {
 		const tags = { type: "array", items: { type: "string" } };
-		const list = route.get("/").query(type<{ tags?: string[] }>());
+		const list = contractRoute.get("/").query(type<{ tags?: string[] }>());
 		expect(
 			operationOf(list, {
 				schemaConverter: () => ({ type: "object", properties: { tags } }),
@@ -376,7 +381,7 @@ describe("operation", () => {
 			properties: { q: { type: "string" } },
 			required: ["q"],
 		}));
-		const search = route
+		const search = contractRoute
 			.get("/")
 			.query(withJsonSchema<{ q: string }>(convert))
 			.response(noBody());
@@ -393,7 +398,7 @@ describe("operation", () => {
 	});
 
 	it("documents a schema its library can't convert as an empty schema", () => {
-		const create = route
+		const create = contractRoute
 			.post("/")
 			.body(
 				withJsonSchema<{ title: string }>(() => {

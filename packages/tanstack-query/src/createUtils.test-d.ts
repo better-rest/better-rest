@@ -2,7 +2,7 @@ import {
 	createClient,
 	isRouteError,
 	noBody,
-	route,
+	contractRoute,
 	routeError,
 	type,
 	type InferClientError,
@@ -18,14 +18,14 @@ import {
 import type { ExtraHeaders } from "@better-rest/core/contract";
 import { createTanstackQueryUtils } from "./index.ts";
 
-const get = route
+const get = contractRoute
 	.get("/users/:id")
 	.params(type<{ id: string }>())
 	.response(type<{ name: string }>())
 	.error(
 		routeError("NOT_FOUND", { status: 404, data: type<{ id: string }>() }),
 	);
-const empty = route.get("/health").response(noBody());
+const empty = contractRoute.get("/health").response(noBody());
 type GetResponse = InferClientResponse<typeof get>;
 const queryUtils = createTanstackQueryUtils(
 	createClient({ get, empty }, { origin: "https://example.test" }),
@@ -68,7 +68,7 @@ describe("createTanstackQueryUtils types", () => {
 	});
 
 	it("uses headers the client guarantees in query requests and mutation variables", () => {
-		const secured = route
+		const secured = contractRoute
 			.get("/")
 			.headers(type<{ token: string; optional?: string }>())
 			.response(type<string>());

@@ -1,7 +1,7 @@
 import {
 	noBody,
 	raw,
-	route as contractRoute,
+	contractRoute,
 	routeError,
 	type,
 	type InferClientError,

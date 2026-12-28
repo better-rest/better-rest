@@ -1,4 +1,4 @@
-import { noBody, raw, route, sse, type } from "@better-rest/core";
+import { noBody, raw, contractRoute, sse, type } from "@better-rest/core";
 import type { DefaultContext, ExtendContext } from "./context.ts";
 import { implement } from "./implement.ts";
 import { createApp } from "../app/createApp.ts";
@@ -13,14 +13,14 @@ import type {
 
 const contract = {
 	users: {
-		get: route
+		get: contractRoute
 			.get("/users/:id")
 			.params(type<{ id: string }>())
 			.response(type<{ name: string }>()),
 	},
 };
 
-const transformed = route
+const transformed = contractRoute
 	.get("/users/:id")
 	.params(type((value: { id: string }) => ({ id: Number(value.id) })))
 	.response(type<string>());
@@ -69,7 +69,7 @@ describe("implement types", () => {
 	});
 
 	it("types a tree's errors as the ones all its routes define", () => {
-		const base = route.error("UNAUTHORIZED", { status: 401 });
+		const base = contractRoute.error("UNAUTHORIZED", { status: 401 });
 		const a = base.get("/a");
 		const b = base.get("/b").error("GONE", { status: 410 });
 		implement({ a, nested: { b } }).guard(({ errors }) => {
@@ -112,9 +112,9 @@ describe("implement types", () => {
 
 	it("offers handler() on contract routes with responses", () => {
 		const api = {
-			empty: route.delete("/session").response(noBody()),
-			file: route.get("/file").response(raw()),
-			inferred: route.get("/inferred"),
+			empty: contractRoute.delete("/session").response(noBody()),
+			file: contractRoute.get("/file").response(raw()),
+			inferred: contractRoute.get("/inferred"),
 		};
 		implement(api).routes.empty.handler(() =>
 			respond(undefined, { status: 204 }),
@@ -128,12 +128,12 @@ describe("implement types", () => {
 describe("router types", () => {
 	const text = type<{ id: string }>();
 	const posts = {
-		get: route
+		get: contractRoute
 			.get("/posts/:id")
 			.params(type<{ id: string }>())
 			.response(text)
 			.error("GONE", { status: 410 }),
-		create: route
+		create: contractRoute
 			.post("/posts")
 			.body(type<{ title: string }>())
 			.response(text, { status: 201 })
@@ -141,9 +141,11 @@ describe("router types", () => {
 	};
 	const api = implement({ posts }).$context<Values>();
 	const get = api.routes.posts.get.handler(({ params }) => params);
-	const health = implement(route.get("/health").response(text)).handler(() => ({
-		id: "1",
-	}));
+	const health = implement(contractRoute.get("/health").response(text)).handler(
+		() => ({
+			id: "1",
+		}),
+	);
 
 	it("types handlers from the contract, and keeps finished and extra routes", () => {
 		const router = api.router({
@@ -170,9 +172,9 @@ describe("router types", () => {
 
 	it("types every kind of response", () => {
 		implement({
-			empty: route.delete("/session").response(noBody()),
-			file: route.get("/file").response(raw()),
-			events: route.get("/events").response(sse(text)),
+			empty: contractRoute.delete("/session").response(noBody()),
+			file: contractRoute.get("/file").response(raw()),
+			events: contractRoute.get("/events").response(sse(text)),
 		}).router({
 			empty: () => undefined,
 			file: () => new Response("file"),
@@ -194,8 +196,10 @@ describe("router types", () => {
 		api.router({ posts });
 		// @ts-expect-error A route that isn't in the contract needs a method and path.
 		api.router({ posts: { get, create }, health: () => "ok" });
-		// @ts-expect-error A contract route defines its responses.
-		implement({ inferred: route.get("/") }).router({ inferred: () => "ok" });
+		implement({ inferred: contractRoute.get("/") }).router({
+			// @ts-expect-error A contract route defines its responses.
+			inferred: () => "ok",
+		});
 	});
 
 	it("allows any key in a contract", () => {

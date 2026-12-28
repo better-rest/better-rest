@@ -1,4 +1,4 @@
-import { route } from "../contract/routeBuilder.ts";
+import { contractRoute } from "../contract/routeBuilder.ts";
 import { type } from "../standard-schema/type.ts";
 import { createClient } from "./createClient.ts";
 import type { FetchLike } from "./request.ts";
@@ -8,7 +8,9 @@ describe("createClient", () => {
 		const fetch = vi.fn(async (_request: Request) => Response.json("Ada"));
 		const contract = {
 			users: {
-				find: route.body(type<{ id: number }>()).response(type<string>()),
+				find: contractRoute
+					.body(type<{ id: number }>())
+					.response(type<string>()),
 			},
 		};
 		const client = createClient(contract, {
@@ -29,7 +31,9 @@ describe("createClient", () => {
 
 	it("sends requests under the origin and mount path, and needs an origin outside browsers", async () => {
 		const fetch = vi.fn(async (_request: Request) => Response.json("Ada"));
-		const contract = { users: route.get("/users").response(type<string>()) };
+		const contract = {
+			users: contractRoute.get("/users").response(type<string>()),
+		};
 		await createClient(contract, {
 			origin: "https://example.test/",
 			mountPath: "/api/",
@@ -46,7 +50,7 @@ describe("createClient", () => {
 
 	it("rejects path params that would reach another route", async () => {
 		const contract = {
-			get: route.get("/posts/:id").response(type<string>()),
+			get: contractRoute.get("/posts/:id").response(type<string>()),
 		};
 		const client = createClient(contract, {
 			origin: "http://localhost",
@@ -75,7 +79,7 @@ describe("createClient", () => {
 		};
 		const contract = {
 			users: {
-				rename: route.body(type<string>()).response(type<string>()),
+				rename: contractRoute.body(type<string>()).response(type<string>()),
 			},
 		};
 		const client = createClient(contract, {

@@ -766,12 +766,12 @@ server implements it, and the client imports it directly.
 
 ```ts
 // contract.ts
-import { route } from "@better-rest/core";
+import { contractRoute } from "@better-rest/core";
 import * as z from "zod";
 
 export const contract = {
 	posts: {
-		get: route
+		get: contractRoute
 			.get("/posts/:id")
 			.response(
 				z.object({ id: z.string(), title: z.string(), body: z.string() }),

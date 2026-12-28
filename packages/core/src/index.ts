@@ -25,7 +25,7 @@ export type {
 	RouteDefinition,
 } from "./contract/index.ts";
 export { contractFromJson, extractContract } from "./contract/extract.ts";
-export { route } from "./contract/routeBuilder.ts";
+export { contractRoute } from "./contract/routeBuilder.ts";
 export {
 	isRouteError,
 	RouteError,

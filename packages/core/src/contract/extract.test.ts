@@ -1,20 +1,20 @@
 import { createClient } from "../client/createClient.ts";
 import { type } from "../standard-schema/type.ts";
 import { contractFromJson, extractContract } from "./extract.ts";
-import { route } from "./routeBuilder.ts";
+import { contractRoute } from "./routeBuilder.ts";
 
 const user = type<{ name: string }>();
 
 const routes = {
 	users: {
-		get: route
+		get: contractRoute
 			.$meta<{ auth: "required" }>()
 			.get("/users/:id")
 			.params(type<{ id: string }>())
 			.meta({ auth: "required" })
 			.response(user)
 			.error("USER_NOT_FOUND", { status: 404, data: type<{ id: string }>() }),
-		create: route
+		create: contractRoute
 			.body(user)
 			.openAPI({ summary: "Create user" })
 			.response(user, { status: 201 }),
@@ -44,7 +44,7 @@ describe("extractContract", () => {
 	it("leaves out handlers and survives JSON serialization", () => {
 		const withHandler = {
 			"~betterrest": {
-				...route.get("/health")["~betterrest"],
+				...contractRoute.get("/health")["~betterrest"],
 				handler: () => "ok",
 			},
 		};

@@ -413,5 +413,5 @@ export class RouteBuilder<
  * @see {@link https://better-rest.dev/docs/contract-first}
  * @see {@link https://better-rest.dev/docs/route-builder}
  */
-export const route: BuilderFor<RouteBuilderKind, RootBuilderState> =
+export const contractRoute: BuilderFor<RouteBuilderKind, RootBuilderState> =
 	new RouteBuilder();

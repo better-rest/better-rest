@@ -1,4 +1,4 @@
-import { route } from "../contract/routeBuilder.ts";
+import { contractRoute } from "../contract/routeBuilder.ts";
 import { noBody } from "../contract/noBody.ts";
 import { type RouteError, routeError } from "../contract/routeError.ts";
 import { type } from "../standard-schema/type.ts";
@@ -14,7 +14,7 @@ import type {
 
 describe("client response inference", () => {
 	it("types raw responses loosely and keeps defined errors", () => {
-		const legacy = route
+		const legacy = contractRoute
 			.get("/legacy")
 			.error("NOT_FOUND", { status: 404 })
 			.response(raw());
@@ -30,7 +30,7 @@ describe("client response inference", () => {
 	});
 
 	it("uses transformed schema outputs in response unions", () => {
-		const value = route
+		const value = contractRoute
 			.get("/")
 			.response(
 				type((input: string | { value: number }) => input),
@@ -58,7 +58,7 @@ describe("client response inference", () => {
 	});
 
 	it("uses transformed schema outputs for streams", () => {
-		const stream = route
+		const stream = contractRoute
 			.get("/")
 			.response(sse(type((input: string) => Number(input))));
 		expectTypeOf<InferClientResponse<typeof stream>["body"]>().toEqualTypeOf<
@@ -77,7 +77,7 @@ describe("client response inference", () => {
 			publish(): void;
 			replies: Comment[];
 		};
-		const value = route
+		const value = contractRoute
 			.get("/")
 			.error("GONE", { status: 410, data: type<{ at: Date }>() })
 			.response(type<Comment>())
@@ -106,7 +106,7 @@ describe("client response inference", () => {
 	});
 
 	it("types headers as the strings received", () => {
-		const value = route.get("/").response(type<string>(), {
+		const value = contractRoute.get("/").response(type<string>(), {
 			headers: type<{
 				"x-count": number;
 				"x-kind": "a" | "b";
@@ -132,7 +132,7 @@ describe("client response inference", () => {
 				retry: Number(input.retry),
 			})),
 		});
-		const value = route
+		const value = contractRoute
 			.get("/")
 			.error(NotFound)
 			.error("CONFLICT", { status: 409 });
@@ -147,7 +147,7 @@ describe("client response inference", () => {
 		expectTypeOf<InferClientError<typeof value>>().toEqualTypeOf<
 			Defined | Error
 		>();
-		const plain = route.get("/");
+		const plain = contractRoute.get("/");
 		expectTypeOf<InferClientError<typeof plain>>().toEqualTypeOf<Error>();
 		const tree = { users: { value, plain } };
 		expectTypeOf<InferClientErrors<typeof tree>>().toEqualTypeOf<{
@@ -159,11 +159,11 @@ describe("client response inference", () => {
 	});
 
 	it("unwraps stream event data", () => {
-		const response = route
+		const response = contractRoute
 			.get("/")
 			.response(sse(type<{ value: number }>()))
 			.response(type<{ message: string }>(), { status: 201 });
-		const plain = route.response(type<string>());
+		const plain = contractRoute.response(type<string>());
 		expectTypeOf<InferClientStreamData<typeof response>>().toEqualTypeOf<{
 			value: number;
 		}>();

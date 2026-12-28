@@ -1,11 +1,11 @@
-import { route, type } from "@better-rest/core";
+import { contractRoute, type } from "@better-rest/core";
 import { implement } from "./implement.ts";
 import { call } from "../pipeline/call.ts";
 import { respond } from "../pipeline/respond.ts";
 
 const contract = {
 	users: {
-		get: route
+		get: contractRoute
 			.get("/users/:id")
 			.params(type<{ id: string }>())
 			.response(type<{ name: string }>()),
@@ -39,7 +39,7 @@ describe("implement", () => {
 	});
 
 	it("completes a router from handlers, finished routes and extra routes", async () => {
-		const greeting = route.get("/greeting").response(type<string>());
+		const greeting = contractRoute.get("/greeting").response(type<string>());
 		const group = implement({ greeting })
 			.guard(() => ({ context: { name: "Grace" } }))
 			.router({ greeting: ({ context }) => context.name });

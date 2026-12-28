@@ -843,7 +843,8 @@ const router = {
 	},
 };
 
-const tools = createToolsFromRoutes(router);
+// Errors aren't logged by default.
+const tools = createToolsFromRoutes(router, { onError: console.error });
 
 const mcp = createMcpHandler(() => {
 	const server = new McpServer({ name: "blog", version: "1.0.0" });

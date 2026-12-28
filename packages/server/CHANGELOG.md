@@ -1,5 +1,50 @@
 # @better-rest/server
 
+## 0.8.0
+
+### Minor Changes
+
+- d06ed14: Replaced interceptors with app middleware, and added `.guard()`.
+
+- `createApp({ middleware })` takes app middleware, defined with `defineAppMiddleware()`. It runs around every request, also when no route matches. `next()` can be called once and always returns a response, which is an error response when something failed, so its order no longer decides whether it sees an error. The response's `error` is the `RouteError` it was made from, such as to report it or to send another. The same middleware works on Fetch runtimes and Node.
+- `.defineGuard()` and `.defineMiddleware()` on a builder define a guard or middleware to add to several routes, typed by what the builder declares. They replace `.middleware()`. A route must now declare the context that it reads, which was added to the initial context before.
+- `.guard()` adds a check that runs before the request's input is read, wherever the schemas are defined. It throws to reject, and can return `{ context }` to add values.
+- Guards, middleware and handlers receive a `request` with the method, URL and headers as they were sent. `call()` and tools take one, or only a part of it, such as its headers.
+- Removed `interceptor()`, the `onError()` interceptor, `errorResponse()`, `writeErrorResponse()` and the `interceptors` option.
+- Removed `.static()`. Use `.handler()`, or on Bun, add a `Response` next to `app.routes`.
+- d06ed14: Removed `createRouteHandlers()` and `createCatchAllHandler()`. `createApp()` is the only way to serve routes.
+
+- Serve `app.fetch` under a path of its own in a framework that uses Fetch. In one that uses Node's request and response, call the app from `@better-rest/server/node` with them. A request that matches no route gets `ROUTE_NOT_FOUND`.
+- Arguments after the request, or after the response on Node, are passed to the `context` function.
+- On Node, a body that the framework already parsed, such as with `express.json()`, is read from `request.body`.
+- c8d2aa4: Added `router()` to `implement()`, which completes a contract with a handler for each of its routes. A missing route is a type error.
+
+```ts
+export const router = implement(contract).router({
+	posts: { get: ({ params }) => findPost(params.id) },
+});
+```
+
+- The routes of an implemented contract moved to `routes`: `implement(contract).posts.get` is now `implement(contract).routes.posts.get`. A contract can now use any key, including `use`, `guard` and `$context`.
+- `implement()` takes a contract, not one of its routes. Instead of `implement(contract.posts.get)`, use `implement(contract).routes.posts.get`.
+- b9c5b8a: `mergeTools()` returns `searchTools`, `callReadTool` and `callWriteTool` instead of `findRoutes` and `callRoute`, so a host can run reads without asking the user. The call tools take `name` and `arguments`. A search that matches nothing lists every tool, and the new `search` option replaces it.
+- 972816a: `createOpenApiDocument()` and its types moved from `@better-rest/core` and `@better-rest/server` to `@better-rest/openapi`.
+
+### Patch Changes
+
+- 6b1dde3: Await any thenable, not only instances of `Promise`.
+- 6b1dde3: On Bun, a stream whose cleanup fails after the client disconnected no longer causes an unhandled rejection.
+- d06ed14: Guards and middleware that `implement()` adds to a whole contract tree can throw `errors` that every route in it defines. They were typed as `unknown` before.
+- 9186b5e: Invalid values, such as a malformed route path, throw a `TypeError`, and statuses outside their range a `RangeError`, instead of a plain `Error`.
+- c9d5fcd: Errors thrown by synchronous handlers are sent faster in routes without middleware.
+- bacb406: General performance improvements.
+- d06ed14: Guards and middleware read `route.meta` typed by the shape from `$meta()`, not as the exact values set before it, since a later `.meta()` can replace them. The handler still sees the exact values.
+- 6b1dde3: Named and recursive schemas, such as Zod schemas with an `id`, resolve in OpenAPI documents and tools. In documents, their definitions move to `components.schemas`.
+- 6f5b9b2: `respond()` and `.response()` accept statuses from 200 to 599, so a redirect no longer needs a Fetch `Response`. The client still types only `2xx` responses.
+- 6b1dde3: A handler that returns `respond()` with the same body but different options, such as `respond(post, { status: 201 })` or `respond(post)`, keeps every status in the inferred response type. Only one was kept before.
+- 972816a: The client gets the type of the body when a handler picks the status of one `respond()`, such as `respond(post, { status: isNew ? 201 : 200 })`.
+- 6b1dde3: An inferred response header that only some responses of a status send is typed as possibly `undefined` instead of always present.
+
 ## 0.7.0
 
 ### Minor Changes

@@ -144,6 +144,24 @@ describe("generateOpenApiDocument", () => {
 			);
 		});
 
+		it("documents a file that can be missing as a file", async () => {
+			const onWarning = vi.fn();
+			const document = await generateFrom(
+				`declare const cover: Blob | null;
+				declare const report: Buffer | undefined;
+				export const router = {
+					cover: route.get("/cover").handler(() => cover),
+					report: route.get("/report").handler(() => report),
+				};`,
+				{ onWarning },
+			);
+			for (const path of ["/cover", "/report"]) {
+				const response = document.paths[path]?.get?.responses[200];
+				expect(response?.content).toEqual({ "*/*": { schema: {} } });
+			}
+			expect(onWarning).not.toHaveBeenCalled();
+		});
+
 		it("rejects imports that TypeScript can't resolve", async () => {
 			await expect(
 				generateFrom(

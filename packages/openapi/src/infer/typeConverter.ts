@@ -63,8 +63,13 @@ type PropertyShape = { optional: boolean; type: Type };
 // The property that marks a string as a date in JSON.
 export const dateMark = "__betterRestDate";
 
-// Generic types that contain ever larger versions of themselves have no end.
-const maxDepth = 30;
+// How many types can be nested in each other, since generic types that contain
+// ever larger versions of themselves, such as `Grow<T> = { next?: Grow<T[]> }`,
+// have no end. The value is a choice, not a limit of TypeScript. A model linked by
+// `Model[] | null` takes three levels, the union, the array and the object, so a
+// chain of about 33 different models fits. Recursive types don't count towards it,
+// since they become references. Deeper types are documented as `{}`, with a warning.
+const maxDepth = 100;
 
 export const membersOf = async (type: Type): Promise<readonly Type[]> => {
 	if (!type.isUnionType()) return [type];

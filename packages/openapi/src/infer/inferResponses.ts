@@ -65,6 +65,18 @@ const binaryTypes: Record<string, string | undefined> = {
 	AsyncIterable: "application/octet-stream",
 };
 
+// Also when it can be missing, such as `Blob | null`.
+const isBinary = async (body: Type) => {
+	const members = (body.isUnionType() ? await body.getTypes() : [body]).filter(
+		({ flags }) => (flags & (TypeFlags.Null | TypeFlags.Undefined)) === 0,
+	);
+	const symbols = await Promise.all(members.map((type) => type.getSymbol()));
+	return (
+		symbols.length > 0 &&
+		symbols.every((symbol) => symbol && symbol.name in binaryTypes)
+	);
+};
+
 const createResponseReader = (
 	checker: Checker,
 	converter: TypeConverter,
@@ -126,8 +138,9 @@ const createResponseReader = (
 				});
 			}
 		}
-		if (symbolName !== undefined && symbolName in binaryTypes) {
-			const mediaType = binaryTypes[symbolName];
+		if (await isBinary(body)) {
+			const mediaType =
+				symbolName === undefined ? undefined : binaryTypes[symbolName];
 			headers.properties["content-type"] ??= mediaType
 				? { type: "string", enum: [mediaType] }
 				: { type: "string" };

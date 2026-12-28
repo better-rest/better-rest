@@ -66,11 +66,14 @@ export const loadBenchmarks = () =>
 			typecheck: typecheck.body.tables,
 			bundle: bundle.body.tables,
 		}),
-		(error: unknown) => {
-			throw new Error(
-				"Reading the benchmark tables from better-rest/benchmarks/results/*.json on GitHub failed.",
-				{ cause: error },
-			);
+		(cause: unknown) => {
+			const message =
+				"Reading the benchmark tables from better-rest/benchmarks/results/*.json on GitHub failed.";
+			// These requests fail now and then in CI, which only checks the docs. The
+			// build that is deployed still fails.
+			if (!process.env.GITHUB_ACTIONS) throw new Error(message, { cause });
+			console.warn(message, cause);
+			return { http: [], typecheck: [], bundle: [] };
 		},
 	));
 

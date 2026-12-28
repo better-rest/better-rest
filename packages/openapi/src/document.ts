@@ -81,6 +81,16 @@ export type CreateOpenApiDocumentOptions = Partial<
 	transformOperation?: (context: OperationTransformContext) => OpenApiOperation;
 };
 
+const defaultVersion = "3.2.1";
+
+export type JsonSchemaTarget = "draft-2020-12" | "openapi-3.0";
+
+// OpenAPI 3.1 and later use JSON Schema 2020-12.
+export const jsonSchemaTargetOf = ({
+	openapi = defaultVersion,
+}: CreateOpenApiDocumentOptions): JsonSchemaTarget =>
+	openapi.startsWith("3.0.") ? "openapi-3.0" : "draft-2020-12";
+
 export type InferredResponse = {
 	body?: JsonSchema;
 	sse?: JsonSchema;
@@ -129,7 +139,7 @@ export const createDocument = (
 	inferredResponses?: InferredResponses,
 ): OpenApiDocument => {
 	const {
-		openapi = "3.2.1",
+		openapi = defaultVersion,
 		info,
 		schemaConverter,
 		transformOperation,
@@ -142,10 +152,9 @@ export const createDocument = (
 		paths: {},
 	};
 
-	// OpenAPI 3.1 and later use JSON Schema 2020-12.
 	const convertSchema = withStandardJsonSchema(
 		schemaConverter,
-		openapi.startsWith("3.0") ? "openapi-3.0" : "draft-2020-12",
+		jsonSchemaTargetOf(options),
 	);
 	const inferred = createInferredSchemas(inferredResponses);
 	const schemas = createDocumentSchemas(

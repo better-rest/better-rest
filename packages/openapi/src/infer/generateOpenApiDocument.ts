@@ -8,6 +8,7 @@ import { isObject } from "@better-rest/core/standard-schema";
 import {
 	createDocument,
 	hasUndefinedResponse,
+	jsonSchemaTargetOf,
 	type CreateOpenApiDocumentOptions,
 	type OpenApiDocument,
 } from "../document.ts";
@@ -63,9 +64,7 @@ export async function generateOpenApiDocument(
 		routePaths: [...contractRouteEntries(contract)]
 			.filter(({ route }) => hasUndefinedResponse(route))
 			.map(({ path }) => path),
-		target: documentOptions.openapi?.startsWith("3.0")
-			? "openapi-3.0"
-			: "draft-2020-12",
+		target: jsonSchemaTargetOf(documentOptions),
 		onWarning,
 	});
 	return createDocument(contract, documentOptions, inferredResponses);

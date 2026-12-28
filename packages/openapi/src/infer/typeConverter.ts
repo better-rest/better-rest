@@ -1,6 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { JsonSchema } from "@better-rest/core/standard-schema";
+import type { JsonSchemaTarget } from "../document.ts";
 import {
 	ElementFlags,
 	SymbolFlags,
@@ -21,8 +22,6 @@ import {
 	isInterfaceDeclaration,
 	isTypeAliasDeclaration,
 } from "typescript/ast/is";
-
-export type JsonSchemaTarget = "draft-2020-12" | "openapi-3.0";
 
 type ObjectSchema = {
 	type: "object";
@@ -80,16 +79,6 @@ export const coreFile = fileURLToPath(
 	import.meta.resolve("@better-rest/core"),
 ).replaceAll("\\", "/");
 
-// The directory of better-rest's own types, when it isn't in `node_modules`.
-const corePath = path.posix.dirname(coreFile);
-
-const isFromLibrary = ({ declarations }: Symbol) =>
-	declarations.some(
-		({ path }) =>
-			/\/node_modules\/|\/lib\.[^/]*d\.ts$/.test(path) ||
-			path.startsWith(corePath),
-	);
-
 const isNamedDeclaration = (node: Node): node is NamedDeclaration =>
 	isTypeAliasDeclaration(node) ||
 	isInterfaceDeclaration(node) ||
@@ -109,7 +98,10 @@ export const createTypeConverter = (
 	target: JsonSchemaTarget,
 	onWarning: (message: string) => void,
 ): TypeConverter => {
-	const { checker } = project;
+	const { checker, program } = project;
+	// The directory of better-rest's own types, when it isn't in `node_modules`.
+	// Declarations have lowercase paths where the file system ignores case.
+	const corePath = program.getCanonicalFileName(path.posix.dirname(coreFile));
 	const isOpenApi30 = target === "openapi-3.0";
 	const nullSchema: JsonSchema = isOpenApi30
 		? { nullable: true, enum: [null] }
@@ -119,6 +111,13 @@ export const createTypeConverter = (
 	// Unnamed types that are being converted. One that contains itself gets a
 	// definition.
 	const converting: number[] = [];
+
+	const isFromLibrary = ({ declarations }: Symbol) =>
+		declarations.some(
+			({ path }) =>
+				/\/node_modules\/|\/lib\.[^/]*d\.ts$/.test(path) ||
+				path.startsWith(corePath),
+		);
 
 	const reference = (key: string) => ({
 		$ref: `#/$defs/${key.replaceAll("~", "~0").replaceAll("/", "~1")}`,

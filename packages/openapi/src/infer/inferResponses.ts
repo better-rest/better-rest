@@ -9,13 +9,16 @@ import {
 	type Type,
 } from "typescript/async";
 import type { JsonSchema } from "@better-rest/core/standard-schema";
-import type { InferredResponse, InferredResponses } from "../document.ts";
+import type {
+	InferredResponse,
+	InferredResponses,
+	JsonSchemaTarget,
+} from "../document.ts";
 import {
 	coreFile,
 	createTypeConverter,
 	dateMark,
 	membersOf,
-	type JsonSchemaTarget,
 	type TypeConverter,
 } from "./typeConverter.ts";
 

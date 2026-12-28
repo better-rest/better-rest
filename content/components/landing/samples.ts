@@ -24,8 +24,9 @@ export const heroClient = `const response = await client.posts.get({
 
 const title = response.body.title; // string`;
 
-export const routes = `// POST /posts/create, JSON body, 200 result.
+export const routes = `// POST /posts, JSON body, 200 result.
 const create = route
+	.post("/posts")
 	.body(z.object({ title: z.string(), body: z.string() }))
 	.handler(({ body: { title, body } }) => createPost(title, body));
 
@@ -34,7 +35,7 @@ const get = route
 	.get("/posts/:id")
 	.params(z.object({ id: z.string() }))
 	.error("POST_NOT_FOUND", { status: 404 })
-	.handler(({ params, errors }) => {
+	.handler(({ params, errors, respond }) => {
 		const post = findPost(params.id);
 		if (!post) throw errors.POST_NOT_FOUND();
 		return respond(post, { headers: { "x-powered-by": "better-rest" } });
@@ -97,12 +98,11 @@ console.log(response.body.titel); // [!code error]
 // Property 'titel' does not exist. Did you mean 'title'?`;
 
 export const sharedLogic = `const authenticated = route
-	.$context<{ headers: Headers }>()
 	.error("UNAUTHORIZED", { status: 401 })
-	.use(({ context, errors, next }) => {
-		const user = context.headers.get("authorization");
+	.guard(({ request, errors }) => {
+		const user = request.headers.get("authorization");
 		if (!user) throw errors.UNAUTHORIZED();
-		return next({ context: { user } });
+		return { context: { user } };
 	});
 
 const me = authenticated

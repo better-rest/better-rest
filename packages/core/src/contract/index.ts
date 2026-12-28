@@ -1,8 +1,10 @@
 export type {
 	AbsolutePath,
+	CalledRoute,
 	DefaultMeta,
 	HttpMethod,
 	OpenApiRouteOptions,
+	ResolvedRoute,
 	RouteDefinition,
 } from "./routeDefinition.ts";
 export type { Contract } from "./contract.ts";
@@ -41,7 +43,6 @@ export {
 export {
 	getPathParamNames,
 	getPathParamSegmentName,
-	isPathParamSegment,
 	joinPrefix,
 	mountPrefix,
 	type PathParamNames,

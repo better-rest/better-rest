@@ -22,10 +22,7 @@ defining a response.
   error, which is what `try`/`catch` and TanStack Query's `data` and `error`
   expect.
 - Every error has the same JSON format by default, so the client can recognize
-  any error by its `code`, even one the route doesn't define. An interceptor can
-  [change the format](/docs/server/interceptors#error-format), such as to Problem
-  Details. The client needs only the `code`, `message` and `data` fields, so an
-  API can follow another standard and keep its typed errors.
+  any error by its `code`, even one the route doesn't define.
 - TypeScript doesn't track what a function throws, so a route defines the errors
   that callers handle with `.error()`. This is the cost of throwing.
 

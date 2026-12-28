@@ -5,7 +5,7 @@ sidebar:
   icon: rocket
 ---
 
-This guide builds two routes with Bun and Zod. The same code runs on Deno and
+This guide builds two routes with Bun and Zod. The server also runs on Deno and
 Cloudflare Workers. On Node, import `createApp` from `@better-rest/server/node`.
 
 ```package-install
@@ -23,8 +23,9 @@ import * as z from "zod";
 type Post = { id: string; title: string; body: string };
 const posts = new Map<string, Post>();
 
-// POST /posts/create
+// POST /posts
 const create = route
+	.post("/posts")
 	.body(z.object({ title: z.string().min(1), body: z.string() }))
 	.handler(({ body: { title, body } }) => {
 		const post: Post = { id: crypto.randomUUID(), title, body };
@@ -62,7 +63,7 @@ import { router } from "./router.ts";
 export default createApp(router);
 ```
 
-Run `bun server.ts` to serve it on port 3000.
+Run `bun server.ts` to serve it on port 3000, or `deno serve --port 3000 server.ts`.
 
 ## Call Them
 
@@ -107,7 +108,7 @@ Vite and other bundlers run the macro with
 
 ## Next Steps
 
-- [Route Builder](/docs/route-builder): statuses, headers, raw and static
+- [Route Builder](/docs/route-builder): statuses, headers and raw
   responses.
 - [Middleware and Context](/docs/middleware-and-context): authentication and shared logic.
 - [TanStack Query](/docs/client/tanstack-query): query and mutation options.

@@ -30,16 +30,26 @@ it("rejects a missing post", async () => {
 });
 ```
 
+Pass what the app would provide: the initial `context`, such as a test database, and
+the headers that a guard reads:
+
+```ts
+const { body } = await call(router.posts.create, {
+	body: { title: "Hello", body: "First post" },
+	context: { db: testDb },
+	request: { headers: new Headers({ authorization: "Bearer test-token" }) },
+});
+```
+
 - A route's logic can stay in its handler, since the route can be tested on
   its own.
 - The result is the handler's validated output, not encoded, so a `Date`
   stays a `Date`.
-- The app's interceptors don't run.
 
 ## Test the App
 
 A [client](/docs/client/fetch-client#custom-fetch) whose `fetch` is the app's
-runs the whole app, including interceptors and encoding, so a result is what
+runs the whole app, including encoding, so a result is what
 the browser receives:
 
 ```ts app.test.ts

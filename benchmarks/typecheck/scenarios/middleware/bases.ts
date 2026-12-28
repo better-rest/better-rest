@@ -23,7 +23,7 @@ export const requireRole = route
 	.$meta<{ access: "public" | "signed-in" | "posts:write" }>()
 	.$context<{ user: User }>()
 	.error(Forbidden)
-	.middleware(({ route, context, errors, next }) => {
+	.defineMiddleware(({ route, context, errors, next }) => {
 		if (
 			route.meta?.access === "posts:write" &&
 			!context.user.roles.includes("writer")

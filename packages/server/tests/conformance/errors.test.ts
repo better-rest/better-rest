@@ -49,6 +49,22 @@ describe.each(runtimes)("$name error conformance", ({ serve }) => {
 		});
 	});
 
+	it("sends HEAD errors without a body", async () => {
+		const fail = route.get("/fail").handler((): string => {
+			throw new Error("handler failed");
+		});
+		await serve({ fail }, {}, async (url) => {
+			for (const [path, status] of [
+				["/fail", 500],
+				["/missing", 404],
+			] as const) {
+				const response = await fetch(`${url}${path}`, { method: "HEAD" });
+				expect(response.status).toBe(status);
+				expect(await response.text()).toBe("");
+			}
+		});
+	});
+
 	it("sends errors the runtime can't send as internal server errors", async () => {
 		const fail = (options: RouteErrorOptions) => (): string => {
 			throw new RouteError("FAILED", options);

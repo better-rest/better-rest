@@ -64,16 +64,15 @@ request.
 
 I accept a convention when spelling it out wouldn't make a route clearer:
 
-- **Defaults.** A returned value is JSON with status `200`, and a route without a
-  method or path is a `POST` to [its place in the route
-  tree](/docs/route-builder#defaults). Repeating that on every route is plumbing.
+- **Defaults.** A returned value is JSON with status `200`. Repeating that on every
+  route is plumbing.
 - **Streams.** What a generator yields is sent as
   [Server-Sent Events](/docs/server-sent-events), with each value as JSON. The
   format is the standard one, so anything that reads Server-Sent Events can read
   it.
 - **Errors.** Their body is `{ code, message, data }` by default, which a route's
-  definition doesn't show. It's a small format to learn, it's the same everywhere,
-  and an interceptor can [replace it](/docs/server/interceptors#error-format).
+  definition doesn't show. It's a small format to learn, and it's the same
+  everywhere.
 
 ## What It Costs
 

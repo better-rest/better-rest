@@ -2,8 +2,7 @@ import { noBody, routeError, sse, type } from "@better-rest/core";
 import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import { route } from "../builder/routeBuilder.ts";
 import type { RuntimeImplementationTree } from "../routing/match.ts";
-import { createRouteHandlers } from "../fetch/createRouteHandlers.ts";
-import { createApp, type CreateAppOptions } from "../fetch/createApp.ts";
+import { createApp, type CreateAppOptions } from "../app/createApp.ts";
 import { respond } from "./respond.ts";
 import { sseEvent } from "./sse.ts";
 
@@ -40,6 +39,55 @@ describe("route pipeline", () => {
 			context: { count: 0 },
 		});
 		expect(await response.json()).toEqual({ count: 2, step: "outer" });
+	});
+
+	it("runs guards before validation, wherever the schemas are, and adds what they return to the context", async () => {
+		const calls: string[] = [];
+		const implementation = route
+			.get("/")
+			.query(
+				type((value: { page: string }) => {
+					calls.push("validate");
+					return value;
+				}),
+			)
+			.guard(async (rest) => {
+				calls.push("first");
+				expect(rest).not.toHaveProperty("query");
+				return { context: { user: "Ada" } };
+			})
+			.guard(({ context }) => {
+				calls.push(`second ${context.user}`);
+			})
+			.use(({ context, query, next }) => {
+				calls.push(`use ${context.user} ${query.page}`);
+				return next();
+			})
+			.handler(({ context }) => context.user);
+		const response = await createApp({ route: implementation }).fetch(
+			new Request("http://localhost/?page=1"),
+		);
+		expect(await response.json()).toBe("Ada");
+		expect(calls).toEqual(["first", "second Ada", "validate", "use Ada 1"]);
+	});
+
+	it("rejects in a guard without reading the body", async () => {
+		const implementation = route
+			.post("/")
+			.body(rejected)
+			.error("UNAUTHORIZED", { status: 401 })
+			.guard(({ errors }) => {
+				throw errors.UNAUTHORIZED();
+			})
+			.handler(() => "ok");
+		const request = new Request("http://localhost/", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: "{}",
+		});
+		const response = await createApp({ route: implementation }).fetch(request);
+		expect(response.status).toBe(401);
+		expect(request.bodyUsed).toBe(false);
 	});
 
 	it("collects query arrays with or without brackets when the schema's JSON Schema has them", async () => {
@@ -420,12 +468,10 @@ describe("route pipeline", () => {
 	it.each([199, 300])(
 		"rejects the inferred status %s outside 2xx",
 		async (status) => {
-			const [compiled] = createRouteHandlers({
-				route: route.get("/").handler(() => respond(undefined, { status })),
-			});
-			await expect(
-				compiled!.handle(new Request("http://localhost/")),
-			).rejects.toThrow();
+			const response = await send(
+				route.get("/").handler(() => respond(undefined, { status })),
+			);
+			expect(response.status).toBe(500);
 		},
 	);
 
@@ -444,17 +490,5 @@ describe("route pipeline", () => {
 		);
 		expect(await problem.json()).toEqual({ title: "Missing" });
 		expect((await sendAs("text/csv")).status).toBe(500);
-	});
-
-	it("rejects with ordinary handler errors", async () => {
-		const error = new Error("handler failed");
-		const [compiled] = createRouteHandlers({
-			route: route.get("/").handler((): string => {
-				throw error;
-			}),
-		});
-		await expect(
-			compiled!.handle(new Request("http://localhost/")),
-		).rejects.toBe(error);
 	});
 });

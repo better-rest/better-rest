@@ -1,6 +1,5 @@
 import { createApp, respond, route, sseEvent, type } from "@better-rest/server";
 import * as z from "zod";
-import { fetchStacks, stackName } from "./interceptors.ts";
 
 const post = z.object({
 	id: z.number(),
@@ -17,13 +16,20 @@ const posts = new Map<string, z.infer<typeof post>>();
 
 export const routes = {
 	ready: route.get("/ready").handler(() => ({ ok: true })),
+	auth: route
+		.guard(({ request }) => {
+			const token = request.headers.get("authorization");
+			return { context: { token } };
+		})
+		.get("/auth")
+		.handler(({ context }) => ({ token: context.token })),
 	stream: route.get("/stream").handler(async function* () {
 		for (let id = 1; id <= 3; id++)
 			yield { id, title: `Post ${id}`, body: "Hello" };
 	}),
 	text: route
 		.get("/")
-		.static(
+		.handler(() =>
 			respond("Hello, World!", { headers: { "content-type": "text/plain" } }),
 		),
 	query: route
@@ -42,6 +48,11 @@ export const routes = {
 		.use(({ next }) => next())
 		.use(({ next }) => next({ context: { user } }))
 		.get("/middleware")
+		.handler(({ context }) => context.user),
+	guards: route
+		.guard(() => {})
+		.guard(() => ({ context: { user } }))
+		.get("/guards")
 		.handler(({ context }) => context.user),
 	validated: route
 		.put("/posts/:id")
@@ -133,9 +144,9 @@ export const contextRoutes = {
 export const context = () => ({ user });
 export const servesContext = process.env.BENCH_CONTEXT === "1";
 
-const interceptors = fetchStacks[stackName];
-if (!interceptors) throw new Error(`Unknown BENCH_STACK ${stackName}.`);
-
 export default servesContext
-	? createApp({ ...routes, ...contextRoutes }, { interceptors, context })
-	: createApp(routes, { interceptors });
+	? createApp({ ...routes, ...contextRoutes }, { context })
+	: createApp(routes);
+
+// The CPU profile is written on exit, which a signal skips.
+process.on("SIGTERM", () => process.exit());

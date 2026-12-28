@@ -5,8 +5,8 @@ sidebar:
   icon: triangle-alert
 ---
 
-A `4xx` or `5xx` response is an error, which handlers and middleware throw
-instead of returning. The client types each error that a route defines, with its
+A `4xx` or `5xx` response is an error, which handlers, guards and middleware
+throw instead of returning. The client types each error that a route defines, with its
 code and `data`. Handlers return [other responses](/docs/route-builder#responses).
 
 ## Define and Throw
@@ -99,10 +99,6 @@ Content-Type: application/json
 - The error's headers and cookies are sent as response headers.
 - `cause` is never sent.
 
-An interceptor can send every error
-[in another format](/docs/server/interceptors#error-format), such as Problem
-Details, and the client still types them.
-
 ## Defined and Undefined Errors
 
 The client types only the errors a route defines. Any other `RouteError` is
@@ -145,14 +141,12 @@ untyped unless a route defines them:
 
 - `BAD_REQUEST` (`400`): the body can't be decoded, or request validation
   failed. A validation failure's `cause` has the issues by `body`, `query`,
-  `params` and `headers`. They aren't sent, since they can reveal details,
-  unless an interceptor
-  [sends validation issues](/docs/server/interceptors#send-validation-issues).
+  `params` and `headers`. They aren't sent, since they can reveal details.
 - `UNSUPPORTED_MEDIA_TYPE` (`415`): the route doesn't accept the request's
   content type.
-- `INTERNAL_SERVER_ERROR` (`500`): a response failed validation, or
-  `createApp` caught a thrown value that isn't a `RouteError`.
-- `ROUTE_NOT_FOUND` (`404`): no route matches, with `createApp`.
+- `INTERNAL_SERVER_ERROR` (`500`): a response failed validation, or the thrown
+  value isn't a `RouteError`.
+- `ROUTE_NOT_FOUND` (`404`): no route matches.
 
 Add a built-in error to a route for the client to type it:
 
@@ -166,14 +160,83 @@ const create = route
 	.handler(({ body }) => createPost(body));
 ```
 
-## Other Thrown Errors
+## Report Errors
 
-When code throws something other than a `RouteError`, such as a plain `Error`,
-[interceptors](/docs/server/interceptors) receive it and can log it. Then:
+Errors aren't logged by default. [App middleware](/docs/server/app-middleware) receives the `RouteError` that a
+response was made from. Anything else that was thrown is its `cause`:
 
-- `createApp` sends it as `INTERNAL_SERVER_ERROR`.
-- [Framework handlers](/docs/server/framework-integration) reject with it, and
-  the framework handles it.
+```ts
+const reportErrors = defineAppMiddleware(async ({ request, next }) => {
+	const response = await next();
+	if (response.status >= 500) logger.error(request.url, response.error);
+	return response;
+});
+```
+
+A stream that fails after the response started isn't reported.
+
+## Change What's Sent
+
+Throw another error in app middleware to send it instead, such as one with the
+issues of a failed request validation, for a form to show next to its fields:
+
+```ts
+import {
+	defineAppMiddleware,
+	RequestValidationIssues,
+	route,
+	routeError,
+	toSentIssues,
+	type,
+	type SentRequestValidationIssues,
+} from "@better-rest/server";
+
+const ValidationFailed = routeError("VALIDATION_FAILED", {
+	status: 400,
+	data: type<SentRequestValidationIssues>(),
+});
+
+export const base = route.error(ValidationFailed);
+
+const sendIssues = defineAppMiddleware(async ({ next }) => {
+	const response = await next();
+	const cause = response.error?.cause;
+	if (cause instanceof RequestValidationIssues) {
+		throw new ValidationFailed({ data: toSentIssues(cause) });
+	}
+	return response;
+});
+```
+
+The client types the issues on every route built from `base`, each with its
+`message` and `path`. Some schema libraries quote the input in their messages.
+
+### Error Format
+
+To send errors in another format, such as Problem Details
+([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)), return `respond()`. Keep the
+`code`, `message` and `data`, which the client reads:
+
+```ts
+const formatErrors = defineAppMiddleware(async ({ respond, next }) => {
+	const response = await next();
+	const { error, status, headers, cookies } = response;
+	if (!error) return response;
+	const { code, message, data } = error;
+	return respond(
+		{ title: message, status, code, message, data },
+		{
+			status,
+			headers: { ...headers, "content-type": "application/problem+json" },
+			cookies,
+		},
+	);
+});
+```
+
+List it before middleware that reads `error`, since a new response doesn't have
+one. To change the format in OpenAPI too, use
+[`transformOperation`](/docs/openapi#transform-operations).
 
 ## Handle Errors on the Client
 
@@ -297,8 +360,9 @@ class RouteError extends Error {
 
 These responses reject with a plain `Error`:
 
-- An error response without a JSON `code`, such as a proxy's error page. The
-  error's `cause` holds the response.
+- An error response without a JSON `code`, such as a proxy's error page, or any
+  error of a `HEAD` route, which has no body. The error's `cause` holds the
+  response.
 - A response whose body can't be decoded.
 
 When there's no response, such as on a network failure, timeout or abort, the

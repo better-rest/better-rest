@@ -36,11 +36,13 @@ const { body } = await client.list({ query: { page: 1 } });
 
 ## Requests
 
-The server validates params, query, headers and body before middleware and
-the handler run.
+The server validates params, query, headers and body after a route's
+[guards](/docs/middleware-and-context#guards), and before its middleware and
+handler.
 
-- A failure is answered with `BAD_REQUEST` and status `400`,
-  without the issues, and the handler doesn't run.
+- A failure is answered with `BAD_REQUEST` and status `400`, and the handler
+  doesn't run. The issues aren't sent unless you
+  [send them yourself](/docs/errors#change-whats-sent).
 - Params, query and headers arrive as strings, so their schemas coerce.
 
 ## Responses

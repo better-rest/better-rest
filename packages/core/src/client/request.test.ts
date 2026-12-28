@@ -20,7 +20,7 @@ describe("request", () => {
 			{ fetchOptions },
 			{ ...options, fetchOptions: { credentials: "include" } },
 		);
-		expect(fetch.mock.calls[0]).toHaveLength(1);
+		expect(fetch.mock.calls[0]![1]).toBeUndefined();
 		const [request, init] = fetch.mock.calls[1]!;
 		expect(init).toEqual({
 			credentials: "include",

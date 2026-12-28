@@ -22,6 +22,15 @@ The document is a best-effort conversion. Check it with the tools you use it
 with.
 :::
 
+To serve the document, such as for Scalar or Swagger UI, return it from a route next
+to the ones it describes:
+
+```ts
+const openapi = route.get("/openapi.json").handler(() => document);
+
+export default createApp({ ...router, openapi });
+```
+
 ## What's Documented
 
 Every route becomes an operation, with its method, path, parameters, request
@@ -129,7 +138,7 @@ const create = authenticated
 
 `transformOperation` changes each generated operation. It receives the route
 with its [metadata](/docs/middleware-and-context#metadata), so you can document the same
-rules that middleware enforces:
+rules that a guard enforces:
 
 ```ts
 const document = createOpenApiDocument(router, {

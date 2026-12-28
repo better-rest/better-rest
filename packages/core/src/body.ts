@@ -1,4 +1,4 @@
-// Values Fetch and Node send as they are. Only servers send async iterables.
+// Values Fetch sends as they are. Only servers send async iterables.
 export type BodyValue =
 	| string
 	| ArrayBuffer
@@ -82,6 +82,8 @@ export const isJsonBody = (value: unknown, contentType: string): boolean =>
 // Takes the content type from `contentTypeFor()`. Senders leave out the header
 // of `FormData`, since the runtime sets one with the boundary it generates.
 export const encodeBody = (value: unknown, contentType: string): BodyValue => {
+	// Plain text is common, and comparing is faster than parsing.
+	if (typeof value === "string" && contentType === "text/plain") return value;
 	if (isSentAsIs(value)) return value as BodyValue;
 	if (isJsonType(normalizeMediaType(contentType))) {
 		const json = JSON.stringify(value);

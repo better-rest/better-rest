@@ -77,3 +77,19 @@ export type RouteDefinition = {
 	metaShape?: RouteMeta;
 	openApi?: OpenApiRouteOptions;
 };
+
+/**
+ * A route as it's served or called, with its full path. It may not set every
+ * `meta` key.
+ */
+export type ResolvedRoute = RouteDefinition & {
+	path: AbsolutePath;
+	meta?: Partial<DefaultMeta>;
+};
+
+/**
+ * The route a client calls. Only a full contract has more than the method and
+ * path.
+ */
+export type CalledRoute = Pick<ResolvedRoute, "method" | "path"> &
+	Partial<ResolvedRoute>;

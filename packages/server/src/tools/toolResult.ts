@@ -4,11 +4,8 @@ import {
 	isJsonBody,
 	normalizeMediaType,
 } from "@better-rest/core/body";
-import { toBodyInit } from "../fetch/response.ts";
+import { eventStreamType, toBodyInit } from "../pipeline/response.ts";
 import type { JsonValue, ToolContent, ToolResult } from "./toolsFromRoutes.ts";
-
-const BINARY_TYPE = "application/octet-stream";
-const EVENT_STREAM_TYPE = "text/event-stream";
 
 type ResponseParts = {
 	headers: Record<string, unknown>;
@@ -68,7 +65,11 @@ const toContent = async (
 	}
 	return {
 		type: "resource",
-		resource: { uri, mimeType: mediaType || BINARY_TYPE, blob: data },
+		resource: {
+			uri,
+			mimeType: mediaType || "application/octet-stream",
+			blob: data,
+		},
 	};
 };
 
@@ -97,7 +98,7 @@ export const toToolResult = async (
 	const mediaType = normalizeMediaType(contentType);
 	// Events are many results, and a tool returns one. Any other stream is a
 	// body that arrives in pieces, so it's read to its end.
-	if (mediaType === EVENT_STREAM_TYPE) {
+	if (mediaType === eventStreamType) {
 		throw new TypeError("The route returned events, which tools can't send.");
 	}
 	if (isJsonBody(body, contentType)) return toJsonResult(body);

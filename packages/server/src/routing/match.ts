@@ -3,8 +3,6 @@ import {
 	contractRouteEntries,
 	getPathParamNames,
 	getPathParamSegmentName,
-	isPathParamSegment,
-	type AbsolutePath,
 	type RouteDefinition,
 } from "@better-rest/core/contract";
 import type { RouteError } from "@better-rest/core";
@@ -14,22 +12,9 @@ import {
 	type StandardSchemaV1,
 } from "@better-rest/core/standard-schema";
 import type { RuntimeRouteHandler } from "../builder/routeBuilder.types.ts";
-import { readRequestPathname, stripMountPath } from "./requestUrl.ts";
+import { readRequestPathname } from "./requestUrl.ts";
 
 const splitPath = (path: string) => path.split("/").filter(Boolean);
-
-// Routers that match in order, such as Express, need `/users/me` before
-// `/users/:id`, so params sort after every static segment.
-const routeOrderKey = (path: string) =>
-	splitPath(path)
-		.map((segment) => (isPathParamSegment(segment) ? "\uffff" : segment))
-		.join("/");
-
-const compareRouteOrder = (left: string, right: string) => {
-	const leftKey = routeOrderKey(left);
-	const rightKey = routeOrderKey(right);
-	return leftKey < rightKey ? -1 : leftKey > rightKey ? 1 : 0;
-};
 
 export type RequestSchemas = Partial<
 	Record<
@@ -40,9 +25,9 @@ export type RequestSchemas = Partial<
 
 export type RuntimeImplementation = {
 	route: RouteDefinition & { path: string };
-	handler: (...args: never[]) => unknown;
-	middleware?: readonly RuntimeRouteHandler[];
-	isStatic: boolean;
+	handler: RuntimeRouteHandler;
+	guards: readonly RuntimeRouteHandler[];
+	middleware: readonly RuntimeRouteHandler[];
 	defaultStatus: number | undefined;
 	errorFactories: Readonly<Record<string, (options?: unknown) => RouteError>>;
 	queryArrayKeys: ReadonlySet<string>;
@@ -54,8 +39,8 @@ export type RuntimeImplementation = {
 export type ImplementedRoute<TContext extends object = never> = {
 	readonly "~betterrest": RouteDefinition & {
 		readonly handler: (...args: never[]) => unknown;
+		readonly guards?: readonly RuntimeRouteHandler[];
 		readonly middleware?: readonly RuntimeRouteHandler[];
-		readonly static?: true;
 		readonly initialContext?: (context: TContext) => void;
 	};
 };
@@ -81,18 +66,6 @@ export type TreeInitialContext<T> =
 			: Extract<Merge<TContext>, object>
 		: EmptyObject;
 
-type ErrorClass = new (options?: unknown) => RouteError;
-
-const createErrorFactories = (
-	errors: RouteDefinition["errors"] = {},
-): RuntimeImplementation["errorFactories"] =>
-	Object.fromEntries(
-		Object.entries(errors).map(([code, definition]) => [
-			code,
-			(options?: unknown) => new (definition as unknown as ErrorClass)(options),
-		]),
-	);
-
 // Leaves out the segments that only `type<T>()` describes. One stacked with other
 // schemas stays, since it adds the whole input to the merged output.
 const requestSchemasOf = (
@@ -107,7 +80,7 @@ const requestSchemasOf = (
 export function toRuntimeImplementation(
 	definition: ImplementedRoute["~betterrest"],
 ): RuntimeImplementation {
-	const { handler, middleware, static: isStatic, ...route } = definition;
+	const { handler, guards = [], middleware = [], ...route } = definition;
 	if (
 		route.request?.params?.length &&
 		// A path from the route's keys adds no dynamic segments to the prefix.
@@ -120,11 +93,18 @@ export function toRuntimeImplementation(
 	const firstStatus = Object.keys(route.responses)[0];
 	return {
 		route: route as RuntimeImplementation["route"],
-		handler,
+		handler: handler as RuntimeRouteHandler,
+		guards,
 		middleware,
-		isStatic: isStatic === true,
 		defaultStatus: firstStatus === undefined ? undefined : Number(firstStatus),
-		errorFactories: createErrorFactories(route.errors),
+		errorFactories: Object.fromEntries(
+			Object.entries(route.errors ?? {}).map(([code, definition]) => {
+				const ErrorClass = definition as unknown as new (
+					options?: unknown,
+				) => RouteError;
+				return [code, (options?: unknown) => new ErrorClass(options)];
+			}),
+		),
 		queryArrayKeys: queryArrayKeys(route.request?.query),
 		requestSchemas: requestSchemasOf(route.request),
 	};
@@ -143,12 +123,13 @@ const assertPathSyntax = (path: string) => {
 	}
 };
 
-// Routers disagree on which of two duplicates wins. The order key ignores param
-// names, as matching does.
+// Routers disagree on which of two duplicates wins. Matching ignores param names.
 const assertUniqueRoutes = (routes: readonly RuntimeImplementation[]) => {
 	const paths = new Map<string, string>();
 	for (const { route } of routes) {
-		const key = `${route.method} ${routeOrderKey(route.path)}`;
+		const key = `${route.method} ${splitPath(route.path)
+			.map((segment) => (segment.startsWith(":") ? ":" : segment))
+			.join("/")}`;
 		const existing = paths.get(key);
 		if (existing !== undefined) {
 			throw new Error(
@@ -162,13 +143,9 @@ const assertUniqueRoutes = (routes: readonly RuntimeImplementation[]) => {
 export function flattenRouteImplementations(
 	implementation: RuntimeImplementationTree,
 ): RuntimeImplementation[] {
-	const routes = [...contractRouteEntries(implementation)]
-		.map(({ route }) =>
-			toRuntimeImplementation(route as ImplementedRoute["~betterrest"]),
-		)
-		.sort((left, right) =>
-			compareRouteOrder(left.route.path, right.route.path),
-		);
+	const routes = [...contractRouteEntries(implementation)].map(({ route }) =>
+		toRuntimeImplementation(route as ImplementedRoute["~betterrest"]),
+	);
 	for (const { route } of routes) assertPathSyntax(route.path);
 	assertUniqueRoutes(routes);
 	return routes;
@@ -208,19 +185,6 @@ const createRouteNode = <TRoute>(): RouteNode<TRoute> => ({
 	leaves: new Map(),
 });
 
-const getOrCreate = <TKey, TValue>(
-	map: Map<TKey, TValue>,
-	key: TKey,
-	create: () => TValue,
-) => {
-	let value = map.get(key);
-	if (value === undefined) {
-		value = create();
-		map.set(key, value);
-	}
-	return value;
-};
-
 const addRoute = <TRoute extends { method: string; path: string }>(
 	root: RouteNode<TRoute>,
 	route: TRoute,
@@ -230,9 +194,12 @@ const addRoute = <TRoute extends { method: string; path: string }>(
 	for (const segment of splitPath(route.path)) {
 		const name = getPathParamSegmentName(segment);
 		if (name === undefined) {
-			node = getOrCreate(node.staticChildren, segment, () =>
-				createRouteNode<TRoute>(),
-			);
+			let child = node.staticChildren.get(segment);
+			if (!child) {
+				child = createRouteNode();
+				node.staticChildren.set(segment, child);
+			}
+			node = child;
 			continue;
 		}
 		if (paramNames.includes(name)) {
@@ -278,30 +245,19 @@ export function createRouteMatcher<
 	TRoute extends { readonly method: string; readonly path: string },
 >(
 	routes: readonly TRoute[],
-): (
-	method: string,
-	url: string,
-	mountPath?: AbsolutePath,
-) => MatchedRoute<TRoute> | undefined {
+): (method: string, url: string) => MatchedRoute<TRoute> | undefined {
 	const root = createRouteNode<TRoute>();
 	for (const route of routes) addRoute(root, route);
 
-	return (method, url, mountPath) => {
+	return (method, url) => {
 		const pathname = readRequestPathname(url);
-		const routePath = mountPath
-			? stripMountPath(pathname, mountPath)
-			: pathname;
-		if (!routePath) return undefined;
+		// The GET route answers HEAD requests.
 		const routeMethod = method === "HEAD" ? "GET" : method;
 		const values: string[] = [];
-		const leaf = findLeaf(
-			root,
+		const leaf =
 			// The root path has no segments.
-			routePath === "/" ? "" : routePath,
-			1,
-			routeMethod,
-			values,
-		);
+			(pathname === "/" && root.leaves.get(routeMethod)) ||
+			findLeaf(root, pathname, 1, routeMethod, values);
 		if (!leaf) return undefined;
 		const { route, paramNames } = leaf;
 		if (paramNames.length === 0) return { route, params: undefined };
@@ -311,74 +267,4 @@ export function createRouteMatcher<
 		});
 		return { route, params };
 	};
-}
-
-export type PathParams = {
-	path: string;
-	segmentCount: number;
-	params: readonly { name: string; index: number }[];
-};
-
-export function parsePathParams(path: string): PathParams {
-	const segments = splitPath(path);
-	return {
-		path,
-		segmentCount: segments.length,
-		params: segments.flatMap((segment, index) => {
-			const name = getPathParamSegmentName(segment);
-			return name === undefined ? [] : [{ name, index }];
-		}),
-	};
-}
-
-// Params are aligned to the end of `pathname`, which may start with a mount
-// prefix the router did not strip.
-export function readPathParams(
-	{ path, segmentCount, params }: PathParams,
-	pathname: string,
-): Record<string, string> {
-	const pathnameSegments = splitPath(pathname);
-	const leadingSegments = pathnameSegments.length - segmentCount;
-	if (leadingSegments < 0) {
-		throw new Error(
-			`Request path "${pathname}" has fewer segments than route path "${path}".`,
-		);
-	}
-
-	const values: Record<string, string> = {};
-	for (const { name, index } of params) {
-		values[name] = decodePathSegment(
-			pathnameSegments[leadingSegments + index]!,
-		);
-	}
-	return values;
-}
-
-// Params of another route, such as a wildcard mount, are not used.
-export function readAttachedPathParams(
-	{ params }: PathParams,
-	request: object,
-): Record<string, string> | undefined {
-	const values = (request as { params?: unknown }).params;
-	if (typeof values !== "object" || values === null) return undefined;
-	for (const { name } of params) {
-		if (typeof (values as Record<string, unknown>)[name] !== "string")
-			return undefined;
-	}
-	return values as Record<string, string>;
-}
-
-export function assertPathParams(
-	{ path, params }: PathParams,
-	values: Record<string, string>,
-): Record<string, string> {
-	for (const { name } of params) {
-		if (name in values) continue;
-		// Only the failure path collects every missing name for the message.
-		const missing = params.filter((param) => !(param.name in values));
-		throw new Error(
-			`Params for route path "${path}" are missing ${missing.map((param) => `"${param.name}"`).join(", ")}.`,
-		);
-	}
-	return values;
 }

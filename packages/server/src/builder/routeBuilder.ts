@@ -7,6 +7,7 @@ import {
 	type DefinitionFor,
 	type DefinitionWithMethod,
 	type HttpMethod,
+	type NextState,
 	type AvailableCheck,
 	type RootBuilderState,
 	type RouteDefinition,
@@ -16,23 +17,21 @@ import type { EmptyObject, MaybePromise, Merge } from "@better-rest/core/utils";
 import type { DefaultContext, ExtendContext } from "./context.ts";
 import type {
 	AllowedHandlerResult,
-	AnyReusableMiddleware,
-	ContextAfterInline,
-	ContextAfterReusable,
+	ContextAfterGuard,
+	ContextAfterMiddleware,
 	ContextFields,
+	DefinedGuardRequest,
+	DefinedMiddlewareRequest,
+	GuardRequest,
+	GuardResult,
 	HasDefinedResponses,
 	InferredRoute,
-	InitialAfterReusable,
 	MiddlewareRequest,
 	MiddlewareResponse,
-	RequestFields,
-	ReusableMiddleware,
-	ReusableMiddlewareRequest,
 	RouteRequest,
 	RuntimeRouteHandler,
 	ServerRouteBuilderState,
 	ValidHandlerResult,
-	ValidStaticResult,
 } from "./routeBuilder.types.ts";
 // The root defaults to POST.
 type HandlerRoute<TState extends BuilderState> = DefinitionWithMethod<
@@ -40,20 +39,10 @@ type HandlerRoute<TState extends BuilderState> = DefinitionWithMethod<
 	TState["method"] extends HttpMethod ? TState["method"] : "POST"
 >;
 
-type RouteErrorsOf<TValue> = TValue extends { errors: infer TErrors }
-	? TErrors
-	: EmptyObject;
-
-type ReusableRequestFor<
-	TState extends BuilderState,
-	TRequest extends RequestFields,
-> = Merge<
-	Omit<ServerRequest<HandlerRoute<TState>>, keyof TRequest> &
-		Omit<TRequest, "errors"> & {
-			errors: Merge<
-				RouteErrorsOf<HandlerRoute<TState>> & RouteErrorsOf<TRequest>
-			>;
-		}
+// The input and errors that this builder's routes have.
+type DefinedFields<TState extends BuilderState> = Merge<
+	ServerRequest<HandlerRoute<TState>> &
+		Pick<HandlerRoute<TState>, Extract<"errors", keyof HandlerRoute<TState>>>
 >;
 
 // Handler types are not exported, so emitted definitions of completed routes
@@ -92,24 +81,11 @@ export type HandlerMethodFor<
 	): HandledRoute<TRoute, TInitial, TContext, TResult>;
 };
 
-/** The `static()` method that completes a route with the same response for every request. */
-export type StaticMethodFor<
-	TRoute extends RouteDefinition,
-	TInitial extends object = EmptyObject,
-	TContext extends object = TInitial,
-> = {
-	static<const TResult extends AllowedHandlerResult<TRoute>>(
-		value: TResult & ValidStaticResult<TRoute, TResult>,
-	): HandledRoute<TRoute, TInitial, TContext, TResult>;
-};
-
-// The core builder's steps leave `static()` out of routes with request input,
-// and `.use()` leaves it out here.
-type WithoutStatic<TState extends BuilderState> = {
-	[TKey in keyof BuilderState]: TKey extends "omit"
-		? TState["omit"] | "static"
-		: TState[TKey];
-};
+// A guard would otherwise be typed with context that `.use()` injects later.
+type AfterUse<TState extends BuilderState> = NextState<
+	TState,
+	{ omit: TState["omit"] | "guard" }
+>;
 
 /** Maps a builder state to the server route builder type. */
 export interface ServerRouteBuilderKind<
@@ -120,6 +96,15 @@ export interface ServerRouteBuilderKind<
 		? ServerRouteBuilder<TState, TInitial, TContext>
 		: never;
 }
+
+export const appendStep = (
+	state: ServerRouteBuilderState,
+	steps: "guards" | "middleware",
+	step: (request: never) => unknown,
+): ServerRouteBuilderState => ({
+	...state,
+	[steps]: [...(state[steps] ?? []), step as RuntimeRouteHandler],
+});
 
 /** The route builder, with handlers and middleware. */
 export class ServerRouteBuilder<
@@ -147,16 +132,20 @@ export class ServerRouteBuilder<
 		return this.clone({ ...defaultRouteState(this["~betterrest"]), handler });
 	}
 
-	/** Completes the route with a response that never changes, serialized once at startup. The route can't have request input or middleware. @see {@link https://better-rest.dev/docs/route-builder#static-responses} */
-	static<const TResult extends AllowedHandlerResult<HandlerRoute<TState>>>(
-		this: AvailableCheck<TState, "static"> & this,
-		value: TResult & ValidStaticResult<HandlerRoute<TState>, TResult>,
-	): HandledRoute<HandlerRoute<TState>, TInitial, TContext, TResult> {
-		return this.clone({
-			...defaultRouteState(this["~betterrest"]),
-			handler: () => value,
-			static: true,
-		});
+	/** Adds a guard, which decides whether the caller can use the route before the request's input is read. It throws to reject, and can return `{ context }` to add values. Add it before `.use()`. @see {@link https://better-rest.dev/docs/middleware-and-context#guards} */
+	guard<TResult extends MaybePromise<GuardResult>>(
+		this: AvailableCheck<TState, "guard"> & this,
+		guard: (request: GuardRequest<HandlerRoute<TState>, TContext>) => TResult,
+	): [TResult] extends [unknown]
+		? BuilderFor<
+				ServerRouteBuilderKind<
+					TInitial,
+					ContextAfterGuard<TContext, Awaited<TResult>>
+				>,
+				TState
+			>
+		: never {
+		return this.clone(appendStep(this["~betterrest"], "guards", guard));
 	}
 
 	/** Adds middleware, which runs after the request is validated and returns the response of `next()` or `respond()`. @see {@link https://better-rest.dev/docs/middleware-and-context#add-middleware} */
@@ -168,64 +157,52 @@ export class ServerRouteBuilder<
 		? BuilderFor<
 				ServerRouteBuilderKind<
 					TInitial,
-					ContextAfterInline<TContext, Awaited<TResult>>
+					ContextAfterMiddleware<TContext, Awaited<TResult>>
 				>,
-				WithoutStatic<TState>
+				AfterUse<TState>
 			>
-		: never;
-	/** Adds middleware defined with `route.middleware()`. The server must provide the context that it reads and the route lacks. @see {@link https://better-rest.dev/docs/middleware-and-context#reuse-middleware} */
-	use<TMiddleware extends AnyReusableMiddleware>(
-		middleware: TMiddleware &
-			NoInfer<
-				(
-					request: MiddlewareRequest<
-						HandlerRoute<TState>,
-						ContextAfterReusable<TContext, TMiddleware>
-					>,
-				) => unknown
-			>,
-	): [TMiddleware] extends [unknown]
-		? BuilderFor<
-				ServerRouteBuilderKind<
-					InitialAfterReusable<TInitial, TContext, TMiddleware>,
-					ContextAfterReusable<TContext, TMiddleware>
-				>,
-				WithoutStatic<TState>
-			>
-		: never;
-	use(middleware: (request: never) => unknown): never {
-		const state: ServerRouteBuilderState = this["~betterrest"];
-		return this.clone({
-			...state,
-			middleware: [
-				...(state.middleware ?? []),
-				middleware as RuntimeRouteHandler,
-			],
-		});
+		: never {
+		return this.clone(
+			appendStep(this["~betterrest"], "middleware", middleware),
+		);
 	}
 
-	/** Defines middleware once to add to many routes, typed by what this builder declares. @see {@link https://better-rest.dev/docs/middleware-and-context#reuse-middleware} */
-	middleware<
-		TRequest extends RequestFields = EmptyObject,
-		TResult extends MaybePromise<MiddlewareResponse> =
-			MaybePromise<MiddlewareResponse>,
-	>(
-		callback: (
-			request: ReusableMiddlewareRequest<
-				ReusableRequestFor<TState, TRequest>,
+	/** Defines a guard to add to several routes with `.guard()`, typed by what this builder declares. A route must declare what the guard reads. @see {@link https://better-rest.dev/docs/middleware-and-context#define-once} */
+	defineGuard<TResult extends MaybePromise<GuardResult>>(
+		guard: (
+			request: DefinedGuardRequest<
+				DefinedFields<TState>,
 				TContext,
 				TState["metaShape"]
 			>,
 		) => TResult,
-	): ReusableMiddleware<
-		ReusableRequestFor<TState, TRequest>,
-		TContext,
-		TResult,
-		TState["metaShape"]
-	> {
-		// The type-only fields of `~betterrest` have no runtime values.
-		const middleware = (request: never) => callback(request);
-		return Object.assign(middleware, { "~betterrest": {} }) as never;
+	): (
+		request: DefinedGuardRequest<
+			DefinedFields<TState>,
+			TContext,
+			TState["metaShape"]
+		>,
+	) => TResult {
+		return guard;
+	}
+
+	/** Defines middleware to add to several routes with `.use()`, typed by what this builder declares. A route must declare what the middleware reads. @see {@link https://better-rest.dev/docs/middleware-and-context#define-once} */
+	defineMiddleware<TResult extends MaybePromise<MiddlewareResponse>>(
+		middleware: (
+			request: DefinedMiddlewareRequest<
+				DefinedFields<TState>,
+				TContext,
+				TState["metaShape"]
+			>,
+		) => TResult,
+	): (
+		request: DefinedMiddlewareRequest<
+			DefinedFields<TState>,
+			TContext,
+			TState["metaShape"]
+		>,
+	) => TResult {
+		return middleware;
 	}
 
 	/** Declares initial context the server provides for every request. @see {@link https://better-rest.dev/docs/middleware-and-context#context} */

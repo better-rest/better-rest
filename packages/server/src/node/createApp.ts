@@ -1,150 +1,86 @@
-import type { AbsolutePath } from "@better-rest/core";
-import {
-	isThenable,
-	type EmptyObject,
-	type MaybePromise,
-} from "@better-rest/core/utils";
+import type { EmptyObject } from "@better-rest/core/utils";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { RouteNotFound } from "../pipeline/errors.ts";
-import type { CreateRouteHandlersOptions } from "../pipeline/handleOptions.ts";
-import {
-	createRouteMatcher,
-	type RuntimeImplementationTree,
-	type TreeInitialContext,
+import { serveRoutes, type AppOptions } from "../app/serveRoutes.ts";
+import type {
+	RuntimeImplementationTree,
+	TreeInitialContext,
 } from "../routing/match.ts";
-import { compileNodeRoutes } from "./createRouteHandlers.ts";
-import { readRequestTarget } from "./request.ts";
-import {
-	intercept,
-	writeErrorResponse,
-	type NodeInterceptor,
-} from "./interceptor.ts";
+import { nodeReader } from "./request.ts";
+import { writeResult } from "./response.ts";
 
 /** The `context` option of the Node {@link createApp}. */
-export type NodeAppContext<TContext extends object> =
+export type NodeAppContext<TArgs extends unknown[], TContext extends object> =
 	| TContext
-	| ((request: IncomingMessage) => TContext | Promise<TContext>);
+	| ((
+			request: IncomingMessage,
+			...args: TArgs
+	  ) => TContext | Promise<TContext>);
 
 /**
  * Options of the Node `createApp()`.
  *
  * @see {@link https://better-rest.dev/docs/server/serving-routes#options}
  */
-export type CreateNodeAppOptions<TContext extends object = EmptyObject> =
-	CreateRouteHandlersOptions & {
-		/**
-		 * The path the routes are served under, such as `/api`. Clients take the
-		 * same `mountPath`.
-		 */
-		mountPath?: AbsolutePath;
-		/** Functions that run around every request. */
-		interceptors?: readonly NodeInterceptor[];
-		/**
-		 * The initial context the routes require, or a function that returns it for
-		 * each request. Required when any route declares initial context.
-		 */
-		context?: NodeAppContext<TContext>;
-	};
+export type CreateNodeAppOptions<
+	TArgs extends unknown[] = [],
+	TContext extends object = EmptyObject,
+> = AppOptions & {
+	/**
+	 * The initial context the routes require, or a function that returns it for
+	 * each request. Required when any route declares initial context.
+	 *
+	 * @remarks The function also receives what's passed after the response.
+	 */
+	context?: NodeAppContext<TArgs, TContext>;
+};
 
 /**
- * A request listener that serves a route tree, for `http.createServer()`.
+ * A request listener that serves a route tree. The arguments after the response
+ * are passed to the `context` function.
  *
  * @see {@link https://better-rest.dev/docs/server/serving-routes#node}
  */
-export type NodeApp = (
+export type NodeApp<TArgs extends unknown[] = []> = (
 	request: IncomingMessage,
 	response: ServerResponse,
-) => Promise<void>;
+	...args: TArgs
+) => void | Promise<void>;
 
 /**
- * Creates a Node request listener that serves a route tree.
+ * Creates a request listener for Node's HTTP server, or a framework that uses
+ * Node's request and response.
  *
- * @remarks Route errors are sent as error responses, and anything else thrown
- * as `INTERNAL_SERVER_ERROR`. An error after the response started closes the
- * response instead. To serve the routes from a framework, use {@link
- * createRouteHandlers} or {@link createCatchAllHandler}.
- *
- * @see {@link https://better-rest.dev/docs/server/serving-routes#create-an-app}
+ * @see {@link https://better-rest.dev/docs/server/serving-routes#node}
  */
 export function createApp<
 	TRouter extends RuntimeImplementationTree<EmptyObject>,
+	TArgs extends unknown[] = [],
 >(
 	router: TRouter,
-	options?: CreateNodeAppOptions<TreeInitialContext<TRouter>>,
-): NodeApp;
+	options?: CreateNodeAppOptions<TArgs, TreeInitialContext<TRouter>>,
+): NodeApp<TArgs>;
 /**
- * Creates a Node request listener for routes that require initial context, so
+ * Creates a request listener for routes that require initial context, so
  * `context` is required.
  *
- * @see {@link https://better-rest.dev/docs/server/serving-routes#create-an-app}
+ * @see {@link https://better-rest.dev/docs/server/serving-routes#node}
  */
-export function createApp<TRouter extends RuntimeImplementationTree>(
+export function createApp<
+	TRouter extends RuntimeImplementationTree,
+	TArgs extends unknown[] = [],
+>(
 	router: TRouter,
-	options: CreateNodeAppOptions<TreeInitialContext<TRouter>> & {
-		context: NodeAppContext<TreeInitialContext<TRouter>>;
+	options: CreateNodeAppOptions<TArgs, TreeInitialContext<TRouter>> & {
+		context: NodeAppContext<TArgs, TreeInitialContext<TRouter>>;
 	},
-): NodeApp;
+): NodeApp<TArgs>;
 export function createApp(
 	router: RuntimeImplementationTree,
-	options?: CreateNodeAppOptions<object>,
-): NodeApp {
-	const { mountPath, context, interceptors, ...routeOptions } = options ?? {};
-	const matchRoute = createRouteMatcher(
-		compileNodeRoutes(router, routeOptions, interceptors),
-	);
-
-	const serve = (
-		request: IncomingMessage,
-		response: ServerResponse,
-		match: ReturnType<typeof matchRoute>,
-	): MaybePromise<void> => {
-		if (!match) throw new RouteNotFound();
-		const { route, params } = match;
-		// Static routes read no context.
-		if (route.isStatic || typeof context !== "function") {
-			return route.handle(request, response, { context, params });
-		}
-		const value = context(request);
-		return isThenable(value)
-			? value.then((resolved) =>
-					route.handle(request, response, { context: resolved, params }),
-				)
-			: route.handle(request, response, { context: value, params });
-	};
-
-	return async (request, response) => {
-		try {
-			const match = matchRoute(
-				request.method ?? "GET",
-				readRequestTarget(request),
-				mountPath,
-			);
-			if (!interceptors?.length || match?.route.isStatic) {
-				const served = serve(request, response, match);
-				if (isThenable(served)) await served;
-				return;
-			}
-			await intercept(
-				interceptors,
-				request,
-				response,
-				match?.route.definition,
-				() => serve(request, response, match),
-			);
-			// An interceptor that caught an error, or skipped `next()`, may have
-			// written nothing, which would leave the request open.
-			if (!response.headersSent && !response.destroyed) {
-				throw new Error("The interceptors finished without a response.");
-			}
-		} catch (error) {
-			// A started response cannot change its status, so it is cut short.
-			if (response.headersSent) response.destroy();
-			else
-				// An error that can't be encoded is sent as an internal error, so this
-				// fails only when the write does, such as on a closed socket.
-				await writeErrorResponse(response, error).catch(() =>
-					response.destroy(),
-				);
-		}
-	};
+	options: CreateNodeAppOptions<unknown[], object> = {},
+): NodeApp<unknown[]> {
+	const app = serveRoutes(router, options, {
+		...nodeReader,
+		write: writeResult,
+	});
+	return (request, response, ...args) => app.serve(request, response, args);
 }

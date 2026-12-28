@@ -1,4 +1,4 @@
-import { contractRoute } from "./routeBuilder.ts";
+import { route } from "./routeBuilder.ts";
 import { noBody } from "./noBody.ts";
 import { sse } from "./sse.ts";
 import { type } from "../standard-schema/type.ts";
@@ -6,7 +6,7 @@ import type { ServerResponse } from "./response.ts";
 
 describe("response inference", () => {
 	it("uses schema inputs in response unions", () => {
-		const value = contractRoute
+		const value = route
 			.get("/")
 			.response(
 				type((input: string | { value: number }) => input),
@@ -41,7 +41,7 @@ describe("response inference", () => {
 	});
 
 	it("uses schema inputs for streams", () => {
-		const stream = contractRoute
+		const stream = route
 			.get("/")
 			.response(sse(type((input: string) => Number(input))));
 		expectTypeOf<

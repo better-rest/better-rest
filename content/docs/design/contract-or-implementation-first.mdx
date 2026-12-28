@@ -36,10 +36,10 @@ mention.
 ### 3. A Shared Contract
 
 ```ts contract.ts
-import { contractRoute } from "@better-rest/core";
+import { route } from "@better-rest/core";
 
 export const contract = {
-	posts: { get: contractRoute.get("/posts/:id").response(postSchema) },
+	posts: { get: route.get("/posts/:id").response(postSchema) },
 };
 ```
 

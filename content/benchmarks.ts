@@ -1,6 +1,6 @@
 // The tables are rendered by components/BenchmarkResults.astro, and by
 // `agents.markdownComponents` in blume.config.ts as Markdown for agents.
-import { contractRoute, createClient } from "@better-rest/core";
+import { createClient, route } from "@better-rest/core";
 import * as z from "zod";
 
 const cell = z.union([z.string(), z.object({ code: z.string() })]);
@@ -20,9 +20,9 @@ export type Table = z.infer<typeof results>["tables"][number];
 
 // The results files of https://github.com/better-rest/benchmarks.
 export const contract = {
-	http: contractRoute.get("/http.json").response(results),
-	typecheck: contractRoute.get("/typecheck.json").response(results),
-	bundle: contractRoute.get("/bundle.json").response(results),
+	http: route.get("/http.json").response(results),
+	typecheck: route.get("/typecheck.json").response(results),
+	bundle: route.get("/bundle.json").response(results),
 };
 
 export type BenchmarkName = keyof typeof contract;

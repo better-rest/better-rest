@@ -1,4 +1,4 @@
-import { contractRoute } from "../contract/routeBuilder.ts";
+import { route } from "../contract/routeBuilder.ts";
 import { noBody } from "../contract/noBody.ts";
 import { type } from "../standard-schema/type.ts";
 import { createOpenApiDocument } from "./document.ts";
@@ -28,7 +28,7 @@ describe("document", () => {
 	it("documents routes without defined responses with a default placeholder", () => {
 		const inferred = {
 			"~betterrest": {
-				...contractRoute.get("/").response(noBody())["~betterrest"],
+				...route.get("/").response(noBody())["~betterrest"],
 				responses: {},
 			},
 		};
@@ -45,9 +45,9 @@ describe("document", () => {
 	it("normalizes explicit paths and derives paths from nested contract keys", () => {
 		const contract = {
 			users: {
-				get: contractRoute.get("/users/:id").response(type<string>()),
-				remove: contractRoute.delete("/users/:id").response(noBody()),
-				create: contractRoute.body(type<string>()).response(type<string>()),
+				get: route.get("/users/:id").response(type<string>()),
+				remove: route.delete("/users/:id").response(noBody()),
+				create: route.body(type<string>()).response(type<string>()),
 			},
 		};
 		const document = createOpenApiDocument(contract, {

@@ -6,9 +6,10 @@ sidebar:
 ---
 
 A contract defines the HTTP interface without handlers: its paths, schemas and errors.
-The server implements it and clients import it, so neither needs the other's code. Its
-routes are built with `contractRoute`, which works like the server's
-[`route`](/docs/route-builder) without handlers, guards and middleware.
+The server implements it and clients import it, so neither needs the other's code. It uses
+the same builder as [implementation-first routes](/docs/route-builder), imported from
+`@better-rest/core`. The `route` of `@better-rest/server` would bring the server package into
+your client.
 
 ## When to Use It
 
@@ -30,7 +31,7 @@ you can [move to one later](/docs/design/contract-or-implementation-first#3-a-sh
 ## Define the Contract
 
 ```ts contract.ts
-import { contractRoute } from "@better-rest/core";
+import { route } from "@better-rest/core";
 import * as z from "zod";
 
 const postSchema = z.object({
@@ -39,12 +40,12 @@ const postSchema = z.object({
 	body: z.string(),
 });
 
-const create = contractRoute
+const create = route
 	.post("/posts")
 	.body(z.object({ title: z.string().min(1), body: z.string() }))
 	.response(postSchema);
 
-const get = contractRoute
+const get = route
 	.get("/posts/:id")
 	.params(z.object({ id: z.string() }))
 	.response(postSchema)

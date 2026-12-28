@@ -85,9 +85,9 @@ already types correctly. A contract route, for example, needs a response, and
 a server that returns rows from a typed ORM doesn't need them checked again:
 
 ```ts contract.ts
-import { contractRoute, type } from "@better-rest/core";
+import { route, type } from "@better-rest/core";
 
-const get = contractRoute.get("/posts/:id").response(type<Post>());
+const get = route.get("/posts/:id").response(type<Post>());
 ```
 
 - The handler is still type-checked against `Post`.

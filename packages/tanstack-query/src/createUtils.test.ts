@@ -1,31 +1,25 @@
-import {
-	createClient,
-	contractRoute,
-	routeError,
-	sse,
-	type,
-} from "@better-rest/core";
+import { createClient, route, routeError, sse, type } from "@better-rest/core";
 import { MutationObserver, QueryClient, skipToken } from "@tanstack/query-core";
 import { createTanstackQueryUtils } from "./createUtils.ts";
 
 const UserNotFound = routeError("USER_NOT_FOUND", { status: 404 });
 const contract = {
 	users: {
-		get: contractRoute
+		get: route
 			.get("/users/:id")
 			.params(type<{ id: string }>())
 			.response(type<{ name: string }>())
 			.error(UserNotFound),
-		list: contractRoute
+		list: route
 			.get("/users")
 			.query(type<{ page: number }>())
 			.response(type<{ names: string[] }>()),
-		create: contractRoute
+		create: route
 			.post("/users")
 			.body(type<{ name: string }>())
 			.response(type<{ name: string }>()),
 	},
-	events: contractRoute.get("/events").response(sse(type<{ value: number }>())),
+	events: route.get("/events").response(sse(type<{ value: number }>())),
 };
 
 const setup = (respond: () => Response) => {

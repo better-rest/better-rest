@@ -733,12 +733,12 @@ server implements it, and the client imports it directly.
 [Contract-first](/docs/contract-first)
 
 ```ts contract.ts
-import { contractRoute } from "@better-rest/core";
+import { route } from "@better-rest/core";
 import * as z from "zod";
 
 export const contract = {
 	posts: {
-		get: contractRoute
+		get: route
 			.get("/posts/:id")
 			.response(
 				z.object({ id: z.string(), title: z.string(), body: z.string() }),

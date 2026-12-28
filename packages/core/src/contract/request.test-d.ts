@@ -1,11 +1,11 @@
-import { contractRoute } from "./routeBuilder.ts";
+import { route } from "./routeBuilder.ts";
 import { type } from "../standard-schema/type.ts";
 import type { InferClientRequest } from "../client/request.ts";
 import type { ExtraHeaders, ServerRequest } from "./request.ts";
 
 describe("request inference", () => {
 	it("intersects stacked inputs and right-merges transformed outputs", () => {
-		const value = contractRoute
+		const value = route
 			.post("/")
 			.body(
 				type((input: { first: string; shared: string }) => ({
@@ -32,7 +32,7 @@ describe("request inference", () => {
 	});
 
 	it("infers string params from dynamic path segments without a params schema", () => {
-		const value = contractRoute.get("/users/:id/posts/:slug");
+		const value = route.get("/users/:id/posts/:slug");
 		expectTypeOf<InferClientRequest<typeof value>>().toEqualTypeOf<{
 			params: { id: string; slug: string };
 			headers?: ExtraHeaders;
@@ -41,7 +41,7 @@ describe("request inference", () => {
 			params: { id: string; slug: string };
 		}>();
 
-		const explicit = contractRoute
+		const explicit = route
 			.get("/users/:id")
 			.params(type((input: { id: string }) => ({ id: Number(input.id) })));
 		expectTypeOf<
@@ -52,7 +52,7 @@ describe("request inference", () => {
 	});
 
 	it("lets clients omit segments the server always receives", () => {
-		const optional = contractRoute
+		const optional = route
 			.get("/")
 			.query(type<{ page?: number }>())
 			.headers(type<{ "x-trace"?: string }>());
@@ -68,12 +68,12 @@ describe("request inference", () => {
 		}>();
 
 		// An omitted body is `undefined`, so only its schema can make it optional.
-		const fields = contractRoute.post("/").body(type<{ note?: string }>());
+		const fields = route.post("/").body(type<{ note?: string }>());
 		expectTypeOf<InferClientRequest<typeof fields>>().toEqualTypeOf<{
 			body: { note?: string };
 			headers?: ExtraHeaders;
 		}>();
-		const omittable = contractRoute.post("/").body(type<string | undefined>());
+		const omittable = route.post("/").body(type<string | undefined>());
 		expectTypeOf<InferClientRequest<typeof omittable>>().toEqualTypeOf<{
 			body?: string | undefined;
 			headers?: ExtraHeaders;
@@ -86,7 +86,7 @@ describe("request inference", () => {
 	});
 
 	it("types the content type of a body as a header", () => {
-		const csv = contractRoute
+		const csv = route
 			.post("/")
 			.headers(type<{ "content-type": "text/csv" }>())
 			.body(type<string>());
@@ -101,7 +101,7 @@ describe("request inference", () => {
 	});
 
 	it("distinguishes segmented and empty requests", () => {
-		const empty = contractRoute.get("/");
+		const empty = route.get("/");
 		expectTypeOf<InferClientRequest<typeof empty>>().toEqualTypeOf<{
 			headers?: ExtraHeaders;
 		}>();
@@ -111,7 +111,7 @@ describe("request inference", () => {
 	});
 
 	it("infers required request headers", () => {
-		const value = contractRoute
+		const value = route
 			.get("/")
 			.headers(type<{ token: string; optional?: string }>());
 		expectTypeOf<InferClientRequest<typeof value>>().toEqualTypeOf<{
@@ -120,7 +120,7 @@ describe("request inference", () => {
 	});
 
 	it("makes headers guaranteed by the client's headers optional", () => {
-		const value = contractRoute
+		const value = route
 			.get("/")
 			.headers(type<{ token: string; optional?: string }>());
 		const clientHeaders = { token: async () => "token" };
@@ -143,14 +143,12 @@ describe("request inference", () => {
 
 	it("infers params only from :name segments", () => {
 		expectTypeOf<
-			InferClientRequest<
-				ReturnType<typeof contractRoute.get<"/users/:id/{tab}">>
-			>
+			InferClientRequest<ReturnType<typeof route.get<"/users/:id/{tab}">>>
 		>().toEqualTypeOf<{ params: { id: string }; headers?: ExtraHeaders }>();
 	});
 
 	it("infers params from prefixes", () => {
-		const tenant = contractRoute.prefix("/tenants/:tenant");
+		const tenant = route.prefix("/tenants/:tenant");
 		expectTypeOf<
 			InferClientRequest<ReturnType<typeof tenant.get<"/posts/:id">>>
 		>().toEqualTypeOf<{

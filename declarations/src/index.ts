@@ -1,7 +1,7 @@
 import {
 	createClient,
 	extractContract,
-	contractRoute,
+	route as contractRoute,
 } from "@better-rest/core";
 import {
 	defineAppMiddleware,

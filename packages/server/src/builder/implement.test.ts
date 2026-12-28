@@ -1,11 +1,11 @@
-import { contractRoute, type } from "@better-rest/core";
+import { route, type } from "@better-rest/core";
 import { implement } from "./implement.ts";
 import { call } from "../pipeline/call.ts";
 import { respond } from "../pipeline/respond.ts";
 
 const contract = {
 	users: {
-		get: contractRoute
+		get: route
 			.get("/users/:id")
 			.params(type<{ id: string }>())
 			.response(type<{ name: string }>()),
@@ -42,9 +42,9 @@ describe("implement", () => {
 		const calls: string[] = [];
 		const text = type<string>();
 		const api = implement({
-			handler: contractRoute.get("/handler").response(text),
-			completed: contractRoute.get("/completed").response(text),
-			group: { admin: contractRoute.get("/admin").response(text) },
+			handler: route.get("/handler").response(text),
+			completed: route.get("/completed").response(text),
+			group: { admin: route.get("/admin").response(text) },
 		}).guard(() => {
 			calls.push("user");
 		});

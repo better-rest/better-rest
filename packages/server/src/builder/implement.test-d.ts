@@ -141,13 +141,18 @@ describe("router types", () => {
 	};
 	const api = implement({ posts }).$context<Values>();
 	const get = api.routes.posts.get.handler(({ params }) => params);
-	const health = implement(contractRoute.get("/health").response(text)).handler(
-		() => ({
-			id: "1",
-		}),
-	);
 
-	it("types handlers from the contract, and keeps finished and extra routes", () => {
+	it("types handlers from the contract, and keeps completed routes", () => {
+		const admin = api.guard(() => ({ context: { admin: "Ada" } }));
+		const mixed = api.router({
+			posts: {
+				get,
+				create: admin.routes.posts.create.handler(({ context }) => ({
+					id: context.admin + context.requestId,
+				})),
+			},
+		});
+		expectTypeOf(mixed.posts.get).toEqualTypeOf(get);
 		const router = api.router({
 			posts: {
 				get: ({ params, context, errors }) => {
@@ -159,12 +164,10 @@ describe("router types", () => {
 				create: ({ body, respond }) =>
 					respond({ id: body.title }, { status: 201 }),
 			},
-			health,
 		});
 		expectTypeOf(router.posts.get).toExtend<{
 			"~betterrest": (typeof posts.get)["~betterrest"];
 		}>();
-		expectTypeOf(router.health).toEqualTypeOf(health);
 		// @ts-expect-error The routes need `requestId` in context.
 		createApp(router);
 		createApp(router, { context: { requestId: "1" } });
@@ -194,8 +197,12 @@ describe("router types", () => {
 		api.router({ posts: { get, create: get } });
 		// @ts-expect-error The contract's routes have no handlers.
 		api.router({ posts });
-		// @ts-expect-error A route that isn't in the contract needs a method and path.
+		// @ts-expect-error The contract has no `health`.
 		api.router({ posts: { get, create }, health: () => "ok" });
+		// @ts-expect-error The contract has no `posts.latest`.
+		api.router({ posts: { get, create, latest: get } });
+		// @ts-expect-error It takes a contract, not one of its routes.
+		implement(posts.get);
 		implement({ inferred: contractRoute.get("/") }).router({
 			// @ts-expect-error A contract route defines its responses.
 			inferred: () => "ok",

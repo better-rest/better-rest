@@ -84,41 +84,39 @@ export const router = implement(contract).router({
 });
 ```
 
-A missing route is a type error, and so is a handler that doesn't match the contract. The
-result is an ordinary router, so [serve it](/docs/server/serving-routes) with `createApp()`.
-It can also have finished routes that aren't in the contract.
+`router()` completes the contract. A missing route is a type error, and so is a handler that
+doesn't match the contract. The result is an ordinary router, so
+[serve it](/docs/server/serving-routes) with `createApp()`.
+
+To serve routes that aren't in the contract, add them next to it, as in
+`{ ...router, health }`.
 
 ### Guards, Middleware and Context
 
-These belong to the server, so add them before `router()` to share them with every route.
-They can throw the errors that every route in the contract defines. When one route needs
-more, take it from `routes` and finish it with `.handler()`:
+These belong to the server. Add them before `router()`, and every route in it has them. They
+can throw the errors that every route in the contract defines.
+
+When a route needs more than that, take it from `routes` and complete it with `.handler()`:
 
 ```ts
-const api = implement(contract).$context<{ db: Db }>();
+const api = implement(contract).$context<{ db: Db }>().guard(requireUser);
+const admin = api.guard(requireAdmin);
 
 export const router = api.router({
 	posts: {
 		get: ({ params, context }) => context.db.findPost(params.id),
-		create: api.routes.posts.create
-			.guard(requireUser) // adds `user` to the context
-			.handler(({ body, context }) =>
-				context.db.createPost(body, context.user),
-			),
+		create: admin.routes.posts.create.handler(({ body, context }) =>
+			context.db.createPost(body, context.user),
+		),
 	},
 });
 ```
 
-### One Route
-
-`implement()` also takes a single route, such as to add it to a router that is otherwise
-implementation-first:
-
-```ts
-const get = implement(contract.posts.get).handler(({ params }) =>
-	findPost(params.id),
-);
-```
+- `admin` is the same contract with one more guard, for the routes that share it. For a
+  single route, add the guard to the route: `api.routes.posts.create.guard(requireAdmin)`.
+- `router()` throws if a route doesn't have its guards and middleware, so a route can't skip
+  them by accident.
+- Routes from `routes` can also be completed in separate files and passed to one `router()`.
 
 ## Call It
 

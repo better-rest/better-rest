@@ -4,7 +4,7 @@ export type {
 	ContractImplementer,
 	ContractImplementerLeaf,
 	ContractImplementerNode,
-	ContractImplementerRoot,
+	ContractTree,
 	ImplementedRoutes,
 	ImplementerLeafGuard,
 	ImplementerRootGuard,

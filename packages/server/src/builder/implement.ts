@@ -3,7 +3,7 @@ import {
 	mapContractRoutes,
 	type Contract,
 } from "@better-rest/core/contract";
-import type { ContractImplementer } from "./implement.types.ts";
+import type { ContractImplementer, ContractTree } from "./implement.types.ts";
 import type {
 	RuntimeRouteHandler,
 	ServerRouteBuilderState,
@@ -32,42 +32,66 @@ const assertUnimplementedRoutes = (contract: Contract): void => {
 
 type RouterInput =
 	| RuntimeRouteHandler
-	| ServerRouteBuilder
+	| { readonly "~betterrest": ServerRouteBuilderState }
 	| { [key: string]: RouterInput };
 
-const completeRoutes = (
-	implementer: Contract,
-	routes: RouterInput,
-): unknown => {
-	if (typeof routes === "function") {
-		return (implementer as unknown as ServerRouteBuilder).handler(routes);
-	}
-	if (isRouteLeaf(routes)) return routes;
-	const children = implementer as Record<string, Contract>;
-	return Object.fromEntries(
-		Object.entries(routes).map(([key, child]) => [
-			key,
-			// A group that isn't in the contract has only finished routes.
-			completeRoutes(children[key] ?? {}, child),
-		]),
+const sharesSteps = (
+	shared: ServerRouteBuilderState,
+	route: ServerRouteBuilderState,
+) =>
+	(["guards", "middleware"] as const).every((steps) =>
+		(shared[steps] ?? []).every(
+			(step, index) => step === route[steps]?.[index],
+		),
 	);
+
+const completeRoutes = (
+	routes: Contract,
+	input: RouterInput,
+	path: string[] = [],
+): unknown => {
+	if (!isRouteLeaf(routes)) {
+		return Object.fromEntries(
+			Object.entries(routes).map(([key, child]) => [
+				key,
+				completeRoutes(child, (input as Record<string, RouterInput>)[key]!, [
+					...path,
+					key,
+				]),
+			]),
+		);
+	}
+	if (typeof input === "function") {
+		return (routes as unknown as ServerRouteBuilder).handler(input);
+	}
+	// A guard that adds no context isn't in the route's type, so a route that
+	// skips it, such as an authentication check, would go unnoticed.
+	if (
+		!sharesSteps(
+			routes["~betterrest"],
+			input["~betterrest"] as ServerRouteBuilderState,
+		)
+	) {
+		throw new Error(
+			`Route "${path.join(".")}" doesn't have the guards and middleware of this router. Complete it from the \`routes\` of the same implementer.`,
+		);
+	}
+	return input;
 };
 
-const createImplementer = (contract: Contract): object => {
-	if (isRouteLeaf(contract)) return contract;
-
+const createImplementer = (routes: ContractTree): object => {
 	const append =
 		(steps: "guards" | "middleware") => (step: RuntimeRouteHandler) =>
 			createImplementer(
 				mapContractRoutes(
-					contract,
+					routes,
 					(definition) =>
 						new ServerRouteBuilder(appendStep(definition, steps, step)),
-				) as Contract,
+				) as ContractTree,
 			);
 	return {
-		routes: contract,
-		router: (routes: RouterInput) => completeRoutes(contract, routes),
+		routes,
+		router: (input: RouterInput) => completeRoutes(routes, input),
 		$context() {
 			return this;
 		},
@@ -77,12 +101,12 @@ const createImplementer = (contract: Contract): object => {
 };
 
 /**
- * Turns a contract route into a server route that needs only a handler, or a
- * tree of them into a `router()` that needs a handler for each.
+ * Implements a contract on the server. `router()` completes it, with a handler
+ * for each route.
  *
  * @see {@link https://better-rest.dev/docs/contract-first#implement-it}
  */
-export function implement<const TContract extends Contract>(
+export function implement<const TContract extends ContractTree>(
 	contract: TContract,
 ): ContractImplementer<TContract, DefaultContext> {
 	assertUnimplementedRoutes(contract);
@@ -90,6 +114,6 @@ export function implement<const TContract extends Contract>(
 		mapContractRoutes(
 			contract,
 			(definition) => new ServerRouteBuilder(definition),
-		) as Contract,
+		) as ContractTree,
 	) as ContractImplementer<TContract, DefaultContext>;
 }

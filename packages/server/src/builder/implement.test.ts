@@ -38,44 +38,53 @@ describe("implement", () => {
 		expect(calls).toEqual(["first", "second"]);
 	});
 
-	it("completes a router from handlers, finished routes and extra routes", async () => {
-		const greeting = contractRoute.get("/greeting").response(type<string>());
-		const group = implement({ greeting })
-			.guard(() => ({ context: { name: "Grace" } }))
-			.router({ greeting: ({ context }) => context.name });
+	it("runs shared guards and middleware once for each route of a router", async () => {
+		const calls: string[] = [];
+		const text = type<string>();
 		const api = implement({
-			...contract,
-			use: greeting,
-			group: { greeting },
-		}).guard(() => ({ context: { name: "Ada" } }));
-		const router = api.router({
-			users: { get: ({ context }) => ({ name: context.name }) },
-			use: api.routes.use
-				.guard(({ context }) => ({ context: { name: `${context.name}!` } }))
-				.handler(({ context }) => context.name),
-			group,
-			extra: implement(greeting).handler(() => "extra"),
+			handler: contractRoute.get("/handler").response(text),
+			completed: contractRoute.get("/completed").response(text),
+			group: { admin: contractRoute.get("/admin").response(text) },
+		}).guard(() => {
+			calls.push("user");
 		});
-		const bodies = await Promise.all([
-			call(router.users.get, { params: { id: "1" } }),
-			call(router.use),
-			call(router.group.greeting),
-			call(router.extra),
-		]);
-		expect(bodies.map(({ body }) => body)).toEqual([
-			{ name: "Ada" },
-			"Ada!",
-			"Grace",
-			"extra",
-		]);
+		const admin = api.guard(() => {
+			calls.push("admin");
+		});
+		const router = api.router({
+			handler: () => "handler",
+			completed: api.routes.completed
+				.use(({ next }) => {
+					calls.push("own");
+					return next();
+				})
+				.handler(() => "completed"),
+			group: { admin: admin.routes.group.admin.handler(() => "admin") },
+		});
+		expect((await call(router.handler)).body).toBe("handler");
+		expect(calls.splice(0)).toEqual(["user"]);
+		expect((await call(router.completed)).body).toBe("completed");
+		expect(calls.splice(0)).toEqual(["user", "own"]);
+		expect((await call(router.group.admin)).body).toBe("admin");
+		expect(calls).toEqual(["user", "admin"]);
+	});
+
+	it("rejects a route that skips a router's guards or middleware", () => {
+		const plain = implement(contract);
+		const get = plain.routes.users.get.handler(() => ({ name: "Ada" }));
+		const guarded = plain.guard(() => {});
+		const used = plain.use(({ next }) => next());
+		expect(() => guarded.router({ users: { get } })).toThrow();
+		expect(() => used.router({ users: { get } })).toThrow();
+		expect(() => plain.router({ users: { get } })).not.toThrow();
 	});
 
 	it("rejects contracts that already have a handler, guards or middleware", () => {
-		const get = implement(contract.users.get);
+		const { get } = implement(contract).routes.users;
 		expect(() =>
-			implement(get.handler(() => respond({ name: "Ada" }))),
+			implement({ get: get.handler(() => respond({ name: "Ada" })) }),
 		).toThrow();
-		expect(() => implement(get.use(({ next }) => next()))).toThrow();
-		expect(() => implement(get.guard(() => {}))).toThrow();
+		expect(() => implement({ get: get.use(({ next }) => next()) })).toThrow();
+		expect(() => implement({ get: get.guard(() => {}) })).toThrow();
 	});
 });

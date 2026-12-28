@@ -6,6 +6,7 @@ export default defineMeta({
 		"http-first",
 		"responses-and-errors",
 		"type-safety",
+		"contract-or-implementation-first",
 		"scope",
 		"under-the-hood",
 	],

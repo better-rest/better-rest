@@ -5,10 +5,27 @@ sidebar:
   icon: file-signature
 ---
 
-A contract defines the HTTP interface without handlers, so clients can import
-it without any server code. It uses the same builder as
-[implementation-first routes](/docs/route-builder), imported from
+A contract defines the HTTP interface without handlers: its paths, schemas and errors.
+The server implements it and clients import it, so neither needs the other's code. It uses
+the same builder as [implementation-first routes](/docs/route-builder), imported from
 `@better-rest/core`.
+
+## When to Use It
+
+You don't need a contract for a typed client, since a client gets the same types from
+[implementation-first routes](/docs/quickstart). Write one when the interface has to exist
+without the server's code:
+
+- **The client is in another repository.** Publish the contract as a package. It needs only
+  `@better-rest/core` and your schema library, while a router's types bring in the server's.
+- **The client and server are built at the same time.** Agree on the contract first, and
+  [build the client against a mock](#mock-the-server) until the server is ready.
+- **Someone else runs the server.** Describe the routes you call to get a typed client for
+  an API that doesn't use better-rest, and
+  [validate its responses](#validate-responses).
+
+Otherwise, start implementation-first. A contract splits each route between two files, and
+you can [move to one later](/docs/design/contract-or-implementation-first#3-a-shared-contract).
 
 ## Define the Contract
 
@@ -41,6 +58,11 @@ export const contract = { posts: { create, get } };
   for a stream, and `raw()` for a returned Fetch `Response`.
 - Metadata belongs to the contract, so set it here with `$meta<T>()` and
   `.meta()`.
+
+:::warning[Metadata is public]
+A client that imports the contract has all of it in its bundle. To leave out metadata and
+schemas, [extract the contract](/docs/client/contract-extraction).
+:::
 
 ## Implement It
 
@@ -83,11 +105,6 @@ export const router = {
 
 They can throw the errors that every route in the tree defines.
 
-:::error[Reserved keys]
-`use`, `guard` and `$context` can't be top-level keys of a contract
-tree passed to `implement()`. Using them is a type error.
-:::
-
 ## Call It
 
 Pass the contract to the client as it is:
@@ -103,6 +120,72 @@ const created = await client.posts.create({
 });
 ```
 
-Since the contract has schemas, the client can
-[validate responses](/docs/client/fetch-client#response-validation) with
-them.
+### Mock the Server
+
+Until the server exists, implement the contract with sample data and pass the app's `fetch`
+to the client:
+
+```ts
+import { createClient } from "@better-rest/core";
+import { createApp, implement } from "@better-rest/server";
+import { contract } from "./contract.ts";
+
+const mock = createApp({
+	posts: {
+		create: implement(contract.posts.create).handler(({ body }) => ({
+			id: "1",
+			...body,
+		})),
+		get: implement(contract.posts.get).handler(({ params }) => ({
+			id: params.id,
+			title: "Hello",
+			body: "First post",
+		})),
+	},
+});
+
+const client = createClient(contract, {
+	origin: "http://localhost",
+	fetch: mock.fetch,
+});
+```
+
+The mock validates requests and responses as the server will. When the server is ready,
+remove `fetch` and set its `origin`.
+
+## Validate Responses
+
+When the contract describes a server you don't control, the client's
+[`fetch`](/docs/client/fetch-client#custom-fetch) can validate responses with the called
+route's schemas:
+
+```ts
+import { createClient, type CalledRoute } from "@better-rest/core";
+
+const validateResponse = async (route: CalledRoute, response: Response) => {
+	const schema = route.responses?.[response.status]?.body;
+	if (!schema) return;
+	const body = await response.clone().json(); // the client reads the original
+	const { issues } = await schema["~standard"].validate(body);
+	if (issues) throw new Error("Invalid response.", { cause: issues });
+};
+
+const client = createClient(contract, {
+	origin: "https://api.example.com",
+	fetch: async (request, init, route) => {
+		const response = await fetch(request, init);
+		await validateResponse(route, response);
+		return response;
+	},
+});
+```
+
+- It checks JSON bodies. For other content types, read the copy with the
+  matching method, such as `text()` or `blob()`.
+- The call resolves with the body as it was sent, so transforms, coercions and
+  defaults don't apply. The schema has to accept what the server sends.
+
+:::warning
+Pass the contract itself. An [extracted contract](/docs/client/contract-extraction) has
+no schemas at runtime, though its type says it does, so nothing would be checked.
+:::

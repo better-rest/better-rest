@@ -164,39 +164,8 @@ type FetchLike = (
 
 It returns the response before the client reads it, error responses included.
 
-### Response Validation
-
-When a [contract](/docs/contract-first) describes a server you don't control,
-`fetch` can validate its responses with the called route's schemas:
-
-```ts
-const client = createClient(contract, {
-	origin: "https://api.example.com",
-	fetch: async (request, init, route) => {
-		const response = await fetch(request, init);
-		const schema = route.responses?.[response.status]?.body;
-		const result = await schema?.["~standard"].validate(
-			await response.clone().json(), // the client reads the original
-		);
-		if (result?.issues) {
-			throw new Error("Invalid response.", { cause: result.issues });
-		}
-		return response;
-	},
-});
-```
-
-- It checks JSON bodies. For other content types, read the copy with the
-  matching method, such as `text()` or `blob()`.
-- The call resolves with the body as it was sent, so transforms, coercions and
-  defaults don't apply.
-
-:::warning
-Use this only with contract-first. An implementation-first server already
-validates its responses and sends the schemas' output. Its
-[extracted contract](/docs/client/contract-extraction) has no schemas at
-runtime, though its type says it does, so nothing would be checked.
-:::
+With a contract, `fetch` can also
+[validate responses](/docs/contract-first#validate-responses).
 
 ## Type Helpers
 

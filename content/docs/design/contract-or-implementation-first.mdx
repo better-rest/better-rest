@@ -1,0 +1,81 @@
+---
+title: Contract- or Implementation-First
+description: How to choose between defining your API in a contract or inferring it from the server's implementation.
+---
+
+## Three Stages
+
+### 1. Inferred Responses
+
+```ts
+const get = route
+	.get("/posts/:id")
+	.handler(({ params }) => findPost(params.id));
+```
+
+The client's type is whatever the handler returns, and changing it is a type error in
+every caller it breaks. With the client and server in one codebase, this is often enough.
+
+The response is also whatever the handler returns. If `findPost` returns a database row, a
+new column becomes a part of the API without anyone deciding that it should.
+
+### 2. Defined Responses
+
+```ts
+const get = route
+	.get("/posts/:id")
+	.response(postSchema)
+	.handler(({ params }) => findPost(params.id));
+```
+
+Now the response is a decision. The server validates it, OpenAPI documents it, and a
+`z.object()` schema sends only the fields it declares. Types alone don't do that:
+TypeScript lets a handler return a user with a `passwordHash` that its type doesn't
+mention.
+
+### 3. A Shared Contract
+
+```ts contract.ts
+import { route } from "@better-rest/core";
+
+export const contract = {
+	posts: { get: route.get("/posts/:id").response(postSchema) },
+};
+```
+
+```ts router.ts
+const get = implement(contract.posts.get).handler(({ params }) =>
+	findPost(params.id),
+);
+```
+
+The interface now exists without the server. A typed client doesn't need that, since
+`typeof router` has the same types. What changes is who owns the interface: in the first two
+stages the server does, and clients follow its code. With a contract, both follow something
+they agreed on, which matters
+[when the compiler can't see both sides](/docs/contract-first#when-to-use-it).
+
+The cost is that a route is split in two: to read all of it, you open both the contract and
+the handler.
+
+You don't have to decide at the start. A route with defined responses is already most of a
+contract: move everything but its guards, middleware, context and handler to the contract,
+and `implement()` it with the rest.
+
+An implemented contract route is an ordinary route, so one router can mix all three
+stages.
+
+## Should the Client Validate Responses?
+
+Types are gone at runtime, so a response type is a claim about what the server sends. The
+server can't rely on what a client claims, so it validates every request. Whether the client
+can rely on the server depends on who runs it:
+
+- **You do.** Trust it. The compiler checked the handler, and the server validates the
+  responses you define.
+- **You do, but the client can be older**, such as a mobile app. Validation can catch an
+  incompatible change, but log it instead of rejecting the response, which the app might
+  handle fine.
+- **Someone else does.** [Validate](/docs/contract-first#validate-responses). Nothing connects your
+  contract to their code, so without a check, a mistake shows up as an `undefined` far from
+  the call.

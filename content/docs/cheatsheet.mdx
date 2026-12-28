@@ -726,8 +726,9 @@ it("serves a post", async () => {
 
 ## Contract-first
 
-Define routes in a contract with `@better-rest/core`, and implement them on the
-server. The client imports the contract directly.
+Define routes in a contract with `@better-rest/core` when the interface has to
+exist without the server's code, such as for a client in another repository. The
+server implements it, and the client imports it directly.
 
 [Contract-first](/docs/contract-first)
 

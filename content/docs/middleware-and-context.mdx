@@ -201,7 +201,7 @@ the raw body, pass the runtime's own request through `context`.
 Context can differ for each request, while metadata is fixed for each route.
 Metadata describes a route to code that runs on many routes, such as an access
 check in a guard or an
-[OpenAPI transform](/docs/openapi#transform-operations). Declare its shape
+[OpenAPI transform](/docs/openapi/creating-the-document#transform-operations). Declare its shape
 with `$meta<T>()`, and set it with `.meta()`. The shape comes first, so a misspelled
 key or value is a type error instead of a check that silently doesn't apply:
 

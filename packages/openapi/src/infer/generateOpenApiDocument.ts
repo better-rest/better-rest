@@ -17,7 +17,7 @@ import { inferResponses } from "./inferResponses.ts";
 /**
  * Options of `generateOpenApiDocument()`.
  *
- * @see {@link https://better-rest.dev/docs/openapi#inferred-responses}
+ * @see {@link https://better-rest.dev/docs/openapi/inferred-responses}
  */
 export type GenerateOpenApiDocumentOptions = CreateOpenApiDocumentOptions & {
 	/** The name of the file's export with the routes. Defaults to `"router"`. */
@@ -33,11 +33,11 @@ export type GenerateOpenApiDocumentOptions = CreateOpenApiDocumentOptions & {
  * Generates an OpenAPI document from the file that exports the routes, and
  * documents the responses that routes don't define from their TypeScript types.
  *
- * @remarks Experimental. It imports the file and needs TypeScript 7.1 or later, so
- * run it at build time. The path is relative to the working directory and
+ * @remarks It imports the file, and needs TypeScript 7.1 or later and the source
+ * files where it runs. The path is relative to the working directory and
  * defaults to `"router.ts"`.
  *
- * @see {@link https://better-rest.dev/docs/openapi#inferred-responses}
+ * @see {@link https://better-rest.dev/docs/openapi/inferred-responses}
  */
 export async function generateOpenApiDocument(
 	file = "router.ts",

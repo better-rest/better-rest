@@ -1,0 +1,97 @@
+---
+title: Inferred Responses
+description: Document the responses that routes don't define, from the TypeScript types of their handlers.
+---
+
+`generateOpenApiDocument()` documents a route's response from what its handler returns,
+so you don't need to write a response schema only for the document. It needs TypeScript
+7.1 or later:
+
+```package-install
+npm i @better-rest/openapi
+npm i -D typescript@^7.1.2
+```
+
+```ts openapi.ts
+import { generateOpenApiDocument } from "@better-rest/openapi/infer";
+
+const document = await generateOpenApiDocument("./router.ts", {
+	info: { title: "Blog API", version: "1.0.0" },
+});
+```
+
+The path is relative to the working directory. The file is also imported, to read the
+request schemas, so export the router from a file that doesn't start the server.
+
+[Serve it](/docs/openapi/serving-the-document) like any other document.
+
+## When to Generate It
+
+It needs TypeScript and the source files wherever it runs:
+
+- **When the server starts** is the simplest, and keeps the document up to date in
+  development. In production, it works if you deploy the `.ts` files and install
+  TypeScript as a regular dependency.
+- **In a build step**, the server needs neither. Use it when you bundle the server, or
+  install only production dependencies.
+
+For a build step, write the document to a file:
+
+```ts generate-openapi.ts
+import { writeFile } from "node:fs/promises";
+import { generateOpenApiDocument } from "@better-rest/openapi/infer";
+
+const document = await generateOpenApiDocument("./router.ts", {
+	info: { title: "Blog API", version: "1.0.0" },
+});
+await writeFile("openapi.json", JSON.stringify(document));
+```
+
+The server then imports the file:
+
+```ts openapi.ts
+import document from "./openapi.json" with { type: "json" };
+```
+
+## What's Inferred
+
+```ts router.ts
+type Post = { id: string; title: string; publishedAt: Date };
+
+export const router = {
+	posts: {
+		get: route
+			.get("/posts/:id")
+			.params(z.object({ id: z.string() }))
+			.handler(({ params }): Promise<Post> => findPost(params.id)),
+	},
+};
+// The 200 response is the schema `Post`, with `publishedAt` as a `date-time` string.
+```
+
+- Types are documented as the JSON they're sent as, so a `Date` is a `date-time` string
+  and a class with `toJSON()` is what that returns.
+- Named types become `components.schemas`, with their TSDoc comments as descriptions.
+- Responses defined with `.response()` are documented from their schemas.
+- A handler that returns `any` or a Fetch `Response` keeps the placeholder, with a
+  warning. A type inside a response that can't be converted is documented as `{}`, also
+  with a warning.
+
+Requests are always documented from their schemas. When a response has to be documented
+exactly, define it with `.response()` too.
+
+## Options
+
+It takes the [document options](/docs/openapi/creating-the-document#document-options) and two of its own:
+
+```ts
+type GenerateOpenApiDocumentOptions = CreateOpenApiDocumentOptions & {
+	/** The name of the file's export with the routes. Defaults to `"router"`. */
+	exportName?: string;
+	/**
+	 * Receives a message for each type that can't be documented. Defaults to
+	 * `console.warn`.
+	 */
+	onWarning?: (message: string) => void;
+};
+```

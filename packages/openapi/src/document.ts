@@ -64,7 +64,7 @@ export type OpenApiDocument = {
  *
  * @remarks The document fields are copied to the document as they are.
  *
- * @see {@link https://better-rest.dev/docs/openapi#document-options}
+ * @see {@link https://better-rest.dev/docs/openapi/creating-the-document#document-options}
  */
 export type CreateOpenApiDocumentOptions = Partial<
 	Omit<OpenApiDocument, "info" | "paths">
@@ -200,7 +200,7 @@ export const createDocument = (
 /**
  * Generates an OpenAPI document from a route tree or contract.
  *
- * @see {@link https://better-rest.dev/docs/openapi}
+ * @see {@link https://better-rest.dev/docs/openapi/creating-the-document}
  */
 export function createOpenApiDocument(
 	contract: Contract,

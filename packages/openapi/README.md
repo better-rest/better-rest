@@ -811,9 +811,13 @@ export const client = createClient(contract);
 
 ## OpenAPI
 
-Generate an OpenAPI document from the routes.
+Generate an OpenAPI document from the routes. `generateOpenApiDocument()` from
+`@better-rest/openapi/infer` also documents responses that routes don't define,
+from the types of their handlers.
 
-[OpenAPI](https://better-rest.dev/docs/openapi)
+[Creating the Document](https://better-rest.dev/docs/openapi/creating-the-document),
+[Inferred Responses](https://better-rest.dev/docs/openapi/inferred-responses) and
+[Serving the Document](https://better-rest.dev/docs/openapi/serving-the-document)
 
 ```ts
 import { createOpenApiDocument } from "@better-rest/openapi";
@@ -837,22 +841,6 @@ const router = {
 const document = createOpenApiDocument(router, {
 	info: { title: "Blog API", version: "1.0.0" },
 });
-```
-
-At build time, `generateOpenApiDocument()` can also document responses that
-routes don't define, from the types of their handlers. It's experimental and
-needs TypeScript 7.1 or later.
-
-[Inferred responses](https://better-rest.dev/docs/openapi#inferred-responses)
-
-```ts
-import { writeFile } from "node:fs/promises";
-import { generateOpenApiDocument } from "@better-rest/openapi/infer";
-
-const document = await generateOpenApiDocument("./router.ts", {
-	info: { title: "Blog API", version: "1.0.0" },
-});
-await writeFile("openapi.json", JSON.stringify(document));
 ```
 
 ## MCP Tools

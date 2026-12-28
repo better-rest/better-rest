@@ -1,8 +1,6 @@
 ---
-title: OpenAPI
-description: Generate an OpenAPI document from your routes.
-sidebar:
-  icon: file-json
+title: Creating the Document
+description: Generate an OpenAPI document from your routes and their schemas.
 ---
 
 ```package-install
@@ -20,14 +18,8 @@ const document = createOpenApiDocument(router, {
 
 It takes a router or a [contract](/docs/contract-first).
 
-To serve the document, such as for Scalar or Swagger UI, return it from a route next
-to the ones it describes:
-
-```ts
-const openapi = route.get("/openapi.json").handler(() => document);
-
-export default createApp({ ...router, openapi });
-```
+[Serve it](/docs/openapi/serving-the-document) with a page to browse the API, or generate a client in
+another language from it.
 
 ## What's Documented
 
@@ -35,8 +27,8 @@ Every route becomes an operation, with its method, path, parameters, request
 body, responses and errors.
 
 - `createOpenApiDocument()` documents only responses defined with `.response()`.
-  A route with [inferred responses](#inferred-responses) gets a placeholder
-  `default` response.
+  A route without one gets a placeholder `default` response, unless you document
+  its [inferred responses](/docs/openapi/inferred-responses).
 - Each defined error is a JSON response for its status. Errors that share a
   status are documented as one response with a `oneOf`.
 - Built-in errors are documented only when the route defines them.
@@ -50,52 +42,6 @@ body, responses and errors.
   parameters. Describe credentials with `security`.
 - Query arrays are `name[]` keys, or repeated `name` keys when the query schema
   implements [Standard JSON Schema](https://standardschema.dev/json-schema).
-
-## Inferred Responses
-
-`generateOpenApiDocument()` also documents the responses that routes don't define, from
-the TypeScript types of their handlers. It's experimental. It takes the path of the file
-that exports the router, and needs TypeScript 7.1 or later:
-
-```package-install
-npm i -D typescript@^7.1.2
-```
-
-Run it at build time, where the source files are:
-
-```ts openapi.ts
-import { writeFile } from "node:fs/promises";
-import { generateOpenApiDocument } from "@better-rest/openapi/infer";
-
-const document = await generateOpenApiDocument("./router.ts", {
-	info: { title: "Blog API", version: "1.0.0" },
-});
-await writeFile("openapi.json", JSON.stringify(document));
-```
-
-- The path is relative to the working directory and defaults to `router.ts`.
-- The file is imported to read the request schemas, so export the router from a file
-  that doesn't start the server.
-- Types are documented as the JSON they're sent as, so a `Date` is a `date-time` string
-  and a class with `toJSON()` is what that returns.
-- Named types become `components.schemas`, with their TSDoc comments as descriptions.
-- Responses defined with `.response()` are documented from their schemas.
-- A handler that returns `any` or a Fetch `Response` keeps the placeholder, with a
-  warning.
-
-It takes the [document options](#document-options) and two of its own:
-
-```ts
-type GenerateOpenApiDocumentOptions = CreateOpenApiDocumentOptions & {
-	/** The name of the file's export with the routes. Defaults to `"router"`. */
-	exportName?: string;
-	/**
-	 * Receives a message for each type that can't be documented. Defaults to
-	 * `console.warn`.
-	 */
-	onWarning?: (message: string) => void;
-};
-```
 
 ## Schemas
 

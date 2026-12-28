@@ -1,17 +1,55 @@
 ---
 title: Middleware and Context
-description: Run code around handlers, pass values to them, and describe routes with metadata.
+description: Decide who can use a route, run code around its handler, and give it what it needs.
 sidebar:
   icon: layers
 ---
 
-Guards and middleware belong to a route, or to a builder that many routes share.
-A guard runs first and decides whether the caller can use the route. Middleware
-runs around the handler, such as for transactions, timing or caching. Both pass
-values to the handler through `context`, typed.
+What do you want to do?
 
-For what concerns every request and not a route, such as CORS or an access log,
-use [app middleware](/docs/server/app-middleware).
+| You want to                                                                 | Use                                           |
+| --------------------------------------------------------------------------- | --------------------------------------------- |
+| Decide whether the caller can use a route, such as only when signed in      | A guard, with `.guard()`                      |
+| Wrap the handler, such as in a transaction, a cache or a retry              | Middleware, with `.use()`                     |
+| Give routes something the server has, such as a database client             | Context, with `$context<T>()`                 |
+| Let shared code treat routes differently, such as by the access they need   | Metadata, with `$meta<T>()` and `.meta()`     |
+| Handle every request, also when no route matches, such as for CORS or a log | [App middleware](/docs/server/app-middleware) |
+
+A guard runs first, then the request is validated, and then middleware runs around the
+handler. All of them belong to a route, or to a builder that many routes share, except
+app middleware, which belongs to the app.
+
+## Guards
+
+A guard decides whether the caller can use the route, before the request's input
+is read. A caller who isn't signed in then gets a `401`, even when their request
+is also invalid:
+
+```ts
+const authenticated = route
+	.error("UNAUTHORIZED", { status: 401 })
+	.guard(async ({ request, errors }) => {
+		const user = await authenticate(request.headers.get("authorization"));
+		if (!user) throw errors.UNAUTHORIZED();
+		return { context: { user } };
+	});
+
+const create = authenticated
+	.post("/posts")
+	.body(z.object({ title: z.string(), body: z.string() }))
+	.handler(({ body, context }) => createPost(body, context.user));
+```
+
+A guard only decides, so nothing runs inside it and it has no `next()`. To run code
+around the handler, use middleware.
+
+- Throw to reject. Return `{ context }` to add values to the context, or nothing
+  to continue.
+- It receives the `request`, `context`, `route` and `errors`. A check that needs
+  the input, such as whether the user owns the post, goes in `.use()` or the
+  handler.
+- Guards run in the order they're added, wherever the schemas are defined. Add
+  them before any `.use()`.
 
 ## Add Middleware
 
@@ -35,6 +73,7 @@ const list = route
   again runs the rest again, such as to retry.
 - Return the response from `next()`, or `respond()` to answer without running
   the handler.
+- `next({ context })` adds values to the context, as a guard does by returning them.
 - Middleware sees the types of the request schemas and errors defined before
   its `.use()`.
 - Errors thrown later in the chain come out of `next()`, so `try`/`finally`
@@ -45,51 +84,52 @@ A streamed body is sent after the chain returns, so code after `next()` runs
 before a stream finishes.
 :::
 
-## Guards
+### Change the Response
 
-A guard decides whether the caller can use the route, before the request's input
-is read. A caller who isn't signed in then gets a `401`, even when their request
-is also invalid:
-
-```ts
-const authenticated = route
-	.error("UNAUTHORIZED", { status: 401 })
-	.guard(async ({ request, errors }) => {
-		const user = await authenticate(request.headers.get("authorization"));
-		if (!user) throw errors.UNAUTHORIZED();
-		return { context: { user } };
-	});
-
-const create = authenticated
-	.post("/posts")
-	.body(z.object({ title: z.string(), body: z.string() }))
-	.handler(({ body, context }) => createPost(body, context.user));
-```
-
-- Throw to reject. Return `{ context }` to add values to the context, or nothing
-  to continue.
-- It receives the `request`, `context`, `route` and `errors`. A check that needs
-  the input, such as whether the user owns the post, goes in `.use()` or the
-  handler.
-- Guards run in the order they're added, wherever the schemas are defined. Add
-  them before any `.use()`.
-
-## Request
-
-Guards, middleware and handlers receive the `request` as it was sent:
+`next()` returns the response with its `status`, `headers`, `cookies` and `body`,
+which is what the handler returned. Return a copy to change it:
 
 ```ts
-type HttpRequest = {
-	method: string;
-	url: string;
-	/** The headers as they were sent, before validation. Also iterable. */
-	headers: Pick<Headers, "get" | "has">;
-};
+const cached = route.use(async ({ next }) => {
+	const response = await next();
+	return {
+		...response,
+		headers: { ...response.headers, "cache-control": "max-age=60" },
+	};
+});
 ```
 
-It's the same on every runtime. Cookies are in the `cookie` header, which you parse
-with a library. For anything else, such as the client's address, an abort signal or
-the raw body, pass the runtime's own request through `context`.
+A changed `body` must keep its type. The client is typed by the handler or
+`.response()`, not by what middleware returns.
+
+### Respond and Catch
+
+Middleware can answer by itself with `respond()`, or turn errors from your own
+code into the route's errors:
+
+```ts
+const list = route
+	.get("/posts")
+	.response(z.array(postSchema))
+	.use(({ respond, next }) => (isPaused() ? respond([]) : next()))
+	.handler(() => findPosts());
+
+const withUserNotFound = route.error(UserNotFound).use(async ({ next }) => {
+	try {
+		return await next();
+	} catch (error) {
+		if (error instanceof RecordNotFound) {
+			throw new UserNotFound({ data: { id: error.id }, cause: error });
+		}
+		throw error;
+	}
+});
+```
+
+- In middleware, `respond()` accepts the statuses defined before it. If
+  middleware responds, define the route's responses before its `.use()`.
+- What middleware returns is validated and sent the same way as a handler's
+  response.
 
 ## Context
 
@@ -97,7 +137,7 @@ the raw body, pass the runtime's own request through `context`.
 
 - **Initial context**: values the server provides for every request, such as a
   database client or the runtime's own request. Declare them with
-  `$context<T>()`.
+  `$context<T>()`. Methods that start with `$` only declare types.
 - **Injected context**: values that a guard returns or middleware passes to
   `next({ context })`, typed for everything after it.
 
@@ -139,52 +179,61 @@ declare module "@better-rest/server" {
 }
 ```
 
-## Change the Response
+## Request
 
-`next()` returns the response with its `status`, `headers`, `cookies` and `body`,
-which is what the handler returned. Return a copy to change it:
+Guards, middleware and handlers receive the `request` as it was sent:
 
 ```ts
-const cached = route.use(async ({ next }) => {
-	const response = await next();
-	return {
-		...response,
-		headers: { ...response.headers, "cache-control": "max-age=60" },
-	};
-});
+type HttpRequest = {
+	method: string;
+	url: string;
+	/** The headers as they were sent, before validation. Also iterable. */
+	headers: Pick<Headers, "get" | "has">;
+};
 ```
 
-A changed `body` must keep its type. The client is typed by the handler or
-`.response()`, not by what middleware returns.
+It's the same on every runtime. Cookies are in the `cookie` header, which you parse
+with a library. For anything else, such as the client's address, an abort signal or
+the raw body, pass the runtime's own request through `context`.
 
-## Respond and Catch
+## Metadata
 
-Middleware can answer by itself with `respond()`, or turn errors from your own
-code into the route's errors:
+Context can differ for each request, while metadata is fixed for each route.
+Metadata describes a route to code that runs on many routes, such as an access
+check in a guard or an
+[OpenAPI transform](/docs/openapi#transform-operations). Declare its shape
+with `$meta<T>()`, and set it with `.meta()`. The shape comes first, so a misspelled
+key or value is a type error instead of a check that silently doesn't apply:
 
 ```ts
-const list = route
-	.get("/posts")
-	.response(z.array(postSchema))
-	.use(({ respond, next }) => (isPaused() ? respond([]) : next()))
-	.handler(() => findPosts());
+type Access = "public" | "signed-in" | "posts:write";
 
-const withUserNotFound = route.error(UserNotFound).use(async ({ next }) => {
-	try {
-		return await next();
-	} catch (error) {
-		if (error instanceof RecordNotFound) {
-			throw new UserNotFound({ data: { id: error.id }, cause: error });
-		}
-		throw error;
+const base = route
+	.$meta<{ access: Access }>()
+	.meta({ access: "signed-in" }) // the default
+	.guard(({ route, request }) => {
+		checkAccess(route.meta.access, request);
+	});
+
+base.get("/health").meta({ access: "public" });
+base.post("/posts").meta({ access: "posts:delete" }); // type error
+```
+
+- Repeated `.meta()` calls are merged, and a later value for the same key wins.
+- Guards and middleware see the keys that are set before them. The others, and all
+  keys in ones that are defined once, may be `undefined`, since a route may not
+  set them.
+
+To use one shape for every route, augment `DefaultMeta` instead. Augment
+`@better-rest/core` for routes defined with it:
+
+```ts
+declare module "@better-rest/server" {
+	interface DefaultMeta {
+		access: Access;
 	}
-});
+}
 ```
-
-- In middleware, `respond()` accepts the statuses defined before it. If
-  middleware responds, define the route's responses before its `.use()`.
-- What middleware returns is validated and sent the same way as a handler's
-  response.
 
 ## Share Between Routes
 
@@ -237,40 +286,3 @@ const profile = base
 It's typed by what its builder declares, such as `db` and `UNAUTHORIZED` here. A
 route that uses it must declare the same, or it's a type error. Defined on `route`
 itself, it can be added to any route.
-
-## Metadata
-
-Metadata describes a route to code that runs on many routes, such as an access
-check in a guard or an
-[OpenAPI transform](/docs/openapi#transform-operations). Declare its shape
-with `$meta<T>()`, and set it with `.meta()`:
-
-```ts
-type Access = "public" | "signed-in" | "posts:write";
-
-const base = route
-	.$meta<{ access: Access }>()
-	.meta({ access: "signed-in" }) // the default
-	.guard(({ route, request }) => {
-		checkAccess(route.meta.access, request);
-	});
-
-base.get("/health").meta({ access: "public" });
-base.post("/posts").meta({ access: "posts:delete" }); // type error
-```
-
-- Repeated `.meta()` calls are merged, and a later value for the same key wins.
-- Guards and middleware see the keys that are set before them. The others, and all
-  keys in ones that are defined once, may be `undefined`, since a route may not
-  set them.
-
-To use one shape for every route, augment `DefaultMeta` instead. Augment
-`@better-rest/core` for routes defined with it:
-
-```ts
-declare module "@better-rest/server" {
-	interface DefaultMeta {
-		access: Access;
-	}
-}
-```

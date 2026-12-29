@@ -52,7 +52,7 @@ describe("request", () => {
 		// The mount path alone serves the `/` route.
 		await executeRequest({ method: "GET", path: "/" }, undefined, options);
 		expect(fetch.mock.calls.map(([request]) => request.url)).toEqual([
-			"https://example.test/api/users/a%2Fb/hello%20world?tags%5B%5D=a&tags%5B%5D=b&page=0",
+			"https://example.test/api/users/a%2Fb/hello%20world?tags=a&tags=b&page=0",
 			"https://example.test/api",
 		]);
 	});

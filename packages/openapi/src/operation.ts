@@ -8,10 +8,7 @@ import {
 	type RouteErrorDefinition,
 	type RouteRequestDefinition,
 } from "@better-rest/core/contract";
-import {
-	queryArrayKeys,
-	type StandardSchemaV1,
-} from "@better-rest/core/standard-schema";
+import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import type { DocumentSchemas, SchemaProperty } from "./components.ts";
 
 type OpenApiSchema = Record<string, unknown>;
@@ -100,7 +97,6 @@ const createParameters = (
 ): OpenApiParameter[] => {
 	if (!schemas) return [];
 
-	const arrayKeys = location === "query" ? queryArrayKeys(schemas) : undefined;
 	const byName = new Map<string, SchemaProperty[]>();
 	for (const schema of schemas) {
 		for (const property of documentSchemas.toProperties(schema, "input")) {
@@ -118,21 +114,13 @@ const createParameters = (
 				? property!.toSchema()
 				: { allOf: properties.map(({ toSchema }) => toSchema()) };
 		const resolved = properties.length === 1 ? property!.resolved : {};
-		const parameter: OpenApiParameter = {
+		return {
 			name,
 			in: location,
 			required: location === "path" || properties.some((p) => p.required),
 			...describedBy(resolved),
 			schema: propertySchema,
 		};
-		// Arrays are documented as repeated keys when the server also receives them
-		// without `[]`, and otherwise as the `name[]` keys the client sends.
-		if (arrayKeys?.has(name)) {
-			return { ...parameter, style: "form", explode: true };
-		}
-		return location === "query" && resolved.type === "array"
-			? { ...parameter, name: `${name}[]`, style: "form", explode: true }
-			: parameter;
 	});
 };
 

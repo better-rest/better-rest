@@ -90,7 +90,7 @@ describe("route pipeline", () => {
 		expect(request.bodyUsed).toBe(false);
 	});
 
-	it("collects query arrays with or without brackets when the schema's JSON Schema has them", async () => {
+	it("collects repeated query keys that are arrays in the schema's JSON Schema", async () => {
 		type QueryInput = { tags: string[]; ids: string[]; page: string };
 		const query: StandardSchemaV1<QueryInput> = {
 			"~standard": {
@@ -116,7 +116,7 @@ describe("route pipeline", () => {
 		const app = createApp({ route: implementation });
 		const queryOf = async (search: string) =>
 			(await app.fetch(new Request(`http://localhost/${search}`))).json();
-		expect(await queryOf("?tags=a&tags[]=b&page=1&page=2")).toEqual({
+		expect(await queryOf("?tags=a&tags=b&page=1&page=2")).toEqual({
 			tags: ["a", "b"],
 			page: "2",
 		});

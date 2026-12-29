@@ -200,7 +200,7 @@ Plain data is sent as JSON, and files, bytes and forms as they are. To send
 text in another format, set its `content-type`. Each side reads a body by that
 header: JSON is parsed, text is a string, forms are `FormData` or
 `URLSearchParams`, and anything else is a `Blob`. Arrays in a query are sent as
-`key[]` keys.
+repeated keys, and need a schema that implements Standard JSON Schema.
 
 A route accepts JSON and `multipart/form-data`, and answers other types with a
 `415` unless its headers schema declares them. A response that fails its schema
@@ -234,7 +234,7 @@ const client = createClient(router, {
 	fetch: app.fetch,
 });
 
-// GET /posts.csv?tags[]=news&tags[]=release
+// GET /posts.csv?tags=news&tags=release
 const csv = await client.export({ query: { tags: ["news", "release"] } });
 console.log(csv.body); // "id,title,tags\n1,Hello,news release"
 

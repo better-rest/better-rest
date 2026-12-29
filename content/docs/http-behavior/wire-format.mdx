@@ -32,13 +32,12 @@ await client.search({
 	params: { id: 7 },
 	query: { page: 2, tags: ["news", "release"] },
 });
-// GET /users/7/posts?page=2&tags[]=news&tags[]=release
+// GET /users/7/posts?page=2&tags=news&tags=release
 ```
 
-- Arrays are sent as `key[]` keys. When the query schema implements
-  [Standard JSON Schema](https://standardschema.dev/json-schema), an array key is
-  also received without `[]`, as in `?tags=news&tags=release`. Other repeated
-  keys keep their last value.
+- Arrays are sent as repeated keys, and work when the query schema implements
+  [Standard JSON Schema](https://standardschema.dev/json-schema). Otherwise the
+  schema receives only the last value, as a string.
 - `undefined` values and empty arrays are left out.
 - Header names are lowercase.
 

@@ -333,7 +333,7 @@ describe("operation", () => {
 		]);
 	});
 
-	it("documents query arrays without brackets when the server receives them without", () => {
+	it("documents query arrays under their own name", () => {
 		const tags = { type: "array", items: { type: "string" } };
 		const list = route.get("/").query(
 			withJsonSchema<{ tags?: string[] }>(() => ({
@@ -346,27 +346,6 @@ describe("operation", () => {
 				name: "tags",
 				in: "query",
 				required: false,
-				style: "form",
-				explode: true,
-				schema: tags,
-			},
-		]);
-	});
-
-	it("documents other query arrays the way the client sends them", () => {
-		const tags = { type: "array", items: { type: "string" } };
-		const list = route.get("/").query(type<{ tags?: string[] }>());
-		expect(
-			operationOf(list, {
-				schemaConverter: () => ({ type: "object", properties: { tags } }),
-			}).parameters,
-		).toEqual([
-			{
-				name: "tags[]",
-				in: "query",
-				required: false,
-				style: "form",
-				explode: true,
 				schema: tags,
 			},
 		]);

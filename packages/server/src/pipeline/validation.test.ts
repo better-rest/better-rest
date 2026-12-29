@@ -20,14 +20,10 @@ describe("validation", () => {
 			"a=&=b&&c=d=e",
 			"a&b&c=d",
 			"url=http://localhost/?page=2",
-			"name=a+b&encoded=%C3%A4%20x&bad=%E0%A4%A&tags%5B%5D=x",
+			"name=a+b&encoded=%C3%A4%20x&bad=%E0%A4%A",
 		]) {
 			expect(parseQuery(`http://localhost/posts?${query}`)).toEqual(
-				Object.fromEntries(
-					[...new URLSearchParams(query)].map(([key, value]) =>
-						key.endsWith("[]") ? [key.slice(0, -2), [value]] : [key, value],
-					),
-				),
+				Object.fromEntries(new URLSearchParams(query)),
 			);
 		}
 	});

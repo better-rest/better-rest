@@ -29,12 +29,10 @@ const noArrayKeys: ReadonlySet<string> = new Set();
 const setQueryValue = (
 	data: Record<string, unknown>,
 	arrayKeys: ReadonlySet<string>,
-	wireKey: string,
+	key: string,
 	value: string,
 ) => {
-	const isMarked = wireKey.endsWith("[]");
-	const key = isMarked ? wireKey.slice(0, -2) : wireKey;
-	if (!isMarked && !arrayKeys.has(key)) {
+	if (!arrayKeys.has(key)) {
 		data[key] = value;
 		return;
 	}

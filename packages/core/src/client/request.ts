@@ -153,7 +153,7 @@ const serializeQuery = (query: unknown) => {
 	for (const [key, value] of Object.entries(query ?? {})) {
 		if (Array.isArray(value)) {
 			for (const item of value) {
-				searchParams.append(`${key}[]`, String(item));
+				searchParams.append(key, String(item));
 			}
 			continue;
 		}

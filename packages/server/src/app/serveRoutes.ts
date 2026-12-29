@@ -76,6 +76,12 @@ export type AppOptions = {
 export type Runtime<TRequest, TTarget, TOutput> = RequestReader<TRequest> & {
 	// Throws only before the response starts.
 	write: (result: Sent, target: TTarget) => MaybePromise<TOutput>;
+	// Writes a result that app middleware doesn't get, where the runtime has a
+	// faster way than encoding it first. Throws like `write`.
+	writeUnencoded?: (
+		result: RouteResult | Response,
+		target: TTarget,
+	) => MaybePromise<TOutput>;
 };
 
 type ServeOptions<TRequest> = AppOptions & {
@@ -130,6 +136,10 @@ export const serveRoutes = <TRequest, TTarget, TOutput>(
 		},
 	);
 	const matchRoute = createRouteMatcher(routes);
+	const writeResult =
+		runtime.writeUnencoded ??
+		((result: RouteResult | Response, target: TTarget) =>
+			runtime.write(encodeResult(result), target));
 
 	const runMatch = (
 		match: RouteMatch<TRequest> | undefined,
@@ -188,10 +198,8 @@ export const serveRoutes = <TRequest, TTarget, TOutput>(
 			}
 			const result = runMatch(match, request, httpRequest, args);
 			return isThenable(result)
-				? result
-						.then((value) => runtime.write(encodeResult(value), target))
-						.catch(fail)
-				: runtime.write(encodeResult(result), target);
+				? result.then((value) => writeResult(value, target)).catch(fail)
+				: writeResult(result, target);
 		} catch (error) {
 			return fail(error);
 		}

@@ -1,6 +1,7 @@
 import {
 	encodeBody,
 	isAsyncIterable,
+	isJsonBody,
 	normalizeMediaType,
 	type BodyValue,
 } from "@better-rest/core/body";
@@ -39,9 +40,9 @@ type EventStreamBody = Extract<RouteResult["body"], { stream: unknown }>;
 
 export type Sent = EncodedResult | Response;
 
-// Every response is encoded here, before app middleware or the runtime gets it,
-// so a body that can't be encoded is an error response to both. `call()` and
-// tools use the value as it is.
+// Encodes a response before app middleware or the runtime gets it, so a body that
+// can't be encoded is an error response to both. `call()` and tools use the value
+// as it is.
 export const encodeResult = (result: RouteResult | Response): Sent => {
 	if (result instanceof Response) return result;
 	const { status, headers, cookies, body } = result;
@@ -139,6 +140,27 @@ export const addHeaders = (
 	for (const cookie of cookies ?? []) add("set-cookie", cookie);
 };
 
+// Like `addHeaders`, but faster on Bun. `Headers` ignores the case of names, so
+// they aren't lowercased.
+const setHeaders = (
+	response: Response,
+	{
+		headers,
+		cookies,
+		body,
+	}: Omit<EncodedResult, "status" | "body"> & { body?: unknown },
+): Response => {
+	for (const name in headers) {
+		const value = headers[name];
+		if (value === undefined || (body && name === "content-type")) continue;
+		if (cookies?.length && name === "set-cookie") continue;
+		response.headers.set(name, String(value));
+	}
+	if (cookies)
+		for (const cookie of cookies) response.headers.append("set-cookie", cookie);
+	return response;
+};
+
 export const toResponse = (result: Sent): Response => {
 	if (result instanceof Response) return result;
 	const { status, body } = result;
@@ -147,11 +169,30 @@ export const toResponse = (result: Sent): Response => {
 		: "stream" in body
 			? createEventStreamResponse(body, status)
 			: createBodyResponse(body, status);
-	addHeaders(result, (name, value) => {
-		if (name === "set-cookie") response.headers.append(name, value);
-		else response.headers.set(name, value);
-	});
-	return response;
+	return setHeaders(response, result);
+};
+
+// `Response.json()` is faster than encoding first on Bun, but slower on Node. It
+// throws for the same values. App middleware needs the encoded body, so this is
+// only for responses it doesn't get.
+export const toUnencodedResponse = (
+	result: RouteResult | Response,
+): Response => {
+	if (!isBun || result instanceof Response || !result.body)
+		return toResponse(encodeResult(result));
+	const { status, body } = result;
+	if (
+		"stream" in body ||
+		body.contentType !== "application/json" ||
+		!isJsonBody(body.value, body.contentType)
+	) {
+		return toResponse(encodeResult(result));
+	}
+	const response =
+		status === 200
+			? Response.json(body.value)
+			: Response.json(body.value, { status });
+	return setHeaders(response, result);
 };
 
 export const toErrorResult = (error: RouteError): Sent => {

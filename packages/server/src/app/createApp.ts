@@ -5,7 +5,7 @@ import type {
 import type { HttpMethod } from "@better-rest/core/contract";
 import type { EmptyObject } from "@better-rest/core/utils";
 import { bodyAlreadyRead } from "../pipeline/requestHandler.ts";
-import { toResponse } from "../pipeline/response.ts";
+import { toResponse, toUnencodedResponse } from "../pipeline/response.ts";
 import { serveRoutes, type AppOptions, type Runtime } from "./serveRoutes.ts";
 
 /**
@@ -79,6 +79,7 @@ const fetchRuntime: Runtime<Request, undefined, Response> = {
 	},
 	toHttpRequest: (request) => request,
 	write: (result) => toResponse(result),
+	writeUnencoded: (result) => toUnencodedResponse(result),
 };
 
 /**

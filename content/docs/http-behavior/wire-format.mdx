@@ -36,8 +36,10 @@ await client.search({
 ```
 
 - Arrays are sent as repeated keys, and work when the query schema implements
-  [Standard JSON Schema](https://standardschema.dev/json-schema). Otherwise the
-  schema receives only the last value, as a string.
+  [Standard JSON Schema](https://standardschema.dev/json-schema), as Zod and
+  ArkType do. Wrap a Valibot schema in `toStandardJsonSchema()` from
+  `@valibot/to-json-schema`. Otherwise the schema receives only the last value,
+  as a string.
 - `undefined` values and empty arrays are left out.
 - Header names are lowercase.
 

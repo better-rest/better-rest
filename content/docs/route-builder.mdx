@@ -71,8 +71,10 @@ const create = route
 	.handler(({ body }) => createPost(body.title, body.cover));
 ```
 
-The client takes the same object, or `FormData`. Fields arrive as strings or
-files, and otherwise work [as in a
+The client takes the same object, or `FormData`, and sends it as
+`multipart/form-data`. The route also accepts
+`application/x-www-form-urlencoded`, the default of HTML forms and `curl -d`.
+Fields arrive as strings or files, and otherwise work [as in a
 query](/docs/http-behavior/wire-format#params-query-and-headers).
 
 ## Responses

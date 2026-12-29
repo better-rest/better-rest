@@ -1,11 +1,10 @@
-import type { ResponseDefinition } from "@better-rest/core/contract";
 import {
-	isUncheckedSchema,
 	type StandardSchemaV1,
 	validateStandardSchema,
 } from "@better-rest/core/standard-schema";
 import { isThenable, type MaybePromise } from "@better-rest/core/utils";
-import type { RequestSchemas } from "../routing/match.ts";
+import type { RouteRequestDefinition } from "@better-rest/core/contract";
+import type { ResponseSchemas } from "../routing/match.ts";
 import { NullObject } from "../routing/nullObject.ts";
 import { isSseServerEvent } from "./sse.ts";
 import {
@@ -115,13 +114,13 @@ const validateStackedRequestSegment = (
 };
 
 const validateRequestSegment = (
-	schemas: RequestSchemas[keyof RequestSchemas],
+	schemas: RouteRequestDefinition[keyof RouteRequestDefinition],
 	input: unknown,
 ): MaybePromise<SegmentValidationResult> | undefined => {
 	if (!schemas) return undefined;
 	return schemas.length > 1
 		? validateStackedRequestSegment(schemas, input)
-		: validateStandardSchema(schemas[0], input);
+		: validateStandardSchema(schemas[0]!, input);
 };
 
 // A segment without a result keeps its value.
@@ -152,7 +151,7 @@ const applyValidated = (
 
 // Replaces the segments with their validated values, in the object it's given.
 export function validateRequestSegments(
-	schemas: RequestSchemas,
+	schemas: RouteRequestDefinition,
 	segments: RequestSegments,
 ): MaybePromise<RequestSegments> {
 	const body = validateRequestSegment(schemas.body, segments.body);
@@ -172,7 +171,7 @@ export function validateRequestSegments(
 	return applyValidated(segments, body, query, params, headers);
 }
 
-type ResponseParts = {
+export type ResponseParts = {
 	headers: Record<string, unknown> | undefined;
 	body: unknown;
 };
@@ -197,18 +196,16 @@ const toValidResponse = (
 // response without a headers schema declares no contract for its headers, so
 // it sends the ones it was given.
 export const validateResponse = (
-	schema: ResponseDefinition,
+	schemas: ResponseSchemas,
 	headers: ResponseParts["headers"],
 	body: unknown,
 ): MaybePromise<ResponseParts> => {
-	const headersResult =
-		schema.headers && !isUncheckedSchema(schema.headers)
-			? validateStandardSchema(schema.headers, headers ?? {})
-			: undefined;
-	const bodyResult =
-		schema.body && !schema.sse && !isUncheckedSchema(schema.body)
-			? validateStandardSchema(schema.body, body)
-			: undefined;
+	const headersResult = schemas.headers
+		? validateStandardSchema(schemas.headers, headers ?? {})
+		: undefined;
+	const bodyResult = schemas.body
+		? validateStandardSchema(schemas.body, body)
+		: undefined;
 	if (isThenable(headersResult) || isThenable(bodyResult)) {
 		return Promise.all([headersResult, bodyResult]).then((results) =>
 			toValidResponse({ headers, body }, ...results),

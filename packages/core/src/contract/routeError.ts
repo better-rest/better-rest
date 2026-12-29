@@ -1,6 +1,9 @@
 import { isThenable } from "../utils/isThenable.ts";
 import type { LowercaseHeadersOptionCheck } from "./headers.ts";
-import type { StandardSchemaV1 } from "../standard-schema/index.ts";
+import {
+	isUncheckedSchema,
+	type StandardSchemaV1,
+} from "../standard-schema/index.ts";
 import type { Merge } from "../utils/typeUtils.ts";
 import type { InferSchema } from "./request.ts";
 import type { ResponseHeadersSchema } from "./response.ts";
@@ -229,6 +232,11 @@ export function routeError<
 		throw new RangeError(`Error status "${status}" must be from 400 to 599.`);
 	}
 
+	// Only the schemas to validate.
+	const [dataSchema, headersSchema] = [data, headers].map((schema) =>
+		schema && !isUncheckedSchema(schema) ? schema : undefined,
+	);
+
 	const validate = (
 		schema: StandardSchemaV1,
 		value: unknown,
@@ -258,11 +266,13 @@ export function routeError<
 		static readonly description = description;
 
 		constructor(errorOptions: Omit<RouteErrorOptions, "status"> = {}) {
-			const validData = data && validate(data, errorOptions.data, "data");
+			const validData =
+				dataSchema && validate(dataSchema, errorOptions.data, "data");
 			// A headers schema is the contract for the error's headers, so its
 			// output is sent even when no headers are passed.
+			const givenHeaders = errorOptions.headers ?? (headers && {});
 			const validHeaders =
-				headers && validate(headers, errorOptions.headers ?? {}, "headers");
+				headersSchema && validate(headersSchema, givenHeaders, "headers");
 			if (validData?.issues || validHeaders?.issues) {
 				throw new InternalServerError({
 					cause: {
@@ -276,7 +286,7 @@ export function routeError<
 				status,
 				message: errorOptions.message ?? message,
 				data: validData ? validData.value : errorOptions.data,
-				headers: (validHeaders ? validHeaders.value : errorOptions.headers) as
+				headers: (validHeaders ? validHeaders.value : givenHeaders) as
 					| Record<string, unknown>
 					| undefined,
 			};

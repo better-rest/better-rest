@@ -3,7 +3,9 @@ import {
 	contractRouteEntries,
 	getPathParamNames,
 	getPathParamSegmentName,
+	type ResponseDefinition,
 	type RouteDefinition,
+	type RouteRequestDefinition,
 } from "@better-rest/core/contract";
 import type { RouteError } from "@better-rest/core";
 import {
@@ -17,12 +19,17 @@ import { readRequestPathname } from "./requestUrl.ts";
 
 const splitPath = (path: string) => path.split("/").filter(Boolean);
 
-export type RequestSchemas = Partial<
-	Record<
-		"body" | "query" | "params" | "headers",
-		readonly [StandardSchemaV1, ...StandardSchemaV1[]]
-	>
+export type ResponseSchemas = Pick<
+	ResponseDefinition,
+	"headers" | "body" | "sse"
 >;
+
+export type RuntimeResponse = {
+	hasBody: boolean;
+	isSse: boolean;
+	// Only the schemas to validate, or `undefined` when there are none.
+	schemas: ResponseSchemas | undefined;
+};
 
 export type RuntimeImplementation = {
 	route: RouteDefinition & { path: string };
@@ -33,7 +40,8 @@ export type RuntimeImplementation = {
 	errorFactories: Readonly<Record<string, (options?: unknown) => RouteError>>;
 	queryArrayKeys: ReadonlySet<string>;
 	// Only the segments to validate, or `undefined` when there are none.
-	requestSchemas: RequestSchemas | undefined;
+	requestSchemas: RouteRequestDefinition | undefined;
+	responses: Readonly<Record<number, RuntimeResponse>>;
 };
 
 // By default, the routes may require any initial context.
@@ -67,15 +75,22 @@ export type TreeInitialContext<T> =
 			: Extract<Merge<TContext>, object>
 		: EmptyObject;
 
-// Leaves out the segments that only `type<T>()` describes. One stacked with other
-// schemas stays, since it adds the whole input to the merged output.
-const requestSchemasOf = (
-	request: RouteDefinition["request"] = {},
-): RequestSchemas | undefined => {
-	const checked = Object.entries(request).filter(
-		([, schemas]) => !schemas.every(isUncheckedSchema),
+// Leaves out what only `type<T>()` describes. One stacked with other schemas
+// stays, since it adds the whole input to the merged output.
+const schemasToValidate = <
+	TSchemas extends Record<
+		string,
+		StandardSchemaV1 | readonly StandardSchemaV1[] | undefined
+	>,
+>(
+	schemas: TSchemas,
+): Partial<TSchemas> | undefined => {
+	const checked = Object.entries(schemas).filter(
+		([, schema]) => schema && ![schema].flat().every(isUncheckedSchema),
 	);
-	return checked.length > 0 ? Object.fromEntries(checked) : undefined;
+	return checked.length > 0
+		? (Object.fromEntries(checked) as Partial<TSchemas>)
+		: undefined;
 };
 
 export function toRuntimeImplementation(
@@ -107,7 +122,19 @@ export function toRuntimeImplementation(
 			}),
 		),
 		queryArrayKeys: queryArrayKeys(route.request?.query),
-		requestSchemas: requestSchemasOf(route.request),
+		requestSchemas: schemasToValidate(route.request ?? {}),
+		responses: Object.fromEntries(
+			Object.entries(route.responses).map(
+				([status, { headers, body, sse }]) => [
+					status,
+					{
+						hasBody: body !== undefined,
+						isSse: sse !== undefined,
+						schemas: schemasToValidate({ headers, body, sse }),
+					},
+				],
+			),
+		),
 	};
 }
 

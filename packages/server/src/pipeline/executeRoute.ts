@@ -1,8 +1,11 @@
 import { contentTypeFor, isAsyncIterable } from "@better-rest/core/body";
-import { isUncheckedSchema } from "@better-rest/core/standard-schema";
-import type { RuntimeImplementation } from "../routing/match.ts";
+import type {
+	RuntimeImplementation,
+	RuntimeResponse,
+} from "../routing/match.ts";
 import {
 	type RequestSegments,
+	type ResponseParts,
 	validateResponse,
 	validateResponseStreamChunks,
 } from "./validation.ts";
@@ -43,53 +46,65 @@ const contentTypeOf = (headers: Record<string, unknown> | undefined) => {
 	return typeof contentType === "string" ? contentType : undefined;
 };
 
+const toDefinedResult = (
+	{ isSse, hasBody, schemas }: RuntimeResponse,
+	envelope: RespondOptions | undefined,
+	status: number,
+	headers: Record<string, unknown> | undefined,
+	value: unknown,
+	{ disableResponseValidation, sse }: PipelineOptions,
+): RouteResult => {
+	const cookies = envelope?.cookies;
+	if (isSse) {
+		const stream = value as AsyncIterable<unknown>;
+		return {
+			status,
+			headers,
+			cookies,
+			body: {
+				// A stream is validated as it's read.
+				stream:
+					disableResponseValidation || !schemas?.sse
+						? stream
+						: validateResponseStreamChunks(stream, schemas.sse),
+				sse: { ...sse, ...envelope?.sse },
+			},
+		};
+	}
+	if (!hasBody || value === undefined) return { status, headers, cookies };
+	// The validated headers, which are also the ones sent, select the format.
+	const contentType = contentTypeFor(value, contentTypeOf(headers));
+	return { status, headers, cookies, body: { value, contentType } };
+};
+
 const normalizeDefinedResponse = (
-	implementation: RuntimeImplementation,
+	{ route, responses }: RuntimeImplementation,
 	envelope: RespondOptions | undefined,
 	body: unknown,
 	status: number,
-	{ disableResponseValidation, sse }: PipelineOptions,
+	options: PipelineOptions,
 ): MaybePromise<RouteResult> => {
-	const { route } = implementation;
-	const schema = route.responses[status];
-	if (!schema) {
+	const response = responses[status];
+	if (!response) {
 		throw new TypeError(
 			`Route response for "${route.method} ${route.path}" returned status ${status}, which it does not define.`,
 		);
 	}
-	const toResult = (
-		headers: Record<string, unknown> | undefined,
-		value: unknown,
-	): RouteResult => {
-		const cookies = envelope?.cookies;
-		if (schema.sse) {
-			const stream = value as AsyncIterable<unknown>;
-			return {
-				status,
-				headers,
-				cookies,
-				body: {
-					// A stream is validated as it's read.
-					stream:
-						disableResponseValidation || isUncheckedSchema(schema.sse)
-							? stream
-							: validateResponseStreamChunks(stream, schema.sse),
-					sse: { ...sse, ...envelope?.sse },
-				},
-			};
-		}
-		if (!schema.body || value === undefined) {
-			return { status, headers, cookies };
-		}
-		// The validated headers, which are also the ones sent, select the format.
-		const contentType = contentTypeFor(value, contentTypeOf(headers));
-		return { status, headers, cookies, body: { value, contentType } };
-	};
-	if (disableResponseValidation) return toResult(envelope?.headers, body);
-	const valid = validateResponse(schema, envelope?.headers, body);
-	return isThenable(valid)
-		? valid.then((response) => toResult(response.headers, response.body))
-		: toResult(valid.headers, valid.body);
+	const headers = envelope?.headers;
+	if (!response.schemas || options.disableResponseValidation) {
+		return toDefinedResult(response, envelope, status, headers, body, options);
+	}
+	const toResult = (valid: ResponseParts) =>
+		toDefinedResult(
+			response,
+			envelope,
+			status,
+			valid.headers,
+			valid.body,
+			options,
+		);
+	const valid = validateResponse(response.schemas, headers, body);
+	return isThenable(valid) ? valid.then(toResult) : toResult(valid);
 };
 
 // Async iterables are SSE streams unless a `content-type` header sends them

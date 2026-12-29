@@ -6,6 +6,7 @@ import {
 } from "@better-rest/core/standard-schema";
 import { isThenable, type MaybePromise } from "@better-rest/core/utils";
 import type { RequestSchemas } from "../routing/match.ts";
+import { NullObject } from "../routing/nullObject.ts";
 import { isSseServerEvent } from "./sse.ts";
 import {
 	BadRequest,
@@ -58,7 +59,7 @@ export function parseQuery(
 	url: string,
 	arrayKeys = noArrayKeys,
 ): Record<string, unknown> {
-	const data: Record<string, unknown> = {};
+	const data = new NullObject<unknown>();
 	const queryStart = url.indexOf("?");
 	if (queryStart === -1) return data;
 

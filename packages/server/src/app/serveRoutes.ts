@@ -120,6 +120,8 @@ export const serveRoutes = <TRequest, TTarget, TOutput>(
 	{ mountPath, context, middleware, ...options }: ServeOptions<TRequest>,
 	runtime: Runtime<TRequest, TTarget, TOutput>,
 ) => {
+	const initialContext =
+		typeof context === "function" ? context : Object.freeze({ ...context });
 	const prefix = mountPrefix(mountPath);
 	const routes = flattenRouteImplementations(router).map(
 		(implementation): ServedRoute<TRequest> => {
@@ -158,7 +160,9 @@ export const serveRoutes = <TRequest, TTarget, TOutput>(
 				options,
 			);
 		const value = (
-			typeof context === "function" ? context(request, ...args) : context
+			typeof initialContext === "function"
+				? initialContext(request, ...args)
+				: initialContext
 		) as MaybePromise<object | undefined>;
 		return isThenable(value) ? value.then(run) : run(value);
 	};

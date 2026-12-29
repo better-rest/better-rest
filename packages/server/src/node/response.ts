@@ -54,9 +54,11 @@ const writeBody = (
 	headers: OutgoingHttpHeaders,
 	body: BodyValue | null,
 ): void | Promise<void> => {
-	// `writeHead()` replaces what a framework set, and a cache needs both.
-	const earlierVary = headers.vary && response.getHeader("vary");
-	if (earlierVary) headers.vary = `${earlierVary}, ${headers.vary}`;
+	// `writeHead()` replaces what a framework set, such as a session cookie.
+	for (const name of ["set-cookie", "vary"]) {
+		const earlier = headers[name] && response.getHeader(name);
+		if (earlier) headers[name] = [earlier, headers[name]].flat().map(String);
+	}
 	if (body instanceof Blob) {
 		headers["content-length"] = body.size;
 		return writeStream(response, status, headers, body.stream());

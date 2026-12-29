@@ -38,19 +38,26 @@ describe.skipIf("Bun" in globalThis)("Node createApp", () => {
 		);
 	});
 
-	it("keeps the `Vary` header that a framework set", async () => {
-		const get = route
-			.get("/")
-			.handler(() => respond("ok", { headers: { vary: "origin" } }));
+	it("adds cookies and `Vary` to what a framework set, and replaces other headers", async () => {
+		const get = route.get("/").handler(() =>
+			respond("ok", {
+				headers: { vary: "origin", "cache-control": "no-store" },
+				cookies: ["a=1", "b=2"],
+			}),
+		);
 		const app = createApp({ get });
 		await serve(
 			(req, res) => {
 				res.setHeader("vary", "accept-language");
+				res.setHeader("set-cookie", "session=1");
+				res.setHeader("cache-control", "public");
 				void app(req, res);
 			},
 			async (url) => {
 				const { headers } = await fetch(url);
 				expect(headers.get("vary")).toBe("accept-language, origin");
+				expect(headers.getSetCookie()).toEqual(["session=1", "a=1", "b=2"]);
+				expect(headers.get("cache-control")).toBe("no-store");
 			},
 		);
 	});

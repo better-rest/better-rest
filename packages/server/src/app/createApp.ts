@@ -77,6 +77,8 @@ const fetchRuntime: Runtime<Request, undefined, Response> = {
 		if (request.bodyUsed) throw bodyAlreadyRead();
 		return request;
 	},
+	bodyChunks: (request) => request.body,
+	bodyUsed: (request) => request.bodyUsed,
 	toHttpRequest: (request) => request,
 	write: (result) => toResponse(result),
 	writeUnencoded: (result) => toUnencodedResponse(result),

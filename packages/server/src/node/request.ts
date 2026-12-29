@@ -1,7 +1,7 @@
 import type { IncomingBody } from "@better-rest/core/body";
 import type { IncomingHttpHeaders, IncomingMessage } from "node:http";
 import type { TLSSocket } from "node:tls";
-import type { HttpRequest } from "../builder/httpRequest.ts";
+import type { HttpRequestHead } from "../builder/httpRequest.ts";
 import {
 	bodyAlreadyRead,
 	type RequestReader,
@@ -37,6 +37,16 @@ const readBuffer = (request: IncomingMessage) =>
 		);
 		request.once("error", reject);
 	});
+
+async function* readChunks(request: IncomingMessage) {
+	try {
+		// Stopping early otherwise closes the connection before the response is sent.
+		yield* request.iterator({ destroyOnReturn: false });
+	} finally {
+		// The connection's next request comes after the rest of this body.
+		request.resume();
+	}
+}
 
 const utf8Bom = 0xfeff;
 
@@ -121,7 +131,7 @@ class NodeHeaders {
 }
 
 // Each part is read only when it's used.
-class NodeHttpRequest implements HttpRequest {
+class NodeHttpRequest implements HttpRequestHead {
 	#request: IncomingMessage;
 
 	constructor(request: IncomingMessage) {
@@ -165,5 +175,7 @@ export const nodeReader: RequestReader<IncomingMessage> = {
 		if (wasRead(request)) throw bodyAlreadyRead();
 		return new NodeBody(request, contentType);
 	},
+	bodyChunks: (request) => (hasBody(request) ? readChunks(request) : null),
+	bodyUsed: wasRead,
 	toHttpRequest: (request) => new NodeHttpRequest(request),
 };

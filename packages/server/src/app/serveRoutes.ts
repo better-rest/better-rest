@@ -9,7 +9,6 @@ import {
 	type HttpMethod,
 } from "@better-rest/core/contract";
 import { isThenable, type MaybePromise } from "@better-rest/core/utils";
-import type { HttpRequest } from "../builder/httpRequest.ts";
 import {
 	asRouteError,
 	InternalServerError,
@@ -26,6 +25,7 @@ import {
 	toErrorResult,
 	type Sent,
 } from "../pipeline/response.ts";
+import { ServedRequest } from "../pipeline/servedRequest.ts";
 import type { SseOptions } from "../pipeline/sse.ts";
 import {
 	createRouteMatcher,
@@ -146,7 +146,7 @@ export const serveRoutes = <TRequest, TTarget, TOutput>(
 	const runMatch = (
 		match: RouteMatch<TRequest> | undefined,
 		request: TRequest,
-		httpRequest: HttpRequest,
+		served: ServedRequest<TRequest>,
 		args: unknown[],
 	): MaybePromise<RouteResult | Response> => {
 		if (!match) throw new RouteNotFound();
@@ -154,9 +154,12 @@ export const serveRoutes = <TRequest, TTarget, TOutput>(
 		const run = (value: object | undefined) =>
 			executeRoute(
 				route.implementation,
-				httpRequest,
+				served,
 				value,
-				() => route.readInput(request, params),
+				() => {
+					served.keepsStream = false;
+					return route.readInput(request, params, served);
+				},
 				options,
 			);
 		const value = (
@@ -178,7 +181,11 @@ export const serveRoutes = <TRequest, TTarget, TOutput>(
 			runtime.url(request),
 		),
 	): MaybePromise<TOutput> => {
-		const httpRequest = runtime.toHttpRequest(request);
+		const served = new ServedRequest(
+			request,
+			runtime,
+			runtime.toHttpRequest(request),
+		);
 		const fail = (error: unknown) =>
 			sendError(error, (sent) => runtime.write(sent, target));
 		try {
@@ -186,13 +193,13 @@ export const serveRoutes = <TRequest, TTarget, TOutput>(
 				const sent = runAppMiddleware(
 					middleware,
 					{
-						request: httpRequest,
+						request: served,
 						route: match?.route.implementation.route as
 							| ResolvedRoute
 							| undefined,
 					},
 					options.sse,
-					() => runMatch(match, request, httpRequest, args),
+					() => runMatch(match, request, served, args),
 					(error) =>
 						sendError(error, (sent, cause) => ({ sent, error: cause })),
 				);
@@ -200,7 +207,7 @@ export const serveRoutes = <TRequest, TTarget, TOutput>(
 					? sent.then((value) => runtime.write(value, target)).catch(fail)
 					: runtime.write(sent, target);
 			}
-			const result = runMatch(match, request, httpRequest, args);
+			const result = runMatch(match, request, served, args);
 			return isThenable(result)
 				? result.then((value) => writeResult(value, target)).catch(fail)
 				: writeResult(result, target);

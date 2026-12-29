@@ -5,7 +5,9 @@ description: What better-rest includes, what it leaves to libraries, your own co
 
 better-rest includes what needs the route definition, since a separate library
 couldn't type it from the route. Validation, typed errors, the client, OpenAPI and
-agent tools all read it. Everything else is left to a library or to your code.
+agent tools all read it. It also includes a few
+[small middleware](/docs/server/included-middleware) that most APIs need and that work
+the same in each, such as CORS. Everything else is left to a library or to your code.
 
 ## Hard Problems Go to Specialists
 
@@ -26,10 +28,9 @@ plain Zod or Valibot, and the TanStack Query package returns options for its own
 
 ## Verbose Code Is Yours
 
-Some code is only repetitive, such as setting CORS headers, logging requests or
-checking a role. An option for each case would be more API to learn, and would
-still miss what your project needs. An agent writes this code in seconds, and you
-can read and change all of it.
+Some code is only repetitive, such as logging requests or checking a role. An option
+for each case would be more API to learn, and would still miss what your project
+needs. An agent writes this code in seconds, and you can read and change all of it.
 
 The [app middleware recipes](/docs/server/app-middleware#recipes) are examples of
 it. They show where the code goes and aren't complete solutions.

@@ -18,12 +18,13 @@
 
 ## Public API
 
-- The public API is each package root, `@better-rest/server/node` and `@better-rest/openapi/infer`. Other subpaths are internal.
+- The public API is each package root and the subpaths that the docs show, such as `@better-rest/server/node`. Other subpaths are internal. List a new public one in `scripts/check-public-api-docs.ts`.
 - Export each public symbol by name, never with `export *`.
 - Each exported declaration has a TSDoc comment on the declaration itself, not the re-export. Internal declarations have none.
 - A `//` comment gives a reason the code doesn't show.
 - Exported functions are `function` declarations, which the API reference needs. Other functions are arrow functions.
 - Export what needs the route definition or the framework's internals. Export another feature only when many APIs need it and users would have little reason to write it differently.
+- Included middleware, such as `cors()`, has its own subpath. Users should be able to write the same themselves, so if they couldn't, something is probably wrong with the public API.
 - Everything else belongs in the user's code or a specialized library. The docs can show either as a recipe, which states what it assumes.
 
 ## Tests

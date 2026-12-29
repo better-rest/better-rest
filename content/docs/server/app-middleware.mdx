@@ -28,6 +28,9 @@ It runs in order, with the first one outermost. List what every response needs,
 such as CORS headers, before middleware that can answer or throw. It's the same on
 every runtime, so it also works with `createApp` from `@better-rest/server/node`.
 
+CORS, CSRF protection and a body limit are
+[included](/docs/server/included-middleware).
+
 Code that needs the route's input, context or typed errors belongs to the route
 instead, as a [guard or middleware](/docs/middleware-and-context). App
 middleware can't pass values to routes.
@@ -36,7 +39,7 @@ middleware can't pass values to routes.
 
 ```ts
 type AppMiddlewareRequest = {
-	/** The request as it was sent: `method`, `url` and `headers`. */
+	/** The request as it was sent, with its body. */
 	request: HttpRequest;
 	/** The matched route's definition, or `undefined` when none matches. */
 	route: ResolvedRoute | undefined;
@@ -49,6 +52,9 @@ type AppMiddlewareRequest = {
 	next: () => AppResponse | Promise<AppResponse>;
 };
 ```
+
+The [`request`](/docs/middleware-and-context#request) is the one that guards and
+handlers receive. The route can still read a body that middleware read.
 
 ## The Response
 
@@ -111,41 +117,6 @@ Use the response's `error` to [report it](/docs/errors#report-errors) or
 These recipes show where the code goes. They're simplified, not complete
 solutions.
 
-### CORS
-
-Browsers let pages read responses from another origin only when the server allows
-it, and ask first with a
-[preflight](https://developer.mozilla.org/en-US/docs/Glossary/Preflight_request)
-`OPTIONS` request before some calls:
-
-```ts
-import { defineAppMiddleware } from "@better-rest/server";
-
-const allowOrigin = {
-	"access-control-allow-origin": "https://app.example.com",
-};
-
-const cors = defineAppMiddleware(async ({ request, respond, next }) => {
-	if (
-		request.method === "OPTIONS" &&
-		request.headers.has("access-control-request-method")
-	) {
-		return respond(undefined, {
-			status: 204,
-			headers: {
-				...allowOrigin,
-				"access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE",
-				"access-control-allow-headers": "authorization, content-type",
-			},
-		});
-	}
-	const response = await next();
-	return { ...response, headers: { ...response.headers, ...allowOrigin } };
-});
-```
-
-This allows one origin, without cookies.
-
 ### Rate Limit
 
 Let a library count the requests, in a store that every instance of the server
@@ -180,32 +151,3 @@ const limited = authenticated.guard(async ({ context }) => {
 Without a user, such as on a login route, limit by the client's address. Take it from
 the runtime, or from a header that your proxy overwrites. Clients can send their own
 `x-forwarded-for`, and many proxies only add to it.
-
-### Body Size Limit
-
-A body is read into memory before the handler runs, and Node doesn't limit its size.
-If no proxy in front of it does either, check the declared length, and refuse bodies
-that don't declare one:
-
-```ts
-import { defineAppMiddleware, routeError } from "@better-rest/server";
-
-const LengthRequired = routeError("LENGTH_REQUIRED", { status: 411 });
-const PayloadTooLarge = routeError("PAYLOAD_TOO_LARGE", { status: 413 });
-
-const bodyLimit = defineAppMiddleware(({ request, next }) => {
-	const length = request.headers.get("content-length");
-	// Only requests with a content type have their body read.
-	if (length === null && request.headers.has("content-type")) {
-		throw new LengthRequired();
-	}
-	if (Number(length) > 1_048_576) throw new PayloadTooLarge();
-	return next();
-});
-```
-
-Browsers declare the length of JSON, forms and files. Clients and proxies that
-stream a body, with `transfer-encoding: chunked`, don't.
-
-On other runtimes, use their own limit, such as `maxRequestBodySize` in
-`Bun.serve()`.

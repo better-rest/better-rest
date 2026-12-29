@@ -28,10 +28,10 @@ git checkout -b my-feature-branch
 
 ## Public API
 
-The public API of each published package is its root entry point. The only public subpath is
-`@better-rest/server/node`. Other subpaths are internal, and their exports are not public API unless
-they are also re-exported from the package root. `scripts/check-public-api-docs.ts` lists the
-public subpaths.
+The public API of each published package is its root entry point and the subpaths that the docs show,
+such as `@better-rest/server/node`. Other subpaths are internal, and their exports are not public API
+unless they are also re-exported from the package root. List a new public subpath in
+`scripts/check-public-api-docs.ts`, which checks its API docs.
 
 - Do not use wildcard exports from public entry points. Export each public symbol explicitly so the public surface is reviewable.
 - Every exported declaration in a public entry point must have a TSDoc comment on the declaration itself, not on the re-export.

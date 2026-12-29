@@ -5,10 +5,11 @@ import {
 	type IncomingBody,
 } from "@better-rest/core/body";
 import type { MaybePromise } from "@better-rest/core/utils";
-import type { HttpRequest } from "../builder/httpRequest.ts";
+import type { HttpRequestHead } from "../builder/httpRequest.ts";
 import type { RuntimeImplementation } from "../routing/match.ts";
 import { BadRequest, UnsupportedMediaType } from "./errors.ts";
 import type { PipelineOptions } from "./executeRoute.ts";
+import type { ServedRequest } from "./servedRequest.ts";
 import {
 	parseQuery,
 	readFormFields,
@@ -28,17 +29,23 @@ export type RequestReader<TRequest> = {
 	parsedBody?: (request: TRequest) => unknown;
 	// Throws when the body was already read.
 	body: (request: TRequest, contentType: string) => IncomingBody;
-	toHttpRequest: (request: TRequest) => HttpRequest;
+	// The bytes of the body, or `null` without one.
+	bodyChunks: (request: TRequest) => AsyncIterable<Uint8Array> | null;
+	bodyUsed: (request: TRequest) => boolean;
+	toHttpRequest: (request: TRequest) => HttpRequestHead;
 };
 
 // The error for a body read before the route, which would otherwise look
 // malformed.
 export const bodyAlreadyRead = () =>
-	new Error("The request body was already read, such as by a body parser.");
+	new Error(
+		"The request body was already read, such as by the route or a body parser.",
+	);
 
 export type InputReader<TRequest> = (
 	request: TRequest,
 	params: Record<string, string> | undefined,
+	served: ServedRequest<TRequest>,
 ) => MaybePromise<RequestSegments>;
 
 // Reads and validates only what the route defines.
@@ -67,7 +74,11 @@ export const createInputReader = <TRequest>(
 		return headers;
 	};
 
-	const readWithBody = async (request: TRequest, input: RequestSegments) => {
+	const readWithBody = async (
+		request: TRequest,
+		input: RequestSegments,
+		served: ServedRequest<TRequest>,
+	) => {
 		// The validated headers state the content types the route accepts, so they
 		// are validated before the body is decoded.
 		if (schemas?.headers) {
@@ -85,11 +96,11 @@ export const createInputReader = <TRequest>(
 				: mediaType === "application/json" ||
 					typeof input.headers?.["content-type"] === "string");
 		if (!isAccepted) throw new UnsupportedMediaType();
-		input.body = reader.parsedBody?.(request);
+		if (!served.isKept) input.body = reader.parsedBody?.(request);
 		// Reading a Fetch body's stream would slow down decoding, so the content
 		// type tells whether there is a body.
 		if (input.body === undefined && mediaType) {
-			const body = reader.body(request, contentType);
+			const body = served.isKept ? served : reader.body(request, contentType);
 			// Decoded here, since a function of its own would add a promise.
 			try {
 				input.body = await decodeBody(body, mediaType);
@@ -103,7 +114,7 @@ export const createInputReader = <TRequest>(
 			: input;
 	};
 
-	return (request, params) => {
+	return (request, params, served) => {
 		const input: RequestSegments = {
 			params,
 			query: hasQuery
@@ -112,7 +123,7 @@ export const createInputReader = <TRequest>(
 			headers: hasHeaders ? readHeaders(request) : undefined,
 			body: undefined,
 		};
-		if (hasBody) return readWithBody(request, input);
+		if (hasBody) return readWithBody(request, input, served);
 		return schemas ? validateRequestSegments(schemas, input) : input;
 	};
 };

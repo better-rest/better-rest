@@ -41,9 +41,9 @@ type CallInput = Request & {
 	context?: object;
 	/**
 	 * The `request` that middleware and the handler receive, such as to pass on
-	 * the headers of the one being served. It isn't read as input. What
-	 * it leaves out defaults to the route's method and path, without headers.
+	 * the headers of the one being served. It isn't read as input, and has no body.
+	 * What it leaves out defaults to the route's method and path, without headers.
 	 */
-	request?: Partial<HttpRequest>;
+	request?: Partial<Pick<HttpRequest, "method" | "url" | "headers">>;
 };
 ```

@@ -90,9 +90,9 @@ type ToolCallOptions = {
 	context?: object;
 	/**
 	 * The `request` that middleware and the handler receive, such as to pass on
-	 * the headers of the one being served. It isn't read as input.
+	 * the headers of the one being served. It isn't read as input, and has no body.
 	 */
-	request?: Partial<HttpRequest>;
+	request?: Partial<Pick<HttpRequest, "method" | "url" | "headers">>;
 };
 ```
 

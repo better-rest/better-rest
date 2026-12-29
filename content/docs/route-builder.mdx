@@ -261,7 +261,7 @@ type HandlerArgs = {
 	query: Query;
 	headers: Headers;
 	body: Body;
-	/** The request as it was sent: `method`, `url` and `headers`. */
+	/** The request as it was sent, with its body. */
 	request: HttpRequest;
 	/** Values from the host, guards and middleware. */
 	context: Context;
@@ -274,8 +274,9 @@ type HandlerArgs = {
 };
 ```
 
-To use the runtime's own request, put it in the
-[context](/docs/middleware-and-context#context).
+The [`request`](/docs/middleware-and-context#request) has the parts of a Fetch
+`Request` that work on every runtime. For anything else, take what you need from the
+runtime's own request in the [`context`](/docs/middleware-and-context#context) function.
 
 Outside handlers, read a route's definition from `get["~betterrest"]`. A route
 without a path gets its path from its keys in the route tree when the tree is

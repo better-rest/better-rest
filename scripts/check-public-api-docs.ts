@@ -30,7 +30,7 @@ const readJson = (filePath: string) =>
 // subpaths are internal.
 const publicSubpaths: Record<string, readonly string[]> = {
 	"@better-rest/openapi": ["./infer"],
-	"@better-rest/server": ["./node"],
+	"@better-rest/server": ["./body-limit", "./cors", "./csrf", "./node"],
 };
 
 const getEntryPoints = (packageJson: Record<string, unknown>) => {

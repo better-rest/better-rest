@@ -40,6 +40,9 @@
 	"types": "./src/index.ts",
 	"exports": {
 		".": "./src/index.ts",
+		"./body-limit": "./src/app/bodyLimit.ts",
+		"./cors": "./src/app/cors.ts",
+		"./csrf": "./src/app/csrf.ts",
 		"./node": "./src/node/index.ts"
 	},
 	"publishConfig": {
@@ -50,6 +53,21 @@
 				"types": "./dist/index.d.ts",
 				"import": "./dist/index.js",
 				"default": "./dist/index.js"
+			},
+			"./body-limit": {
+				"types": "./dist/app/bodyLimit.d.ts",
+				"import": "./dist/app/bodyLimit.js",
+				"default": "./dist/app/bodyLimit.js"
+			},
+			"./cors": {
+				"types": "./dist/app/cors.d.ts",
+				"import": "./dist/app/cors.js",
+				"default": "./dist/app/cors.js"
+			},
+			"./csrf": {
+				"types": "./dist/app/csrf.d.ts",
+				"import": "./dist/app/csrf.js",
+				"default": "./dist/app/csrf.js"
 			},
 			"./node": {
 				"types": "./dist/node/index.d.ts",

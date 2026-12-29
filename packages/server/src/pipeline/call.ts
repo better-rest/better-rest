@@ -18,6 +18,7 @@ import {
 	validateRequestSegments,
 	type RequestSegments,
 } from "./validation.ts";
+import { ServedRequest } from "./servedRequest.ts";
 import { toSseEvent } from "./sse.ts";
 
 /**
@@ -36,10 +37,10 @@ export type CallInput<TRoute extends ImplementedRoute> = Merge<
 export type RequestOption = {
 	/**
 	 * The `request` that middleware and the handler receive, such as to pass on
-	 * the headers of the one being served. It isn't read as input. What it leaves
-	 * out defaults to the route's method and path, without headers.
+	 * the headers of the one being served. It isn't read as input, and has no body.
+	 * What it leaves out defaults to the route's method and path, without headers.
 	 */
-	request?: Partial<HttpRequest>;
+	request?: Partial<Pick<HttpRequest, "method" | "url" | "headers">>;
 };
 
 type CallArgs<TRoute extends ImplementedRoute> =
@@ -78,6 +79,13 @@ type CallResult<TRoute extends ImplementedRoute> = TRoute extends unknown
 		>
 	: never;
 
+const noBody = {
+	contentType: () => "",
+	body: () => new Response(),
+	bodyChunks: () => null,
+	bodyUsed: () => false,
+};
+
 const callRoute = async (
 	route: ImplementedRoute,
 	input: object | undefined,
@@ -89,11 +97,11 @@ const callRoute = async (
 		{}) as RequestSegments & { context?: object } & RequestOption;
 	const result = await executeRoute(
 		implementation,
-		{
+		new ServedRequest(undefined, noBody, {
 			method: request?.method ?? definition.method,
 			url: request?.url ?? `http://localhost${definition.path ?? "/"}`,
 			headers: request?.headers ?? new Headers(),
-		},
+		}),
 		context,
 		() => {
 			const segments: RequestSegments = {

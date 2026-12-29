@@ -136,7 +136,7 @@ const withUserNotFound = route.error(UserNotFound).use(async ({ next }) => {
 `context` holds two kinds of values:
 
 - **Initial context**: values the server provides for every request, such as a
-  database client or the runtime's own request. Declare them with
+  database client or an abort signal. Declare them with
   `$context<T>()`. Methods that start with `$` only declare types.
 - **Injected context**: values that a guard returns or middleware passes to
   `next({ context })`, typed for everything after it.
@@ -181,20 +181,35 @@ declare module "@better-rest/server" {
 
 ## Request
 
-Guards, middleware and handlers receive the `request` as it was sent:
+Guards, middleware and handlers receive the `request` as it was sent. It has the parts
+of a Fetch [`Request`](https://developer.mozilla.org/en-US/docs/Web/API/Request) that
+work on every runtime:
 
 ```ts
-type HttpRequest = {
-	method: string;
-	url: string;
+type HttpRequest = Pick<
+	Request,
+	| "method"
+	| "url"
+	| "body"
+	| "bodyUsed"
+	| "text"
+	| "json"
+	| "arrayBuffer"
+	| "blob"
+	| "formData"
+> & {
 	/** The headers as they were sent, before validation. Also iterable. */
 	headers: Pick<Headers, "get" | "has">;
 };
 ```
 
-It's the same on every runtime. Cookies are in the `cookie` header, which you parse
-with a library. For anything else, such as the client's address, an abort signal or
-the raw body, pass the runtime's own request through `context`.
+Cookies are in the `cookie` header, which you parse with a library. For anything else,
+such as the client's address or an abort signal, take it from the runtime's own request
+in the `context` function.
+
+[App middleware](/docs/server/app-middleware) and guards can read the raw body, and the
+route can still read it after them. In a handler, use the validated `body`, or read
+`request` when the route has no `.body()`.
 
 ## Metadata
 

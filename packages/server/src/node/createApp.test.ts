@@ -38,6 +38,23 @@ describe.skipIf("Bun" in globalThis)("Node createApp", () => {
 		);
 	});
 
+	it("keeps the `Vary` header that a framework set", async () => {
+		const get = route
+			.get("/")
+			.handler(() => respond("ok", { headers: { vary: "origin" } }));
+		const app = createApp({ get });
+		await serve(
+			(req, res) => {
+				res.setHeader("vary", "accept-language");
+				void app(req, res);
+			},
+			async (url) => {
+				const { headers } = await fetch(url);
+				expect(headers.get("vary")).toBe("accept-language, origin");
+			},
+		);
+	});
+
 	it("validates a body the framework parsed, and reads the others itself", async () => {
 		const create = route
 			.post("/posts")

@@ -1,0 +1,76 @@
+---
+title: Included Middleware
+description: CORS, CSRF protection and a request body limit.
+---
+
+These are [app middleware](/docs/server/app-middleware), each in its own subpath:
+
+```ts server.ts
+import { createApp } from "@better-rest/server";
+import { bodyLimit } from "@better-rest/server/body-limit";
+import { cors } from "@better-rest/server/cors";
+import { csrf } from "@better-rest/server/csrf";
+import { router } from "./router.ts";
+
+const origin = "https://app.example.com";
+
+export default createApp(router, {
+	middleware: [
+		cors({ origin, credentials: true }),
+		csrf({ trustedOrigins: [origin] }),
+		bodyLimit({ maxSize: 1024 * 1024 }), // 1 MiB
+	],
+});
+```
+
+List `cors()` first, so pages can also read the errors of the others.
+
+## CORS
+
+`cors()` adds the CORS headers and answers preflight requests:
+
+```ts
+type CorsOptions = {
+	/** The allowed origins, or a function that decides. By default `"*"`. */
+	origin?:
+		| string
+		| readonly string[]
+		| ((origin: string, request: HttpRequest) => boolean | Promise<boolean>);
+	/** Whether pages can send cookies. It needs an `origin` other than `"*"`. */
+	credentials?: boolean;
+	/** The allowed methods. By default, every method a route can have. */
+	allowMethods?: readonly string[];
+	/** The request headers that pages can send. By default, any. */
+	allowHeaders?: readonly string[];
+	/** The response headers that pages can read, besides the basic ones. */
+	exposeHeaders?: readonly string[];
+	/** How many seconds browsers can reuse the answer to a preflight request. */
+	maxAge?: number;
+};
+```
+
+## CSRF Protection
+
+`csrf()` refuses requests that browsers send from other origins with a `403`, except
+`GET`, `HEAD` and `OPTIONS`. It needs no tokens, and follows
+[`CrossOriginProtection`](https://pkg.go.dev/net/http#CrossOriginProtection) in Go's
+standard library:
+
+```ts
+type CsrfOptions = {
+	/** Other origins whose pages can send any request. */
+	trustedOrigins?: readonly string[];
+};
+```
+
+## Body Limit
+
+`bodyLimit()` refuses larger request bodies with a `413`, also when they're sent
+without a `content-length`:
+
+```ts
+type BodyLimitOptions = {
+	/** The largest request body to accept, in bytes. */
+	maxSize: number;
+};
+```

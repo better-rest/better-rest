@@ -134,8 +134,9 @@ export default createApp(router, {
 - A request whose method has no route at its path gets `ROUTE_NOT_FOUND`, not
   `405 Method Not Allowed`.
 - A `HEAD` request is answered by the `GET` route, without the body.
-- An `OPTIONS` request matches no route. Answer the ones that browsers
-  send for CORS in [app middleware](/docs/server/app-middleware#cors).
+- An `OPTIONS` request matches no route.
+  [`cors()`](/docs/server/included-middleware#cors) answers the ones that browsers send
+  for CORS.
 
 `mountPath` is removed before matching, and isn't part of the routes. Put a
 path that clients and OpenAPI should see on every route, such as `/v1`, in the

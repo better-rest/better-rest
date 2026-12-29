@@ -1,9 +1,25 @@
 /**
- * The parts of a request that every runtime has. A `Request` is one.
+ * The parts of a Fetch `Request` that work on every runtime.
  *
- * @see {@link https://better-rest.dev/docs/middleware-and-context}
+ * @remarks The route reads the body when it defines one, so its handler uses the
+ * validated `body`. What app middleware and guards read before is kept for it.
+ *
+ * @see {@link https://better-rest.dev/docs/middleware-and-context#request}
  */
-export type HttpRequest = Pick<Request, "method" | "url"> & {
+export type HttpRequest = Pick<
+	Request,
+	| "method"
+	| "url"
+	| "body"
+	| "bodyUsed"
+	| "text"
+	| "json"
+	| "arrayBuffer"
+	| "blob"
+	| "formData"
+> & {
 	/** The headers as they were sent, before validation. */
 	readonly headers: Pick<Headers, "get" | "has"> & Iterable<[string, string]>;
 };
+
+export type HttpRequestHead = Pick<HttpRequest, "method" | "url" | "headers">;

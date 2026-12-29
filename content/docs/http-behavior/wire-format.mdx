@@ -90,11 +90,11 @@ route
 Other types are answered with `UNSUPPORTED_MEDIA_TYPE` (`415`). A request without
 a `content-type` is read as having no body.
 
-A route without `.body()` leaves the body unread. To read it raw, such as to verify a
-webhook's signature, pass the runtime's own request through the
-[context](/docs/middleware-and-context#context).
+A route without `.body()` leaves the body unread, so the handler can read it from the
+[`request`](/docs/middleware-and-context#request), such as with `request.text()` to
+verify a webhook's signature. It can also stream `request.body`, but the typed client
+can't send a body that the route doesn't define.
 
-A route reads the whole request body before its handler runs, so a handler can't
-stream an upload. For large files, give the client a signed URL and let it upload
-straight to storage. To refuse large bodies, add a
-[body size limit](/docs/server/app-middleware#body-size-limit).
+A route with `.body()` reads the whole body before its handler runs. For large files,
+give the client a signed URL and let it upload straight to storage. To refuse large
+bodies, add a [body limit](/docs/server/included-middleware#body-limit).

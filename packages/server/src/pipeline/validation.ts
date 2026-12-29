@@ -1,4 +1,5 @@
 import {
+	isObject,
 	type StandardSchemaV1,
 	validateStandardSchema,
 } from "@better-rest/core/standard-schema";
@@ -26,11 +27,11 @@ const noIssues: readonly StandardSchemaV1.Issue[] = [];
 
 const noArrayKeys: ReadonlySet<string> = new Set();
 
-const setQueryValue = (
+const setValue = (
 	data: Record<string, unknown>,
 	arrayKeys: ReadonlySet<string>,
 	key: string,
-	value: string,
+	value: unknown,
 ) => {
 	if (!arrayKeys.has(key)) {
 		data[key] = value;
@@ -76,9 +77,9 @@ export function parseQuery(
 		if (end > start) {
 			const separator = url.indexOf("=", start);
 			if (separator === -1 || separator > end) {
-				setQueryValue(data, arrayKeys, read(start, end), "");
+				setValue(data, arrayKeys, read(start, end), "");
 			} else {
-				setQueryValue(
+				setValue(
 					data,
 					arrayKeys,
 					read(start, separator),
@@ -90,6 +91,25 @@ export function parseQuery(
 	}
 	return data;
 }
+
+export const readFormFields = (
+	body: unknown,
+	arrayKeys: ReadonlySet<string>,
+): unknown => {
+	if (body instanceof FormData || body instanceof URLSearchParams) {
+		const data = new NullObject<unknown>();
+		for (const [key, value] of body) setValue(data, arrayKeys, key, value);
+		return data;
+	}
+	if (!isObject(body)) return body;
+	// Body parsers can't tell that a field sent once is an array.
+	const data = { ...body };
+	for (const key of arrayKeys) {
+		const value = data[key];
+		if (value !== undefined && !Array.isArray(value)) data[key] = [value];
+	}
+	return data;
+};
 
 const validateStackedRequestSegment = (
 	schemas: readonly StandardSchemaV1[],

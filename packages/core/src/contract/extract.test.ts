@@ -1,41 +1,26 @@
 import { createClient } from "../client/createClient.ts";
 import { type } from "../standard-schema/type.ts";
 import { contractFromJson, extractContract } from "./extract.ts";
+import { form } from "./form.ts";
 import { route } from "./routeBuilder.ts";
 
 const user = type<{ name: string }>();
 
 const routes = {
 	users: {
-		get: route
-			.$meta<{ auth: "required" }>()
-			.get("/users/:id")
-			.params(type<{ id: string }>())
-			.meta({ auth: "required" })
-			.response(user)
-			.error("USER_NOT_FOUND", { status: 404, data: type<{ id: string }>() }),
 		create: route
-			.body(user)
-			.openAPI({ summary: "Create user" })
-			.response(user, { status: 201 }),
+			.body(form(user))
+			.response(user)
+			.error("NAME_TAKEN", { status: 409, data: type<{ name: string }>() }),
 	},
 };
 
 describe("extractContract", () => {
-	it("keeps only methods and resolved paths", () => {
+	it("keeps only what sending a request needs", () => {
 		expect(extractContract(routes)).toEqual({
 			users: {
-				get: {
-					"~betterrest": {
-						method: "GET",
-						path: "/users/:id",
-					},
-				},
 				create: {
-					"~betterrest": {
-						method: "POST",
-						path: "/users/create",
-					},
+					"~betterrest": { method: "POST", path: "/users/create", form: true },
 				},
 			},
 		});
@@ -60,8 +45,8 @@ describe("extractContract", () => {
 	it("creates a client", async () => {
 		const fetch = vi.fn(async (_request: Request) =>
 			Response.json(
-				{ code: "USER_NOT_FOUND", message: "Missing", data: { id: "1" } },
-				{ status: 404 },
+				{ code: "NAME_TAKEN", message: "Taken", data: { name: "Ada" } },
+				{ status: 409 },
 			),
 		);
 		const json = JSON.parse(JSON.stringify(extractContract(routes)));
@@ -70,15 +55,15 @@ describe("extractContract", () => {
 			fetch,
 		});
 		await expect(
-			client.users.get({ params: { id: "1" } }),
+			client.users.create({ body: { name: "Ada" } }),
 		).rejects.toMatchObject({
-			code: "USER_NOT_FOUND",
-			status: 404,
-			data: { id: "1" },
+			code: "NAME_TAKEN",
+			status: 409,
+			data: { name: "Ada" },
 		});
 		expect(fetch.mock.calls[0]![0]).toMatchObject({
-			method: "GET",
-			url: "https://example.test/users/1",
+			method: "POST",
+			url: "https://example.test/users/create",
 		});
 	});
 });

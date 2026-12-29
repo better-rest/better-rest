@@ -1,3 +1,4 @@
+import { form } from "./form.ts";
 import { route } from "./routeBuilder.ts";
 import { type } from "../standard-schema/type.ts";
 import type { InferClientRequest } from "../client/request.ts";
@@ -83,6 +84,20 @@ describe("request inference", () => {
 		>().toEqualTypeOf<{
 			body: string | undefined;
 		}>();
+	});
+
+	it("takes the fields of a form or FormData, and gives the server the fields", () => {
+		const create = route
+			.post("/")
+			.body(form(type((input: { page: string }) => Number(input.page))));
+		expectTypeOf<InferClientRequest<typeof create>["body"]>().toEqualTypeOf<
+			{ page: string } | FormData
+		>();
+		expectTypeOf<
+			ServerRequest<(typeof create)["~betterrest"]>["body"]
+		>().toEqualTypeOf<number>();
+		// @ts-expect-error The schema receives an object of fields.
+		form(type<FormData>());
 	});
 
 	it("types the content type of a body as a header", () => {

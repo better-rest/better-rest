@@ -6,9 +6,9 @@ import { isObject } from "../standard-schema/jsonSchema.ts";
 /**
  * Reduces a route tree to the plain data a client needs, without server code.
  *
- * @remarks Only each route's method and path are kept, and the type is the route
- * tree's. Extraction runs the module that defines the routes, so call it
- * at build time, such as in a macro.
+ * @remarks Keeps only what sending a request needs, with the type of the route
+ * tree. Extraction runs the module that defines the routes, so call it at build
+ * time, such as in a macro.
  *
  * @example
  * ```ts
@@ -29,6 +29,7 @@ export function extractContract<const TRouter extends Contract>(
 		"~betterrest": {
 			method: route.method,
 			path: resolveRoutePath(route, routePath),
+			...(route.form && { form: true }),
 		},
 	})) as TRouter;
 }

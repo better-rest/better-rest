@@ -68,6 +68,8 @@ export type RouteDefinition = {
 	prefix?: AbsolutePath;
 	method: HttpMethod;
 	request?: RouteRequestDefinition;
+	/** Set by `.body(form(schema))`: the request body is a form. */
+	form?: boolean;
 	responses: RouteResponses;
 	/** Set by `.response(raw())`: the handler returns a Fetch `Response`. */
 	raw?: Pick<ResponseOptions, "description">;
@@ -88,8 +90,8 @@ export type ResolvedRoute = RouteDefinition & {
 };
 
 /**
- * The route a client calls. Only a full contract has more than the method and
- * path.
+ * The route a client calls. An extracted contract has little more than the
+ * method and path.
  */
 export type CalledRoute = Pick<ResolvedRoute, "method" | "path"> &
 	Partial<ResolvedRoute>;

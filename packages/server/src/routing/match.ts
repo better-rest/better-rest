@@ -10,7 +10,7 @@ import {
 import type { RouteError } from "@better-rest/core";
 import {
 	isUncheckedSchema,
-	queryArrayKeys,
+	arrayKeysOf,
 	type StandardSchemaV1,
 } from "@better-rest/core/standard-schema";
 import type { RuntimeRouteHandler } from "../builder/routeBuilder.types.ts";
@@ -39,6 +39,8 @@ export type RuntimeImplementation = {
 	defaultStatus: number | undefined;
 	errorFactories: Readonly<Record<string, (options?: unknown) => RouteError>>;
 	queryArrayKeys: ReadonlySet<string>;
+	// `undefined` when the body is not a form.
+	formArrayKeys: ReadonlySet<string> | undefined;
 	// Only the segments to validate, or `undefined` when there are none.
 	requestSchemas: RouteRequestDefinition | undefined;
 	responses: Readonly<Record<number, RuntimeResponse>>;
@@ -121,7 +123,8 @@ export function toRuntimeImplementation(
 				return [code, (options?: unknown) => new ErrorClass(options)];
 			}),
 		),
-		queryArrayKeys: queryArrayKeys(route.request?.query),
+		queryArrayKeys: arrayKeysOf(route.request?.query),
+		formArrayKeys: route.form ? arrayKeysOf(route.request?.body) : undefined,
 		requestSchemas: schemasToValidate(route.request ?? {}),
 		responses: Object.fromEntries(
 			Object.entries(route.responses).map(

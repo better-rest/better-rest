@@ -1,4 +1,5 @@
-import { respond, route, type } from "@better-rest/server";
+import { createClient, form, respond, route, type } from "@better-rest/server";
+import * as z from "zod";
 import { postJson, runtimes } from "./runtimes.ts";
 
 describe.each(runtimes)("$name request body conformance", ({ serve }) => {
@@ -19,6 +20,59 @@ describe.each(runtimes)("$name request body conformance", ({ serve }) => {
 				message: expect.any(String),
 			});
 			expect(handler).not.toHaveBeenCalled();
+		});
+	});
+
+	it("reads forms as typed objects, whichever way they are sent", async () => {
+		const routes = {
+			create: route
+				.post("/create")
+				.body(
+					form(
+						z.object({
+							title: z.string(),
+							views: z.coerce.number().optional(),
+							tags: z.array(z.string()).optional(),
+							cover: z.instanceof(File).optional(),
+						}),
+					),
+				)
+				.handler(async ({ body: { cover, ...fields } }) => ({
+					...fields,
+					cover: cover && [cover.name, cover.type, await cover.text()],
+				})),
+		};
+		await serve(routes, {}, async (url) => {
+			const client = createClient(routes, { origin: url });
+			const cover = new File(["data"], "a.png", { type: "image/png" });
+			const expected = {
+				title: "Hello",
+				views: 2,
+				tags: ["news"],
+				cover: ["a.png", "image/png", "data"],
+			};
+			const fields = { title: "Hello", views: 2, tags: ["news"], cover };
+			expect((await client.create({ body: fields })).body).toEqual(expected);
+
+			const formData = new FormData();
+			formData.set("title", "Hello");
+			formData.set("views", "2");
+			formData.set("tags", "news");
+			formData.set("cover", cover);
+			expect((await client.create({ body: formData })).body).toEqual(expected);
+
+			const urlencoded = await fetch(`${url}/create`, {
+				method: "POST",
+				body: new URLSearchParams("title=Hello&tags=news&tags=release"),
+			});
+			expect(await urlencoded.json()).toEqual({
+				title: "Hello",
+				tags: ["news", "release"],
+			});
+
+			expect((await postJson(`${url}/create`, { title: "a" })).status).toBe(
+				415,
+			);
 		});
 	});
 

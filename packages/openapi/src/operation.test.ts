@@ -1,4 +1,5 @@
 import {
+	form,
 	noBody,
 	raw,
 	route,
@@ -198,7 +199,7 @@ describe("operation", () => {
 		]);
 	});
 
-	it("combines stacked request schemas under the content type the headers declare, or JSON and multipart", () => {
+	it("combines stacked request schemas under the content type the headers declare, or JSON", () => {
 		const json = type<{ name: string }>();
 		const headers = type<{ "content-type": "text/csv" }>();
 		const converter = (schema: unknown) =>
@@ -210,9 +211,6 @@ describe("operation", () => {
 			operationOf(stacked, { schemaConverter: converter }).requestBody?.content,
 		).toEqual({
 			"application/json": {
-				schema: { allOf: [{ type: "object" }, { type: "object" }] },
-			},
-			"multipart/form-data": {
 				schema: { allOf: [{ type: "object" }, { type: "object" }] },
 			},
 		});
@@ -374,6 +372,20 @@ describe("operation", () => {
 		expect(convert).toHaveBeenLastCalledWith({ target: "openapi-3.0" });
 	});
 
+	it("documents a form body with the converted schema under both form types", () => {
+		const schema = type<{ title: string }>();
+		const create = route.post("/").body(form(schema)).response(noBody());
+		expect(
+			operationOf(create, {
+				schemaConverter: (value) =>
+					value === schema ? { title: "Post" } : undefined,
+			}).requestBody?.content,
+		).toEqual({
+			"multipart/form-data": { schema: { title: "Post" } },
+			"application/x-www-form-urlencoded": { schema: { title: "Post" } },
+		});
+	});
+
 	it("leaves only the fields open that JSON Schema can't describe", () => {
 		const create = route
 			.post("/")
@@ -401,7 +413,6 @@ describe("operation", () => {
 			.response(noBody());
 		expect(operationOf(create).requestBody?.content).toEqual({
 			"application/json": { schema: {} },
-			"multipart/form-data": { schema: {} },
 		});
 	});
 });

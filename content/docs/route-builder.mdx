@@ -59,6 +59,21 @@ const update = route
   optional.
 - `GET` routes have no `.body()`.
 - Write header names in lowercase. An uppercase name is a type error.
+- A body is JSON unless you use `form()` or [declare another
+  `content-type`](/docs/http-behavior/wire-format#accepted-content-types).
+
+### Forms
+
+```ts
+const create = route
+	.post("/posts")
+	.body(form(z.object({ title: z.string(), cover: z.file() })))
+	.handler(({ body }) => createPost(body.title, body.cover));
+```
+
+The client takes the same object, or `FormData`. Fields arrive as strings or
+files, and otherwise work [as in a
+query](/docs/http-behavior/wire-format#params-query-and-headers).
 
 ## Responses
 

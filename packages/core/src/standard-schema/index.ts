@@ -9,7 +9,7 @@ export {
 	copySchema,
 	isObject,
 	lookUpReference,
-	queryArrayKeys,
+	arrayKeysOf,
 	referenceKey,
 	resolveReference,
 	toStandardJsonSchema,

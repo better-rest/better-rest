@@ -1,5 +1,6 @@
 import {
 	decodeBody,
+	formTypes,
 	normalizeMediaType,
 	type IncomingBody,
 } from "@better-rest/core/body";
@@ -10,6 +11,7 @@ import { BadRequest, UnsupportedMediaType } from "./errors.ts";
 import type { PipelineOptions } from "./executeRoute.ts";
 import {
 	parseQuery,
+	readFormFields,
 	validateRequestSegments,
 	type RequestSegments,
 } from "./validation.ts";
@@ -41,7 +43,12 @@ export type InputReader<TRequest> = (
 
 // Reads and validates only what the route defines.
 export const createInputReader = <TRequest>(
-	{ route, queryArrayKeys, requestSchemas }: RuntimeImplementation,
+	{
+		route,
+		queryArrayKeys,
+		formArrayKeys,
+		requestSchemas,
+	}: RuntimeImplementation,
 	{ disableRequestValidation }: PipelineOptions,
 	reader: RequestReader<TRequest>,
 ): InputReader<TRequest> => {
@@ -68,21 +75,16 @@ export const createInputReader = <TRequest>(
 		}
 		const contentType = reader.contentType(request);
 		const mediaType = normalizeMediaType(contentType);
-		const declared = disableRequestValidation
-			? mediaType || undefined
-			: input.headers?.["content-type"];
-		// The headers schema already checked a declared content type. Multipart needs
-		// no declaration, since Fetch generates the boundary for `FormData` and a
-		// call can't state it. A request without a content type has no body, which
-		// the body schema then validates.
-		if (
-			mediaType &&
-			typeof declared !== "string" &&
-			mediaType !== "application/json" &&
-			mediaType !== "multipart/form-data"
-		) {
-			throw new UnsupportedMediaType();
-		}
+		// The headers schema already checked a declared content type. A request
+		// without a content type has no body, which the body schema then validates.
+		const isAccepted =
+			!mediaType ||
+			disableRequestValidation ||
+			(formArrayKeys
+				? formTypes.includes(mediaType)
+				: mediaType === "application/json" ||
+					typeof input.headers?.["content-type"] === "string");
+		if (!isAccepted) throw new UnsupportedMediaType();
 		input.body = reader.parsedBody?.(request);
 		// Reading a Fetch body's stream would slow down decoding, so the content
 		// type tells whether there is a body.
@@ -95,6 +97,7 @@ export const createInputReader = <TRequest>(
 				throw new BadRequest({ message: "Invalid request body." });
 			}
 		}
+		if (formArrayKeys) input.body = readFormFields(input.body, formArrayKeys);
 		return schemas
 			? validateRequestSegments({ ...schemas, headers: undefined }, input)
 			: input;

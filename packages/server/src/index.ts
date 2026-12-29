@@ -73,6 +73,7 @@ export { call, type CallInput, type RequestOption } from "./pipeline/call.ts";
 export {
 	createClient,
 	extractContract,
+	form,
 	isRouteError,
 	noBody,
 	raw,
@@ -94,6 +95,7 @@ export type {
 	DefaultMeta,
 	FetchLike,
 	FetchOptions,
+	FormBody,
 	InferClientError,
 	InferClientErrors,
 	InferClientRequest,

@@ -1,4 +1,4 @@
-import { RouteError, routeError, type } from "@better-rest/core";
+import { form, RouteError, routeError, type } from "@better-rest/core";
 import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import { call } from "./call.ts";
 import { respond } from "./respond.ts";
@@ -38,6 +38,18 @@ describe("call", () => {
 		const request = seen.mock.calls[0]![0];
 		expect(request).toMatchObject({ params: { id: 1 } });
 		expect(request.context).toEqual({ user: "Ada" });
+	});
+
+	it("reads FormData of a form body as over HTTP", async () => {
+		const create = route
+			.post("/")
+			.body(form(type<{ title: string }>()))
+			.handler(({ body }) => body);
+		const formData = new FormData();
+		formData.set("title", "Hello");
+		for (const body of [formData, { title: "Hello" }]) {
+			expect((await call(create, { body })).body).toEqual({ title: "Hello" });
+		}
 	});
 
 	it("receives a returned Response as the fetch client does", async () => {

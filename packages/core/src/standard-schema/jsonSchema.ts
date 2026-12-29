@@ -120,7 +120,7 @@ export const withStandardJsonSchema =
 	): JsonSchema | undefined =>
 		converter?.(schema, mode) ?? toStandardJsonSchema(schema, mode, target);
 
-export const queryArrayKeys = (
+export const arrayKeysOf = (
 	schemas: readonly StandardSchemaV1[] | undefined,
 ): ReadonlySet<string> => {
 	const keys = new Set<string>();

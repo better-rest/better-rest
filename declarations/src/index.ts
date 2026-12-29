@@ -7,6 +7,7 @@ import {
 	defineAppMiddleware,
 	createApp,
 	createToolsFromRoutes,
+	form,
 	implement,
 	mergeTools,
 	noBody,
@@ -33,6 +34,8 @@ export const withBodyContentType = route
 	.put("/items")
 	.headers(type<{ "content-type": "text/csv" }>())
 	.body(type<string>());
+export const formBody = form(schema);
+export const withForm = route.post("/items").body(form(schema));
 export const patched = route.patch();
 export const deleted = route.delete("/items/:id");
 export const withMetaShape = route.$meta<{ cacheKey: string }>();

@@ -1,6 +1,7 @@
-import { respond, route, type } from "@better-rest/server";
+import { form, respond, route, type } from "@better-rest/server";
 import { createServer, type RequestListener } from "node:http";
 import type { AddressInfo } from "node:net";
+import * as z from "zod";
 import { createApp } from "./createApp.ts";
 
 const serve = async (
@@ -62,6 +63,31 @@ describe.skipIf("Bun" in globalThis)("Node createApp", () => {
 					});
 				expect(await (await post({ "x-parsed": "1" })).json()).toBe("PARSED");
 				expect(await (await post({})).json()).toBe("SENT");
+			},
+		);
+	});
+
+	it("reads a single value of an array in a form the framework parsed", async () => {
+		const create = route
+			.post("/posts")
+			.body(form(z.object({ title: z.string(), tags: z.array(z.string()) })))
+			.handler(({ body }) => body);
+		const app = createApp({ create });
+		await serve(
+			async (req, res) => {
+				for await (const _chunk of req);
+				const body = { title: "Hello", tags: "news" };
+				await app(Object.assign(req, { body }), res);
+			},
+			async (url) => {
+				const response = await fetch(`${url}/posts`, {
+					method: "POST",
+					body: new URLSearchParams("title=Hello&tags=news"),
+				});
+				expect(await response.json()).toEqual({
+					title: "Hello",
+					tags: ["news"],
+				});
 			},
 		);
 	});

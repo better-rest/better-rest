@@ -34,6 +34,7 @@ export {
 	type RouteErrorOptions,
 } from "./contract/routeError.ts";
 export type { ResponseOptions } from "./contract/response.ts";
+export { form, type FormBody } from "./contract/form.ts";
 export { noBody, type NoBodyResponse } from "./contract/noBody.ts";
 export { raw, type RawResponse } from "./contract/raw.ts";
 export { sse, type SseEvent, type SseResponse } from "./contract/sse.ts";

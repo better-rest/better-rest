@@ -202,15 +202,15 @@ header: JSON is parsed, text is a string, forms are `FormData` or
 `URLSearchParams`, and anything else is a `Blob`. Arrays in a query are sent as
 repeated keys, and need a schema that implements Standard JSON Schema.
 
-A route accepts JSON and `multipart/form-data`, and answers other types with a
-`415` unless its headers schema declares them. A response that fails its schema
+A request body is JSON by default, or a form with `form()`. For any other type,
+declare the `content-type` in the headers schema. A response that fails its schema
 is a server bug, so the client gets a `500` without the validation issues.
 
 [Wire Format](https://better-rest.dev/docs/http-behavior/wire-format) and
 [Validation](https://better-rest.dev/docs/http-behavior/validation)
 
 ```ts
-import { createApp, createClient, route } from "@better-rest/server";
+import { createApp, createClient, form, route } from "@better-rest/server";
 import * as z from "zod";
 
 const router = {
@@ -224,8 +224,8 @@ const router = {
 		),
 	upload: route
 		.post("/images")
-		.body(z.instanceof(FormData))
-		.handler(({ body }) => ({ count: body.getAll("image").length })),
+		.body(form(z.object({ title: z.string(), image: z.file() })))
+		.handler(({ body }) => ({ title: body.title, size: body.image.size })),
 };
 
 const app = createApp(router);
@@ -238,10 +238,10 @@ const client = createClient(router, {
 const csv = await client.export({ query: { tags: ["news", "release"] } });
 console.log(csv.body); // "id,title,tags\n1,Hello,news release"
 
-const form = new FormData();
-form.set("image", new Blob(["..."], { type: "image/png" }), "cover.png");
-const uploaded = await client.upload({ body: form }); // multipart/form-data
-console.log(uploaded.body.count); // 1
+// Or pass `FormData`
+const image = new File(["..."], "cover.png", { type: "image/png" });
+const uploaded = await client.upload({ body: { title: "Cover", image } });
+console.log(uploaded.body); // { title: "Cover", size: 3 }
 ```
 
 ## Errors

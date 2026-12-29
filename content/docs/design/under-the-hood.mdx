@@ -96,8 +96,9 @@ When a route has a body schema:
 1. A headers schema is validated first, since it can declare which content
    types the route accepts. A request it rejects gets `BAD_REQUEST`, and its
    body is never read.
-2. Without a declared `content-type`, the route accepts JSON and
-   `multipart/form-data`. Any other type gets `UNSUPPORTED_MEDIA_TYPE`.
+2. Without a declared `content-type`, the route accepts JSON, or a form with
+   [`form()`](/docs/route-builder#forms). Any other type gets
+   `UNSUPPORTED_MEDIA_TYPE`.
 3. The body is decoded by its content type. A body that can't be decoded gets
    `BAD_REQUEST`.
 

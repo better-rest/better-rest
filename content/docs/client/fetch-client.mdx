@@ -155,8 +155,8 @@ type FetchLike = (
 	/** The call's and the client's `fetchOptions`, to pass on to `fetch`. */
 	init: RequestInit | undefined,
 	/**
-	 * The called route's definition. With an extracted contract, it has only the
-	 * method and path.
+	 * The called route's definition. With an extracted contract, it has little
+	 * more than the method and path.
 	 */
 	route: CalledRoute,
 ) => Promise<Response>;

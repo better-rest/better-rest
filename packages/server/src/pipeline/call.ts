@@ -13,7 +13,11 @@ import {
 	type ImplementedRoute,
 } from "../routing/match.ts";
 import { executeRoute, type RouteResult } from "./executeRoute.ts";
-import { validateRequestSegments, type RequestSegments } from "./validation.ts";
+import {
+	readFormFields,
+	validateRequestSegments,
+	type RequestSegments,
+} from "./validation.ts";
 import { toSseEvent } from "./sse.ts";
 
 /**
@@ -79,7 +83,7 @@ const callRoute = async (
 	input: object | undefined,
 ) => {
 	const implementation = toRuntimeImplementation(route["~betterrest"]);
-	const { requestSchemas, route: definition } = implementation;
+	const { requestSchemas, formArrayKeys, route: definition } = implementation;
 	const defined = definition.request;
 	const { context, params, body, query, headers, request } = (input ??
 		{}) as RequestSegments & { context?: object } & RequestOption;
@@ -96,7 +100,9 @@ const callRoute = async (
 				params,
 				// As over HTTP, the handler receives only what the route defines, and a
 				// defined query and headers are at least `{}`.
-				body: defined?.body && body,
+				body:
+					defined?.body &&
+					(formArrayKeys ? readFormFields(body, formArrayKeys) : body),
 				query: defined?.query && (query ?? {}),
 				headers: defined?.headers && (headers ?? {}),
 			};

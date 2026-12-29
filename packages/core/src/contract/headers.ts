@@ -32,12 +32,12 @@ export type LowercaseHeadersOptionCheck<TOptions> = TOptions extends {
 	: unknown;
 
 // A `content-type` schema without readable values allows any type. Without the
-// header, a response body is JSON, and a request body is JSON or multipart,
-// which is what the server accepts.
+// header, a body is JSON.
 export const contentTypesOf = (
 	headers: readonly StandardSchemaV1[],
 	converter: SchemaConverter | undefined,
 	mode: "input" | "output",
+	defaultTypes: readonly string[] = ["application/json"],
 ): readonly string[] => {
 	for (const schema of headers) {
 		const root = converter?.(schema, mode) ?? {};
@@ -53,7 +53,5 @@ export const contentTypesOf = (
 		if (Array.isArray(header.enum)) return header.enum.map(String);
 		return ["*/*"];
 	}
-	return mode === "input"
-		? ["application/json", "multipart/form-data"]
-		: ["application/json"];
+	return defaultTypes;
 };

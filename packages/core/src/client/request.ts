@@ -29,8 +29,8 @@ export type FetchLike = (
 	request: Request,
 	init: RequestInit | undefined,
 	/**
-	 * The called route's definition. With an extracted contract, it has only the
-	 * method and path.
+	 * The called route's definition. With an extracted contract, it has little
+	 * more than the method and path.
 	 */
 	route: CalledRoute,
 ) => Promise<Response>;
@@ -148,22 +148,24 @@ const serializeParams = (
 		return segment;
 	});
 
-const serializeQuery = (query: unknown) => {
-	const searchParams = new URLSearchParams();
-	for (const [key, value] of Object.entries(query ?? {})) {
-		if (Array.isArray(value)) {
-			for (const item of value) {
-				searchParams.append(key, String(item));
-			}
-			continue;
-		}
-
-		if (value !== undefined) {
-			searchParams.append(key, String(value));
+// `append()` makes every value a string, except a file in `FormData`.
+const appendFields = <
+	TTarget extends { append: (name: string, value: string) => void },
+>(
+	target: TTarget,
+	fields: unknown,
+): TTarget => {
+	for (const [key, value] of Object.entries(fields ?? {})) {
+		if (value === undefined) continue;
+		for (const item of Array.isArray(value) ? value : [value]) {
+			target.append(key, item);
 		}
 	}
+	return target;
+};
 
-	const search = searchParams.toString();
+const serializeQuery = (query: unknown) => {
+	const search = appendFields(new URLSearchParams(), query).toString();
 	return search ? `?${search}` : "";
 };
 
@@ -222,7 +224,10 @@ export const executeRequest = async (
 	setHeaders(headers, await resolveHeaders(options.headers ?? {}));
 	setHeaders(headers, input?.headers);
 
-	const body = input?.body;
+	const body =
+		route.form && !(input?.body instanceof FormData)
+			? appendFields(new FormData(), input?.body)
+			: input?.body;
 	let encoded: RequestInit["body"];
 	if (body !== undefined) {
 		const contentType = contentTypeFor(body, headers["content-type"]);

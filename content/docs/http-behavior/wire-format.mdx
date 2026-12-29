@@ -73,23 +73,20 @@ even when bytes or a stream were sent. The client types a body as it arrives, so
 
 ## Accepted Content Types
 
-A route accepts JSON and `multipart/form-data`, and answers other types with
-`UNSUPPORTED_MEDIA_TYPE` (`415`). To accept another type instead, declare it in
-the headers schema, such as the default type of HTML forms and `curl -d`:
+A request body is JSON by default, or a form with
+[`form()`](/docs/route-builder#forms). For any other type, declare the
+`content-type` in the headers schema:
 
 ```ts
 route
-	.post("/posts")
-	.headers(
-		z.object({
-			"content-type": z.literal("application/x-www-form-urlencoded"),
-		}),
-	)
-	.body(z.instanceof(URLSearchParams))
-	.handler(({ body }) => createPost(Object.fromEntries(body)));
+	.post("/posts/import")
+	.headers(z.object({ "content-type": z.literal("text/csv") }))
+	.body(z.string())
+	.handler(({ body }) => importPosts(body));
 ```
 
-A request without a `content-type` is read as having no body.
+Other types are answered with `UNSUPPORTED_MEDIA_TYPE` (`415`). A request without
+a `content-type` is read as having no body.
 
 A route without `.body()` leaves the body unread. To read it raw, such as to verify a
 webhook's signature, pass the runtime's own request through the

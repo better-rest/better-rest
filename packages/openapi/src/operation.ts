@@ -1,3 +1,4 @@
+import { formTypes } from "@better-rest/core/body";
 import {
 	contentTypesOf,
 	getPathParamNames,
@@ -6,7 +7,6 @@ import {
 	type ResponseHeadersSchema,
 	type RouteDefinition,
 	type RouteErrorDefinition,
-	type RouteRequestDefinition,
 } from "@better-rest/core/contract";
 import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import type { DocumentSchemas, SchemaProperty } from "./components.ts";
@@ -146,7 +146,7 @@ const createPathParameters = (
 };
 
 const createRequestBody = (
-	request: RouteRequestDefinition | undefined,
+	{ request, form }: RouteDefinition,
 	schemas: DocumentSchemas,
 ): OpenApiRequestBody | undefined => {
 	if (!request?.body) return undefined;
@@ -159,7 +159,12 @@ const createRequestBody = (
 	return {
 		required: true,
 		content: toContent(
-			contentTypesOf(request.headers ?? [], schemas.converter, "input"),
+			contentTypesOf(
+				request.headers ?? [],
+				schemas.converter,
+				"input",
+				form ? formTypes : undefined,
+			),
 			convertedSchemas.length === 1
 				? convertedSchemas[0]!
 				: { allOf: convertedSchemas },
@@ -340,7 +345,7 @@ export const createOperation = (
 		...createParameters(request?.query, "query", schemas),
 		...createParameters(request?.headers, "header", schemas),
 	];
-	const requestBody = createRequestBody(request, schemas);
+	const requestBody = createRequestBody(route, schemas);
 	const responses: Record<string, OpenApiResponse> = createResponses(
 		route,
 		options,

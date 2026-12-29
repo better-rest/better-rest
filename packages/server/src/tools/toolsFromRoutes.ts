@@ -223,6 +223,7 @@ const createToolDefinition = (
 		schemas.map((schema) => converter?.(schema, "input") ?? {});
 	const { params, query, headers, body } = route.request ?? {};
 	// Tool arguments are JSON, so a route must accept a JSON body.
+	if (route.form) return;
 	if (body) {
 		const accepted = contentTypesOf(headers ?? [], converter, "input");
 		if (!accepted.includes("application/json") && !accepted.includes("*/*")) {

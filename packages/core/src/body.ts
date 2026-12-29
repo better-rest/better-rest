@@ -72,6 +72,11 @@ const JSON_TYPE = "application/json";
 const BUN_JSON_TYPE = "application/json;charset=utf-8";
 const BINARY_TYPE = "application/octet-stream";
 
+export const formTypes: readonly string[] = [
+	"multipart/form-data",
+	"application/x-www-form-urlencoded",
+];
+
 export function normalizeMediaType(
 	contentType: string | undefined | null,
 ): string {

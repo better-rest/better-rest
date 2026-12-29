@@ -15,6 +15,7 @@ import type {
 	OpenApiRouteOptions,
 	RouteDefinition,
 } from "./routeDefinition.ts";
+import { formSchema, isFormBody, type FormBody } from "./form.ts";
 import type { RecordSchema } from "./request.ts";
 import { isNoBodyResponse, type NoBodyResponse } from "./noBody.ts";
 import { isRawResponse, type RawResponse } from "./raw.ts";
@@ -227,13 +228,31 @@ export class RouteBuilder<
 		return this.clone(httpState(this["~betterrest"], "DELETE", path));
 	}
 
-	/** Defines the request body, which is JSON or `multipart/form-data` unless the headers schema declares a `content-type`. @see {@link https://better-rest.dev/docs/route-builder#request} */
+	/** Defines the request body, which is JSON unless the headers schema declares a `content-type`. @see {@link https://better-rest.dev/docs/route-builder#request} */
 	body<const TSchema extends StandardSchemaV1>(
 		this: AvailableCheck<TState, "body"> & this,
 		schema: TSchema,
-	): BuilderFor<TKind, WithBody<TState, TSchema>> {
+	): BuilderFor<TKind, WithBody<TState, TSchema>>;
+	/** Defines a form request body with `form(schema)`. @see {@link https://better-rest.dev/docs/route-builder#forms} */
+	body<const TSchema extends RecordSchema>(
+		this: AvailableCheck<TState, "body"> & this,
+		form: FormBody<TSchema>,
+	): BuilderFor<
+		TKind,
+		WithBody<
+			TState,
+			StandardSchemaV1<
+				StandardSchemaV1.InferInput<TSchema> | FormData,
+				StandardSchemaV1.InferOutput<TSchema>
+			>
+		>
+	>;
+	body(body: StandardSchemaV1 | FormBody): never {
+		const state = defaultRouteState(this["~betterrest"]);
 		return this.clone(
-			addRequestSegment(defaultRouteState(this["~betterrest"]), "body", schema),
+			isFormBody(body)
+				? { ...addRequestSegment(state, "body", formSchema(body)), form: true }
+				: addRequestSegment(state, "body", body),
 		);
 	}
 

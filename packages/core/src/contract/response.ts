@@ -1,4 +1,4 @@
-import type { BodyValue } from "../body.ts";
+import type { BodyValue, DecodedBody } from "../body.ts";
 import type { StandardSchemaV1 } from "../standard-schema/index.ts";
 import type { RouteDefinition } from "./routeDefinition.ts";
 import type { InferSchema } from "./request.ts";
@@ -113,8 +113,30 @@ type ReceivedHeaders<T, TSide extends ReceivingSide> = TSide extends "client"
 		: { [TKey in keyof T]: HeaderValue<T[TKey]> }
 	: T;
 
+// Only a literal `content-type` tells how the client reads the body.
+type DeclaredContentType<TResponse> =
+	InferOptional<ResponseHeadersFor<TResponse>, "output"> extends {
+		"content-type"?: infer TContentType;
+	}
+		? TContentType
+		: undefined;
+
+type ReceivedBody<
+	T,
+	TResponse,
+	TSide extends ReceivingSide,
+> = TSide extends "client"
+	? T extends BodyValue
+		? DecodedBody<T, DeclaredContentType<TResponse>>
+		: Json<T>
+	: T;
+
 type ClientBody<TResponse, TSide extends ReceivingSide> =
-	| Received<InferOptional<BodySchema<TResponse>, "output">, TSide>
+	| ReceivedBody<
+			InferOptional<BodySchema<TResponse>, "output">,
+			TResponse,
+			TSide
+	  >
 	| ([SseSchema<TResponse>] extends [never]
 			? never
 			: AsyncIterable<

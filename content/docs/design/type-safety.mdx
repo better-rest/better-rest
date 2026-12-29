@@ -111,16 +111,16 @@ compiles, and the client receives it untyped.
 
 ### What the Wire Changes
 
-The client's types follow JSON: a `Date` a handler returns is typed as the
-`string` that arrives. Other differences aren't in the types:
+The client's types follow what arrives. A `Date` in JSON is typed as a `string`,
+and bytes or a stream as a `Blob`. A literal `content-type` in the response's
+headers types the body too, such as a `string` for `text/csv`. Other differences
+aren't in the types:
 
 - **JSON**: a property that is `undefined` is left out, and a body with a
   `BigInt` fails to send.
-- **Text and binary**: a `text/*` body arrives as a string, and a binary body
-  as a `Blob`. So a `Blob` sent as `text/csv` arrives as a string, and a
-  `Uint8Array` or a stream arrives as a `Blob`. The bytes don't record which
-  type was sent. Recording it would mean replacing your content type, or
-  adding a custom header that browsers can only read when CORS exposes it.
+- **The type of a `Blob`**: TypeScript doesn't know a `Blob`'s own `type`. One
+  whose type is `text/csv` is typed as a `Blob` but arrives as a string, unless
+  the response's headers declare the `content-type`.
 - **Responses from elsewhere**: a `2xx` that a proxy or host sends instead of the
   route, such as an HTML page, [resolves the
   call](/docs/design/responses-and-errors#every-other-status-rejects) with a body that

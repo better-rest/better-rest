@@ -440,11 +440,50 @@ describe("implicit response inference", () => {
 		>();
 	});
 
-	it("infers a ReadableStream as a body, and other async iterables as events", () => {
-		const file = route.get("/").handler(() => new ReadableStream<Uint8Array>());
-		expectTypeOf<InferClientResponse<typeof file>["body"]>().toEqualTypeOf<
-			ReadableStream<Uint8Array>
-		>();
+	it("types binary bodies as the Blob the client reads", () => {
+		const stream = route
+			.get("/")
+			.handler(() => new ReadableStream<Uint8Array>());
+		expectTypeOf<
+			InferClientResponse<typeof stream>["body"]
+		>().toEqualTypeOf<Blob>();
+		const bytes = route.get("/").handler(() => new Uint8Array());
+		expectTypeOf<
+			InferClientResponse<typeof bytes>["body"]
+		>().toEqualTypeOf<Blob>();
+	});
+
+	it("types bodies by a literal content type, as the client reads them", () => {
+		const csv = route.get("/").handler(() =>
+			respond(new ReadableStream<Uint8Array>(), {
+				headers: { "content-type": "text/csv; charset=utf-8" },
+			}),
+		);
+		expectTypeOf<
+			InferClientResponse<typeof csv>["body"]
+		>().toEqualTypeOf<string>();
+		const xml = route.get("/").handler(() =>
+			respond("<posts />", {
+				headers: { "content-type": "application/xml" },
+			}),
+		);
+		expectTypeOf<
+			InferClientResponse<typeof xml>["body"]
+		>().toEqualTypeOf<Blob>();
+		const json = route.get("/").handler(() =>
+			respond(new Blob(), {
+				headers: { "content-type": "application/json" },
+			}),
+		);
+		expectTypeOf<
+			InferClientResponse<typeof json>["body"]
+		>().toEqualTypeOf<unknown>();
+		const defined = route.get("/").response(type<Uint8Array>(), {
+			headers: type<{ "content-type": "text/plain" }>(),
+		});
+		expectTypeOf<
+			InferClientResponse<typeof defined>["body"]
+		>().toEqualTypeOf<string>();
 	});
 
 	it("accepts handlers that only throw", () => {

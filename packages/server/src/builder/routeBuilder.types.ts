@@ -9,6 +9,7 @@ import type {
 	ServerResponseBody,
 	ServerResponseHeaders,
 } from "@better-rest/core/contract";
+import type { NormalizedMediaType } from "@better-rest/core/body";
 import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import type {
 	RespondBodyCheck,
@@ -32,20 +33,10 @@ type InferredSchema<TInput, TOutput = TInput> = StandardSchemaV1<
 
 type SseData<T> = T extends SseServerEvent<infer TData> ? TData : T;
 
-type Trim<T extends string> = T extends ` ${infer TRest}`
-	? Trim<TRest>
-	: T extends `${infer TRest} `
-		? Trim<TRest>
-		: T;
-
-type BaseMediaType<T extends string> = Lowercase<
-	Trim<T extends `${infer TBase};${string}` ? TBase : T>
->;
-
 type ImplicitContentType<TResponse> = TResponse extends {
 	headers: { "content-type": infer TContentType extends string };
 }
-	? BaseMediaType<TContentType>
+	? NormalizedMediaType<TContentType>
 	: undefined;
 
 // Async iterables are SSE streams unless a `content-type` header sends them

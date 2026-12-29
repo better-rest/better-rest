@@ -18,6 +18,55 @@ export type IncomingBody = {
 	formData(): Promise<FormData>;
 };
 
+type Trim<T extends string> = T extends ` ${infer TRest}`
+	? Trim<TRest>
+	: T extends `${infer TRest} `
+		? Trim<TRest>
+		: T;
+
+// The type of what `normalizeMediaType()` returns.
+export type NormalizedMediaType<T extends string> = Lowercase<
+	Trim<T extends `${infer TBase};${string}` ? TBase : T>
+>;
+
+// The type of what `decodeBody()` returns for a sent `T`, so change both together.
+// `FormData` is multipart whatever the headers say.
+type DecodedAs<T, TMediaType extends string> = T extends FormData
+	? T
+	: TMediaType extends "text/event-stream"
+		? T
+		: TMediaType extends `text/${string}`
+			? T extends string
+				? T
+				: string
+			: TMediaType extends "application/json" | `${string}+json`
+				? T extends string
+					? T
+					: unknown
+				: TMediaType extends "application/x-www-form-urlencoded"
+					? URLSearchParams
+					: TMediaType extends "multipart/form-data"
+						? FormData
+						: Blob;
+
+// A `Blob` may have a type of its own, which only its value tells.
+type DecodedByDefault<T> = T extends
+	| ArrayBuffer
+	| ArrayBufferView
+	| Blob
+	| ReadableStream<unknown>
+	? Blob
+	: T;
+
+export type DecodedBody<
+	T extends BodyValue,
+	TContentType,
+> = TContentType extends string
+	? string extends TContentType
+		? DecodedByDefault<T>
+		: DecodedAs<T, NormalizedMediaType<TContentType>>
+	: DecodedByDefault<T>;
+
 const JSON_TYPE = "application/json";
 // What Bun's `Response.json()` sets.
 const BUN_JSON_TYPE = "application/json;charset=utf-8";

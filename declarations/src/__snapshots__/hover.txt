@@ -387,7 +387,7 @@ const queryUtils: TanstackQueryTreeFor<{
     };
 }>
 
-const queryOptions: QueryObserverOptions<{
+const queryOptions: Omit<QueryObserverOptions<{
     status: 200;
     body: Post;
     headers: Record<string, string>;
@@ -404,7 +404,7 @@ const queryOptions: QueryObserverOptions<{
     body: Post;
     headers: Record<string, string>;
     cookies: readonly string[];
-}, readonly unknown[], never> & {
+}, readonly unknown[], never>, "persister"> & {
     queryKey: readonly unknown[] & {
         [dataTagSymbol]: ...;
         [dataTagErrorSymbol]: Error | RouteError<...>;

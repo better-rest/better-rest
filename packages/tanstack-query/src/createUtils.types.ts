@@ -85,13 +85,17 @@ type QueryOptionsFor<
 // The `F extends ClientRoute` conditionals of the result types keep editors
 // from displaying the alias instead of the TanStack Query options it resolves to.
 // `TQueryFn` is a query function for options that always run their query,
-// as suspense hooks require.
+// as suspense hooks require. In older TanStack Query versions, the type of
+// `persister` can keep `fetchQuery()` from accepting the options.
 type QueryOptionsResultFor<
 	F extends ClientRoute,
 	TData = RouteDataFor<F>,
 	TQueryFn = unknown,
 > = F extends ClientRoute
-	? QueryObserverOptions<RouteDataFor<F>, RouteErrorFor<F>, TData> & {
+	? Omit<
+			QueryObserverOptions<RouteDataFor<F>, RouteErrorFor<F>, TData>,
+			"persister"
+		> & {
 			queryKey: DataTag<QueryKey, RouteDataFor<F>, RouteErrorFor<F>>;
 			queryFn: TQueryFn;
 		}

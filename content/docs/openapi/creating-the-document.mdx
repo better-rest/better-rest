@@ -43,12 +43,10 @@ body, responses and errors.
 
 ## Schemas
 
-Schemas that implement Standard JSON Schema are converted by their library. A
-library can fail to convert types that JSON Schema doesn't have, such as Zod's
-dates, and one such field leaves the whole schema unconverted. For those, and
-for libraries without Standard JSON Schema, pass a `schemaConverter`. When it
-returns `undefined`, the schema's library converts the schema. A schema that
-neither converts is documented as `{}`.
+Schemas that implement Standard JSON Schema are converted by their library. For
+other libraries, and for types that JSON Schema can't describe, such as dates,
+pass a `schemaConverter`. When it returns `undefined`, the schema's library
+converts the schema. What neither converts is documented as `{}`.
 
 - Request schemas convert in `"input"` mode and response schemas in
   `"output"` mode.

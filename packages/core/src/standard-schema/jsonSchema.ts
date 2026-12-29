@@ -83,6 +83,13 @@ const standardJsonSchemaOf = (
 		: undefined;
 };
 
+// By default, one field that JSON Schema can't describe, such as a date, fails
+// the whole schema in these libraries.
+const libraryOptions: Record<string, Record<string, unknown>> = {
+	zod: { unrepresentable: "any" },
+	valibot: { errorMode: "ignore" },
+};
+
 export const toStandardJsonSchema = (
 	schema: StandardSchemaV1,
 	mode: "input" | "output",
@@ -91,10 +98,13 @@ export const toStandardJsonSchema = (
 	const converter = standardJsonSchemaOf(schema);
 	if (!converter) return undefined;
 	try {
-		const jsonSchema = converter[mode]({ target });
+		const jsonSchema = converter[mode]({
+			target,
+			libraryOptions: libraryOptions[schema["~standard"].vendor],
+		});
 		return isObject(jsonSchema) ? jsonSchema : undefined;
 	} catch {
-		// Converters throw for schemas they can't represent, such as transforms.
+		// A library can still throw, such as for an unsupported target.
 		return undefined;
 	}
 };

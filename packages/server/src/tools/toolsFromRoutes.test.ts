@@ -277,7 +277,7 @@ describe("createToolsFromRoutes", () => {
 	});
 
 	it("has no output schema for a body that isn't always JSON", () => {
-		const [csv, raw_] = createToolsFromRoutes(
+		const [csv, raw_, file] = createToolsFromRoutes(
 			{
 				csv: route
 					.get("/csv")
@@ -294,11 +294,16 @@ describe("createToolsFromRoutes", () => {
 					.get("/raw")
 					.response(raw())
 					.handler(() => new Response()),
+				file: route
+					.get("/file")
+					.response(z.instanceof(Blob).nullable())
+					.handler(() => new Blob()),
 			},
 			{ schemaConverter },
 		);
 		expect(csv!.definition.outputSchema).toBeUndefined();
 		expect(raw_!.definition.outputSchema).toBeUndefined();
+		expect(file!.definition.outputSchema).toBeUndefined();
 	});
 
 	it("returns errors as results and reports them", async () => {

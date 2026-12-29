@@ -153,9 +153,8 @@ export type AgentTool<TContext extends object = EmptyObject> = {
  */
 export type CreateToolsFromRoutesOptions = {
 	/**
-	 * Converts schemas that don't implement Standard JSON Schema, or that their
-	 * library fails to convert, such as Zod with dates. An argument that neither
-	 * this nor the schema's library converts accepts any value.
+	 * Converts schemas that don't implement Standard JSON Schema. An argument
+	 * that neither this nor the schema's library converts accepts any value.
 	 */
 	schemaConverter?: SchemaConverter;
 	/**
@@ -208,9 +207,8 @@ const toOutputSchema = (
 	if (!contentTypes.every((type) => isJsonType(normalizeMediaType(type))))
 		return;
 	const schema = converter?.(response.body, "output");
-	// An empty schema describes nothing, and would require structured content
-	// from bodies that aren't JSON, such as a `Blob`.
-	return schema && Object.keys(schema).length > 0 ? schema : undefined;
+	// A schema without a type can allow bodies that aren't JSON, such as a `Blob`.
+	return schema && resolveReference(schema, schema).type ? schema : undefined;
 };
 
 const createToolDefinition = (

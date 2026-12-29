@@ -6,6 +6,7 @@ import {
 	type,
 	type Contract,
 } from "@better-rest/core";
+import * as z from "zod";
 import {
 	createOpenApiDocument,
 	type CreateOpenApiDocumentOptions,
@@ -371,6 +372,22 @@ describe("operation", () => {
 		).toEqual(expected);
 		operationOf(search, { openapi: "3.0.3" });
 		expect(convert).toHaveBeenLastCalledWith({ target: "openapi-3.0" });
+	});
+
+	it("leaves only the fields open that JSON Schema can't describe", () => {
+		const create = route
+			.post("/")
+			.body(z.object({ title: z.string(), publishedAt: z.date() }))
+			.response(noBody());
+		expect(
+			operationOf(create).requestBody?.content["application/json"],
+		).toEqual({
+			schema: {
+				type: "object",
+				properties: { title: { type: "string" }, publishedAt: {} },
+				required: ["title", "publishedAt"],
+			},
+		});
 	});
 
 	it("documents a schema its library can't convert as an empty schema", () => {

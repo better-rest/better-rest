@@ -15,6 +15,17 @@ export type InferSchema<
 	TIO extends "input" | "output",
 > = NonNullable<TSchema["~standard"]["types"]>[TIO];
 
+// The value of a schema in a definition, or `TMissing` without the schema.
+export type SchemaValue<
+	TDefinition,
+	TKey extends PropertyKey,
+	TIO extends "input" | "output",
+	TMissing,
+> =
+	TDefinition extends Record<TKey, infer TSchema extends StandardSchemaV1>
+		? InferSchema<TSchema, TIO>
+		: TMissing;
+
 // Inputs must satisfy every schema, while outputs are shallow-merged in order.
 type CombineSchemas<
 	TLeft,

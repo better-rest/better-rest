@@ -55,7 +55,6 @@ export type {
 	ResponseDefinition,
 	ResponseHeadersSchema,
 	RouteResponses,
-	ServerResponse,
 	ServerResponseBody,
 	ServerResponseHeaders,
 } from "./response.ts";

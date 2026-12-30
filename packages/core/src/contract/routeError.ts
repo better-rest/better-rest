@@ -5,7 +5,7 @@ import {
 	type StandardSchemaV1,
 } from "../standard-schema/index.ts";
 import type { Merge } from "../utils/typeUtils.ts";
-import type { ExtraHeaders, InferSchema } from "./request.ts";
+import type { ExtraHeaders, SchemaValue } from "./request.ts";
 import type { ResponseHeadersSchema } from "./response.ts";
 import type { ErrorStatusCheck } from "./routeBuilder.types.ts";
 import { RouteError, type RouteErrorOptions } from "./routeErrorClass.ts";
@@ -39,20 +39,10 @@ export type RouteErrorDefinitionOptions = {
 
 type ErrorSchemaKey = "data" | "headers";
 
-export type ErrorSchemaValue<
-	TDefinition,
-	TKey extends ErrorSchemaKey,
-	TIO extends "input" | "output",
-	TMissing,
-> =
-	TDefinition extends Record<TKey, infer TSchema extends StandardSchemaV1>
-		? InferSchema<TSchema, TIO>
-		: TMissing;
-
 // Without a schema, any headers are sent, as in responses.
 type SchemaOption<TDefinition, TKey extends ErrorSchemaKey> =
 	TDefinition extends Record<TKey, StandardSchemaV1>
-		? Record<TKey, ErrorSchemaValue<TDefinition, TKey, "input", never>>
+		? Record<TKey, SchemaValue<TDefinition, TKey, "input", never>>
 		: Pick<{ data?: never; headers?: ExtraHeaders }, TKey>;
 
 type ConstructOptions<TDefinition> = Merge<
@@ -75,9 +65,9 @@ type RouteErrorClass<
 		...args: ConstructArgs<TDefinition>
 	): RouteError<
 		TCode,
-		ErrorSchemaValue<TDefinition, "data", "output", undefined>,
+		SchemaValue<TDefinition, "data", "output", undefined>,
 		TDefinition["status"],
-		ErrorSchemaValue<TDefinition, "headers", "output", Record<string, unknown>>
+		SchemaValue<TDefinition, "headers", "output", Record<string, unknown>>
 	>;
 	readonly code: TCode;
 } & TDefinition;

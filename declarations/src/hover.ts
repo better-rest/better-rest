@@ -59,7 +59,11 @@ const router = {
 					{ status: 201 },
 				),
 			),
-		inferred: route.get("/inferred").handler(() => ({ ok: true })),
+		inferred: route
+			.get("/inferred")
+			.handler(({ respond }) =>
+				respond({ ok: true }, { headers: { etag: "1" } }),
+			),
 		events: route
 			.get("/events")
 			.response(sse(type<{ n: number }>()))

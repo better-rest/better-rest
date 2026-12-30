@@ -3,6 +3,7 @@ import {
 	raw,
 	route as contractRoute,
 	routeError,
+	sse,
 	type,
 	type InferClientError,
 	type InferClientResponse,
@@ -104,6 +105,28 @@ describe("routeBuilder types", () => {
 		expectTypeOf<
 			InferServerResponse<typeof tree>["users"]["get"]
 		>().toEqualTypeOf<InferServerResponse<typeof defined>>();
+	});
+
+	it("returns the inputs of response schemas", () => {
+		const toNumber = (input: string) => Number(input);
+		const defined = route.get("/").response(type(toNumber), {
+			headers: type((input: { count: number }) => ({
+				count: String(input.count),
+			})),
+		});
+		defined.handler(() => respond("1", { headers: { count: 1 } }));
+		// @ts-expect-error The body is the schema's output.
+		defined.handler(() => respond(1, { headers: { count: 1 } }));
+		// @ts-expect-error The header is the schema's output.
+		defined.handler(() => respond("1", { headers: { count: "1" } }));
+		const events = route.get("/").response(sse(type(toNumber)));
+		events.handler(async function* () {
+			yield "1";
+		});
+		// @ts-expect-error The event is the schema's output.
+		events.handler(async function* () {
+			yield 1;
+		});
 	});
 
 	it("returns respond() results or the body of a single defined response", () => {
@@ -526,6 +549,25 @@ describe("implicit response inference", () => {
 		);
 		// @ts-expect-error Any Response in the body type is rejected.
 		respond(Math.random() > 0.5 ? new Response("raw") : "text");
+	});
+
+	it("infers a handler that returns a stream or another body", () => {
+		const optional = route.handler(({ request }) =>
+			request.url
+				? (async function* () {
+						yield 1;
+					})()
+				: "none",
+		);
+		expectTypeOf<InferClientResponse<typeof optional>["body"]>().toEqualTypeOf<
+			| "none"
+			| AsyncIterable<{
+					data: number;
+					id?: string;
+					event?: string;
+					retry?: number;
+			  }>
+		>();
 	});
 
 	it("infers stream and SSE data independently of metadata", () => {

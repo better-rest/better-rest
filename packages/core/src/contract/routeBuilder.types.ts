@@ -9,7 +9,7 @@ import type {
 	RouteMeta,
 	RouteRequestDefinition,
 } from "./routeDefinition.ts";
-import type { EmptyObject, Merge } from "../utils/typeUtils.ts";
+import type { EmptyObject, Merge, Override } from "../utils/typeUtils.ts";
 
 export type BuilderState = {
 	method: HttpMethod | undefined;
@@ -206,7 +206,7 @@ export type WithMeta<
 	{
 		method: DefaultMethod<TState>;
 		meta: TState["meta"] extends RouteMeta
-			? Merge<Omit<TState["meta"], keyof TMeta> & TMeta>
+			? Override<TState["meta"], TMeta>
 			: TMeta;
 	}
 >;
@@ -215,10 +215,7 @@ export type WithMeta<
 export type WithMetaShape<
 	TState extends BuilderState,
 	TShape extends object,
-> = NextState<
-	TState,
-	{ metaShape: Merge<Omit<TState["metaShape"], keyof TShape> & TShape> }
->;
+> = NextState<TState, { metaShape: Override<TState["metaShape"], TShape> }>;
 
 type StatusFor<TOptions> = TOptions extends {
 	status: infer TStatus extends number;
@@ -313,9 +310,9 @@ export type WithError<
 	TState,
 	{
 		method: DefaultMethod<TState>;
-		errors: Merge<
-			Omit<TState["errors"], TDefinition["code"]> &
-				Record<TDefinition["code"], TDefinition>
+		errors: Override<
+			TState["errors"],
+			Record<TDefinition["code"], TDefinition>
 		>;
 	}
 >;

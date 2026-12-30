@@ -1,4 +1,4 @@
-import type { Merge } from "@better-rest/core/utils";
+import type { Merge, Override } from "@better-rest/core/utils";
 
 /**
  * The initial context every route requires. Augment it with `declare module
@@ -18,7 +18,7 @@ export type ExtendContext<
 export type InjectContext<
 	TContext extends object,
 	TInjected extends object,
-> = Merge<Omit<TContext, keyof TInjected> & TInjected>;
+> = Override<TContext, TInjected>;
 
 export type ContextOption<TContext extends object> = object extends TContext
 	? {

@@ -3,12 +3,10 @@ import type {
 	RouteDefinition,
 	RouteRequestDefinition,
 } from "./routeDefinition.ts";
-import type { EmptyObject, Merge } from "../utils/typeUtils.ts";
+import type { EmptyObject, Merge, Override } from "../utils/typeUtils.ts";
 import type { PathParamNames } from "./path.ts";
 
 export type RecordSchema = StandardSchemaV1<Record<string, unknown>, unknown>;
-
-type RightMerge<TLeft, TRight> = Merge<Omit<TLeft, keyof TRight> & TRight>;
 
 export type InferSchema<
 	TSchema extends StandardSchemaV1,
@@ -31,7 +29,7 @@ type CombineSchemas<
 	TLeft,
 	TRight,
 	TIO extends "input" | "output",
-> = TIO extends "input" ? TLeft & TRight : RightMerge<TLeft, TRight>;
+> = TIO extends "input" ? TLeft & TRight : Override<TLeft, TRight>;
 
 type InferSchemas<
 	TSchemas extends readonly StandardSchemaV1[],

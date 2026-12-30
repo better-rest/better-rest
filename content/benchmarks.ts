@@ -15,8 +15,8 @@ const results = z.object({
 	),
 });
 
-export type Cell = z.infer<typeof cell>;
-export type Table = z.infer<typeof results>["tables"][number];
+type Cell = z.infer<typeof cell>;
+type Table = z.infer<typeof results>["tables"][number];
 
 // The results files of https://github.com/better-rest/benchmarks.
 export const contract = {

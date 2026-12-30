@@ -10,6 +10,7 @@ export type HttpRequest = Pick<
 	Request,
 	| "method"
 	| "url"
+	| "signal"
 	| "body"
 	| "bodyUsed"
 	| "text"
@@ -22,4 +23,7 @@ export type HttpRequest = Pick<
 	readonly headers: Pick<Headers, "get" | "has"> & Iterable<[string, string]>;
 };
 
-export type HttpRequestHead = Pick<HttpRequest, "method" | "url" | "headers">;
+export type HttpRequestHead = Pick<
+	HttpRequest,
+	"method" | "url" | "headers" | "signal"
+>;

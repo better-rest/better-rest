@@ -5,7 +5,6 @@ import {
 	type IncomingBody,
 } from "@better-rest/core/body";
 import type { MaybePromise } from "@better-rest/core/utils";
-import type { HttpRequestHead } from "../builder/httpRequest.ts";
 import type { RuntimeImplementation } from "../routing/match.ts";
 import { BadRequest, UnsupportedMediaType } from "./errors.ts";
 import type { PipelineOptions } from "./executeRoute.ts";
@@ -32,7 +31,6 @@ export type RequestReader<TRequest> = {
 	// The bytes of the body, or `null` without one.
 	bodyChunks: (request: TRequest) => AsyncIterable<Uint8Array> | null;
 	bodyUsed: (request: TRequest) => boolean;
-	toHttpRequest: (request: TRequest) => HttpRequestHead;
 };
 
 // The error for a body read before the route, which would otherwise look

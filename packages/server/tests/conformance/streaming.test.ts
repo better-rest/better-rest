@@ -67,6 +67,26 @@ describe.each(runtimes)("$name streaming conformance", ({ serve }) => {
 		});
 	});
 
+	it("aborts the request signal when the client disconnects", async () => {
+		const { promise: started, resolve: start } = signal();
+		const { promise: aborted, resolve: abort } = signal();
+		const routes = {
+			wait: route.get("/wait").handler(async ({ request }) => {
+				request.signal.addEventListener("abort", abort);
+				start();
+				await aborted;
+			}),
+		};
+		await serve(routes, {}, async (url) => {
+			const controller = new AbortController();
+			const response = fetch(`${url}/wait`, { signal: controller.signal });
+			await started;
+			controller.abort();
+			await expect(response).rejects.toThrow();
+			await aborted;
+		});
+	});
+
 	it("ends a stream's generator when the client disconnects", async () => {
 		const { promise: ended, resolve: end } = signal();
 		const routes = {

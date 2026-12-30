@@ -2,7 +2,7 @@ import type { EmptyObject } from "@better-rest/core/utils";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { serveRoutes, type AppOptions } from "../app/serveRoutes.ts";
 import type { Router, RouterContext } from "../routing/match.ts";
-import { nodeReader } from "./request.ts";
+import { NodeHttpRequest, nodeReader } from "./request.ts";
 import { writeResult } from "./response.ts";
 
 /** The `context` option of the Node {@link createApp}. */
@@ -74,6 +74,8 @@ export function createApp(
 ): NodeApp<unknown[]> {
 	const app = serveRoutes(router, options, {
 		...nodeReader,
+		toHttpRequest: (request, response) =>
+			new NodeHttpRequest(request, response),
 		write: writeResult,
 	});
 	return (request, response, ...args) => app.serve(request, response, args);

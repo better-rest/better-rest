@@ -39,10 +39,10 @@ export type RequestOption = {
 	/**
 	 * The `request` that middleware and the handler receive, such as to pass on
 	 * the headers of the one being served. It isn't read as input, and has no body.
-	 * What it leaves out defaults to the route's method and path. `call()` sets its
-	 * own `headers` over these.
+	 * What it leaves out defaults to the route's method and path, and a `signal`
+	 * that never aborts. `call()` sets its own `headers` over these.
 	 */
-	request?: Partial<Pick<HttpRequest, "method" | "url" | "headers">>;
+	request?: Partial<Pick<HttpRequest, "method" | "url" | "headers" | "signal">>;
 };
 
 type CallArgs<TRoute extends ImplementedRoute> =
@@ -107,6 +107,9 @@ export const callRoute = async (
 			method: request?.method ?? definition.method,
 			url: request?.url ?? `http://localhost${definition.path ?? "/"}`,
 			headers: request?.headers ?? new Headers(),
+			get signal() {
+				return request?.signal ?? new AbortController().signal;
+			},
 		}),
 		context,
 		() => {
@@ -143,10 +146,10 @@ const callWithHeaders = async (
 	for (const [name, value] of Object.entries(headers)) {
 		if (value !== undefined) merged[name.toLowerCase()] = String(value);
 	}
-	const { method, url } = request ?? {};
+	const { method, url, signal } = request ?? {};
 	return callRoute(route, {
 		...input,
-		request: { method, url, headers: new PlainHeaders(merged) },
+		request: { method, url, signal, headers: new PlainHeaders(merged) },
 	});
 };
 

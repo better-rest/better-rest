@@ -1,5 +1,5 @@
 import type { IncomingBody } from "@better-rest/core/body";
-import type { IncomingMessage } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import type { TLSSocket } from "node:tls";
 import type { HttpRequestHead } from "../builder/httpRequest.ts";
 import { joinHeader, PlainHeaders } from "../pipeline/plainHeaders.ts";
@@ -99,12 +99,23 @@ class NodeBody implements IncomingBody {
 const wasRead = (request: IncomingMessage) =>
 	request.readableDidRead || request.readableEnded;
 
-// Each part is read only when it's used.
-class NodeHttpRequest implements HttpRequestHead {
-	#request: IncomingMessage;
+const createSignal = (response: ServerResponse): AbortSignal => {
+	const controller = new AbortController();
+	const close = () => !response.writableFinished && controller.abort();
+	if (response.closed) close();
+	else response.once("close", close);
+	return controller.signal;
+};
 
-	constructor(request: IncomingMessage) {
+// Each part is read only when it's used.
+export class NodeHttpRequest implements HttpRequestHead {
+	#request: IncomingMessage;
+	#response: ServerResponse;
+	#signal: AbortSignal | undefined;
+
+	constructor(request: IncomingMessage, response: ServerResponse) {
 		this.#request = request;
+		this.#response = response;
 	}
 
 	get method(): string {
@@ -121,6 +132,12 @@ class NodeHttpRequest implements HttpRequestHead {
 
 	get headers(): PlainHeaders {
 		return new PlainHeaders(this.#request.headers);
+	}
+
+	get signal(): AbortSignal {
+		// Node 22 has none.
+		const { signal } = this.#request as { signal?: AbortSignal };
+		return signal ?? (this.#signal ??= createSignal(this.#response));
 	}
 }
 
@@ -146,5 +163,4 @@ export const nodeReader: RequestReader<IncomingMessage> = {
 	},
 	bodyChunks: (request) => (hasBody(request) ? readChunks(request) : null),
 	bodyUsed: wasRead,
-	toHttpRequest: (request) => new NodeHttpRequest(request),
 };

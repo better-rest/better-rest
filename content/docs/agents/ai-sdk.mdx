@@ -80,17 +80,16 @@ import * as z from "zod";
 
 export const router = {
 	chat: route
-		.$context<{ signal: AbortSignal }>()
 		.post("/chat")
 		.body(z.object({ messages: z.array(z.unknown()) }))
 		.error("INVALID_MESSAGES", { status: 400 })
-		.handler(async ({ body, context, errors }) => {
+		.handler(async ({ body, request, errors }) => {
 			const messages = await safeValidateUIMessages(body);
 			if (!messages.success) throw errors.INVALID_MESSAGES();
 			const { stream } = streamText({
 				model,
 				messages: await convertToModelMessages(messages.data),
-				abortSignal: context.signal,
+				abortSignal: request.signal, // stops the model when the user leaves
 			});
 			return createUIMessageStreamResponse({
 				stream: toUIMessageStream({ stream }),
@@ -103,9 +102,7 @@ export const router = {
 import { createApp } from "@better-rest/server";
 import { router } from "./router.ts";
 
-export default createApp(router, {
-	context: (request) => ({ signal: request.signal }), // stops the model when the user leaves
-});
+export default createApp(router);
 ```
 
 ```tsx

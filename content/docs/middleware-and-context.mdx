@@ -137,7 +137,7 @@ const withUserNotFound = route.error(UserNotFound).use(async ({ next }) => {
 `context` holds two kinds of values:
 
 - **Initial context**: values the server provides for every request, such as a
-  database client or an abort signal. Declare them with
+  database client or the client's address. Declare them with
   `$context<T>()`. Methods that start with `$` only declare types.
 - **Injected context**: values that a guard returns or middleware passes to
   `next({ context })`, typed for everything after it.
@@ -161,7 +161,7 @@ object or as a function of the request:
 createApp(router, { context: { db } });
 
 createApp(router, {
-	context: (request) => ({ db, signal: request.signal }),
+	context: (request) => ({ db, address: getClientAddress(request) }),
 });
 ```
 
@@ -191,6 +191,7 @@ type HttpRequest = Pick<
 	Request,
 	| "method"
 	| "url"
+	| "signal"
 	| "body"
 	| "bodyUsed"
 	| "text"
@@ -204,9 +205,20 @@ type HttpRequest = Pick<
 };
 ```
 
+The `signal` aborts when the client disconnects, so pass it on to stop work that nobody
+waits for:
+
+```ts
+const get = route
+	.get("/posts/:id")
+	.handler(({ params, request }) =>
+		fetchPost(params.id, { signal: request.signal }),
+	);
+```
+
 Cookies are in the `cookie` header, which you parse with a library. For anything else,
-such as the client's address or an abort signal, take it from the runtime's own request
-in the `context` function.
+such as the client's address, take it from the runtime's own request in the `context`
+function.
 
 [App middleware](/docs/server/app-middleware) and guards can read the raw body, and the
 route can still read it after them. In a handler, use the validated `body`, or read

@@ -38,6 +38,10 @@ export class ServedRequest<TRequest> implements HttpRequest {
 		return this.#head.headers;
 	}
 
+	get signal() {
+		return this.#head.signal;
+	}
+
 	get isKept() {
 		return this.#kept !== undefined;
 	}

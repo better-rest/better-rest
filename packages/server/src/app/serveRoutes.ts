@@ -9,6 +9,7 @@ import {
 	type HttpMethod,
 } from "@better-rest/core/contract";
 import { isThenable, type MaybePromise } from "@better-rest/core/utils";
+import type { HttpRequestHead } from "../builder/httpRequest.ts";
 import {
 	asRouteError,
 	InternalServerError,
@@ -74,6 +75,7 @@ export type AppOptions = {
 
 // `TTarget` is what the response is written to, if the runtime has one.
 export type Runtime<TRequest, TTarget, TOutput> = RequestReader<TRequest> & {
+	toHttpRequest: (request: TRequest, target: TTarget) => HttpRequestHead;
 	// Throws only before the response starts.
 	write: (result: Sent, target: TTarget) => MaybePromise<TOutput>;
 	// Writes a result that app middleware doesn't get, where the runtime has a
@@ -182,7 +184,7 @@ export const serveRoutes = <TRequest, TTarget, TOutput>(
 		const served = new ServedRequest(
 			request,
 			runtime,
-			runtime.toHttpRequest(request),
+			runtime.toHttpRequest(request, target),
 		);
 		const fail = (error: unknown) =>
 			sendError(error, (sent) => runtime.write(sent, target));

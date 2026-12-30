@@ -146,7 +146,10 @@ describe.each(runtimes)("$name response conformance", ({ name, serve }) => {
 		};
 		await serve(routes, {}, async (url) => {
 			expect(await (await fetch(`${url}/json`)).json()).toEqual({ text });
-			expect(await (await fetch(`${url}/text`)).text()).toBe(text);
+			const response = await fetch(`${url}/text`);
+			// Some runtimes add a charset.
+			expect(response.headers.get("content-type")).toMatch(/^text\/plain/);
+			expect(await response.text()).toBe(text);
 		});
 	});
 
@@ -217,22 +220,6 @@ describe.each(runtimes)("$name response conformance", ({ name, serve }) => {
 			expect(redirect.status).toBe(302);
 			expect(redirect.headers.get("location")).toBe("https://example.com/next");
 			expect(redirect.headers.get("x-request-id")).toBe("1");
-		});
-	});
-
-	it("sends the content type a handler sets", async () => {
-		const routes = {
-			text: route
-				.get("/text")
-				.handler(() =>
-					respond("hello", { headers: { "content-type": "text/plain" } }),
-				),
-		};
-		await serve(routes, {}, async (url) => {
-			const response = await fetch(`${url}/text`);
-			// Some runtimes add a charset.
-			expect(response.headers.get("content-type")).toMatch(/^text\/plain/);
-			expect(await response.text()).toBe("hello");
 		});
 	});
 });

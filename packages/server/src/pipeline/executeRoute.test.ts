@@ -9,11 +9,11 @@ import { sseEvent } from "./sse.ts";
 
 const send = (
 	implementation: Router,
-	init?: RequestInit,
+	{ search = "", ...init }: RequestInit & { search?: string } = {},
 	options?: CreateAppOptions<[], object>,
 ) =>
 	createApp({ route: implementation }, options as never).fetch(
-		new Request("http://localhost/", init),
+		new Request(`http://localhost/${search}`, init),
 	);
 
 describe("route pipeline", () => {
@@ -57,9 +57,7 @@ describe("route pipeline", () => {
 				return next();
 			})
 			.handler(({ context }) => context.user);
-		const response = await createApp({ route: implementation }).fetch(
-			new Request("http://localhost/?page=1"),
-		);
+		const response = await send(implementation, { search: "?page=1" });
 		expect(await response.json()).toBe("Ada");
 		expect(calls).toEqual(["first", "second Ada", "validate", "use Ada 1"]);
 	});
@@ -106,9 +104,8 @@ describe("route pipeline", () => {
 			.get("/")
 			.query(query)
 			.handler(({ query }) => query);
-		const app = createApp({ route: implementation });
 		const queryOf = async (search: string) =>
-			(await app.fetch(new Request(`http://localhost/${search}`))).json();
+			(await send(implementation, { search })).json();
 		expect(await queryOf("?tags=a&tags=b&page=1&page=2")).toEqual({
 			tags: ["a", "b"],
 			page: "2",
@@ -131,9 +128,7 @@ describe("route pipeline", () => {
 			.get("/")
 			.query(page)
 			.handler(({ query }) => query);
-		const response = await createApp({ route: implementation }).fetch(
-			new Request("http://localhost/?tag=a&page=2"),
-		);
+		const response = await send(implementation, { search: "?tag=a&page=2" });
 		expect(await response.json()).toEqual({ tag: "a", page: 2 });
 	});
 

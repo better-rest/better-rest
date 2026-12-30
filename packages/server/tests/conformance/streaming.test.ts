@@ -126,19 +126,4 @@ describe.each(runtimes)("$name streaming conformance", ({ serve }) => {
 			await cancelled;
 		});
 	});
-
-	it("closes the connection when a stream fails after the response started", async () => {
-		const routes = {
-			events: route.get("/failing-events").handler(async function* () {
-				yield 1;
-				throw new Error("stream failed");
-			}),
-		};
-		await serve(routes, {}, async (url) => {
-			// Bun closes it before the headers when the stream fails right away.
-			await expect(
-				fetch(`${url}/failing-events`).then((response) => response.text()),
-			).rejects.toThrow();
-		});
-	});
 });

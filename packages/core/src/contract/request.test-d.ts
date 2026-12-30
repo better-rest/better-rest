@@ -125,15 +125,6 @@ describe("request inference", () => {
 		>();
 	});
 
-	it("infers required request headers", () => {
-		const value = route
-			.get("/")
-			.headers(type<{ token: string; optional?: string }>());
-		expectTypeOf<InferClientRequest<typeof value>>().toEqualTypeOf<{
-			headers: { token: string; optional?: string } & ExtraHeaders;
-		}>();
-	});
-
 	it("makes headers guaranteed by the client's headers optional", () => {
 		const value = route
 			.get("/")

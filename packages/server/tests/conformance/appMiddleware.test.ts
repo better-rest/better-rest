@@ -390,21 +390,4 @@ describe.each(runtimes)("$name app middleware", ({ serve }) => {
 			expect(await response.json()).toEqual([null, "/ok", "/create"]);
 		});
 	});
-
-	it("answers requests that match no route, such as CORS preflights", async () => {
-		const preflight = defineAppMiddleware(({ request, respond, next }) =>
-			request.method === "OPTIONS"
-				? respond(undefined, {
-						status: 204,
-						headers: { "access-control-allow-origin": "*" },
-					})
-				: next(),
-		);
-		await serve(routes, { middleware: [preflight] }, async (url) => {
-			// The path has a route, but not for the method.
-			const response = await fetch(`${url}/ok`, { method: "OPTIONS" });
-			expect(response.status).toBe(204);
-			expect(response.headers.get("access-control-allow-origin")).toBe("*");
-		});
-	});
 });

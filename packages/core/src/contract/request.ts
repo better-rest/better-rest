@@ -136,52 +136,29 @@ type CallSegment<
 	? CallHeaders<TRequest[TKey], TOptionalKeys>
 	: TRequest[TKey];
 
-// A query or headers segment without required fields may be omitted, since
-// the server always receives at least `{}`.
-type IsOmittable<
-	TRequest,
-	TKey extends keyof TRequest,
-	TOptionalKeys extends PropertyKey,
-> = TKey extends "query" | "headers"
-	? {} extends CallSegment<TRequest, TKey, TOptionalKeys>
-		? true
-		: false
-	: false;
-
 export type ClientRequestForDefinition<
 	E extends RouteDefinition,
 	TOptionalKeys extends PropertyKey = never,
 	TFields = unknown,
 > = CallRequest<InferRequestFor<E, "input", {}>, TOptionalKeys, TFields>;
 
+// A query or headers segment without required fields may be omitted, since
+// the server always receives at least `{}`.
 type OmittableKeys<TRequest, TOptionalKeys extends PropertyKey> = {
-	[TKey in keyof TRequest]: IsOmittable<
-		TRequest,
-		TKey,
-		TOptionalKeys
-	> extends true
-		? TKey
+	[TKey in keyof TRequest]: TKey extends "query" | "headers"
+		? {} extends CallSegment<TRequest, TKey, TOptionalKeys>
+			? TKey
+			: never
 		: never;
 }[keyof TRequest];
 
+// The remapped keys keep the modifiers of the request's own fields, such as an
+// optional body.
 type CallRequest<
 	TRequest,
 	TOptionalKeys extends PropertyKey,
 	TFields,
-> = CallRequestWith<
-	TRequest,
-	TOptionalKeys,
-	TFields,
-	OmittableKeys<TRequest, TOptionalKeys>
->;
-
-// The remapped keys keep the modifiers of the request's own fields, such as an
-// optional body.
-type CallRequestWith<
-	TRequest,
-	TOptionalKeys extends PropertyKey,
-	TFields,
-	TOmittable,
+	TOmittable = OmittableKeys<TRequest, TOptionalKeys>,
 > = Merge<
 	{
 		[

@@ -169,7 +169,7 @@ export const createDocument = (
 				hasUndefinedResponse(route)
 					? { ...route, responses: inferred.responsesOf(routePath) }
 					: route,
-				{ openapi, schemas },
+				{ isOpenApi32: openapi.startsWith("3.2."), schemas },
 				routePath,
 			),
 		}),

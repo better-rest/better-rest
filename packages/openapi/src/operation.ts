@@ -70,7 +70,7 @@ export type OperationTransformContext = {
 };
 
 type CreateOperationOptions = {
-	openapi: string;
+	isOpenApi32: boolean;
 	schemas: DocumentSchemas;
 };
 
@@ -172,55 +172,45 @@ const createRequestBody = (
 	};
 };
 
-const createResponse = (
-	responseDefinition: ResponseDefinition,
-	{ openapi, schemas }: CreateOperationOptions,
-): OpenApiResponse => {
-	const { body, sse } = responseDefinition;
-	const headers = createResponseHeaders(responseDefinition.headers, schemas);
-	const response: OpenApiResponse = {
-		...(responseDefinition.description && {
-			description: responseDefinition.description,
-		}),
-		...(headers ? { headers } : {}),
-	};
-	// Before 3.2, OpenAPI can't describe the events of a stream.
-	if (sse && !openapi.startsWith("3.2.")) {
-		return { ...response, content: { "text/event-stream": {} } };
-	}
-	// The schema describes each event, whose JSON `data` the sse schema
-	// validates, as OpenAPI 3.2 models Server-Sent Events.
-	if (sse) {
-		return {
-			...response,
-			content: {
-				"text/event-stream": {
-					itemSchema: {
-						type: "object",
-						required: ["data"],
-						properties: {
-							data: {
-								type: "string",
-								contentMediaType: "application/json",
-								contentSchema: schemas.toSchema(sse, "output"),
-							},
-							event: { type: "string" },
-							id: { type: "string" },
-							retry: { type: "integer", minimum: 0 },
-						},
-					},
-				},
-			},
-		};
-	}
-	if (!body) return response;
+// Each event as OpenAPI 3.2 models Server-Sent Events. The schema validates its
+// JSON `data`.
+const createEventSchema = (data: OpenApiSchema): OpenApiSchema => ({
+	type: "object",
+	required: ["data"],
+	properties: {
+		data: {
+			type: "string",
+			contentMediaType: "application/json",
+			contentSchema: data,
+		},
+		event: { type: "string" },
+		id: { type: "string" },
+		retry: { type: "integer", minimum: 0 },
+	},
+});
 
+const createResponse = (
+	{ body, sse, headers, description }: ResponseDefinition,
+	{ isOpenApi32, schemas }: CreateOperationOptions,
+): OpenApiResponse => {
+	const documentedHeaders = createResponseHeaders(headers, schemas);
 	return {
-		...response,
-		content: toContent(
-			contentTypesOf(responseDefinition.headers, schemas.converter, "output"),
-			schemas.toSchema(body, "output"),
-		),
+		...(description && { description }),
+		...(documentedHeaders && { headers: documentedHeaders }),
+		...(sse && {
+			content: {
+				// Before 3.2, OpenAPI can't describe the events of a stream.
+				"text/event-stream": isOpenApi32
+					? { itemSchema: createEventSchema(schemas.toSchema(sse, "output")) }
+					: {},
+			},
+		}),
+		...(body && {
+			content: toContent(
+				contentTypesOf(headers, schemas.converter, "output"),
+				schemas.toSchema(body, "output"),
+			),
+		}),
 	};
 };
 
@@ -289,7 +279,7 @@ const createErrorResponses = (
 			.join("\n");
 		responses[status] = {
 			...(description && { description }),
-			...(Object.keys(headers).length > 0 ? { headers } : {}),
+			...(Object.keys(headers).length > 0 && { headers }),
 			content: {
 				"application/json": {
 					schema: bodies.length === 1 ? bodies[0] : { oneOf: bodies },
@@ -321,12 +311,15 @@ const createResponses = (
 		};
 	}
 
-	const responses: Record<string, OpenApiResponse> = {};
-	for (const [status, definition] of defined) {
-		responses[status] = createResponse(definition, options);
-	}
-
-	return { ...responses, ...errors };
+	return {
+		...Object.fromEntries(
+			defined.map(([status, definition]) => [
+				status,
+				createResponse(definition, options),
+			]),
+		),
+		...errors,
+	};
 };
 
 export const createOperation = (
@@ -347,7 +340,7 @@ export const createOperation = (
 		options,
 	);
 	// Before 3.2, responses require a description.
-	if (!options.openapi.startsWith("3.2.")) {
+	if (!options.isOpenApi32) {
 		for (const response of Object.values(responses)) {
 			response.description ??= "";
 		}
@@ -360,11 +353,11 @@ export const createOperation = (
 			? operationId
 			: routePath.join(".");
 	return {
-		...(id ? { operationId: id } : {}),
+		...(id && { operationId: id }),
 		...openApi,
 		...extensions,
-		...(parameters.length > 0 ? { parameters } : {}),
-		...(requestBody ? { requestBody } : {}),
+		...(parameters.length > 0 && { parameters }),
+		...(requestBody && { requestBody }),
 		responses,
 	};
 };

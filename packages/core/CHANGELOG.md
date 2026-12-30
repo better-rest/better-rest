@@ -1,5 +1,24 @@
 # @better-rest/core
 
+## 0.9.0
+
+### Minor Changes
+
+- 9c07b48: `form()` defines a request body sent as a form: `.body(form(z.object({ title: z.string(), cover: z.file() })))`. The client takes the object or `FormData`.
+
+A request body is JSON by default. `multipart/form-data` now needs `form()` or a declared `content-type`.
+
+- efbdc8f: The packages need Node 22 or later, and declare it in `engines`. They are also smaller: the client's bundle by about 0.5 KB gzipped, and the installed JavaScript by its comments, which are still in the type declarations.
+- 43ce09f: Query arrays are sent as repeated keys, such as `?tags=news&tags=release`, instead of `tags[]` keys, and need a query schema that implements Standard JSON Schema.
+
+### Patch Changes
+
+- 5e630c4: An error without a `headers` schema can be thrown with `headers`, as the docs say. They were already sent, but it was a type error.
+- df47b96: With Zod and Valibot, a field that JSON Schema can't describe, such as a `Date` or a file check, no longer leaves its whole schema unconverted. OpenAPI documents and tools describe the other fields, and arrays in the same query are read.
+- b84a33d: The client types a response body as what it reads: bytes and streams as a `Blob`, and a body with a literal `content-type` header by that type, such as a `string` for `text/csv` and a `Blob` for `application/xml`.
+- 122b043: After a call with a `last-event-id` header, events have that `id` until the server sends another. Before, resuming a stream could lose the ID.
+- d9bd7a7: Responses and errors defined with `type<T>()` now skip validation entirely, like request schemas do.
+
 ## 0.8.0
 
 ### Minor Changes

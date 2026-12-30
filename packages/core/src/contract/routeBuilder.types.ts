@@ -122,8 +122,6 @@ export type DefinitionWithMethod<
 			: EmptyObject)
 >;
 
-type HttpMethodName = "get" | "post" | "put" | "patch" | "delete";
-
 type JoinPrefix<
 	TPrefix extends AbsolutePath | undefined,
 	TPath extends AbsolutePath,
@@ -159,7 +157,7 @@ export type WithHttpMethod<
 			: undefined;
 		omit:
 			| TState["omit"]
-			| HttpMethodName
+			| Lowercase<HttpMethod>
 			| "prefix"
 			| (TMethod extends "GET" ? "body" : never);
 	}

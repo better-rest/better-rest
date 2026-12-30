@@ -10,13 +10,9 @@ import type { ResponseHeadersSchema } from "./response.ts";
 import type { ErrorStatusCheck } from "./routeBuilder.types.ts";
 import { RouteError, type RouteErrorOptions } from "./routeErrorClass.ts";
 
-export type RouteErrorDefinition = {
+export type RouteErrorDefinition = Readonly<RouteErrorDefinitionOptions> & {
 	readonly code: string;
 	readonly status: number;
-	readonly message?: string;
-	readonly data?: StandardSchemaV1;
-	readonly headers?: ResponseHeadersSchema;
-	readonly description?: string;
 };
 
 /**

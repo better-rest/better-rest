@@ -3,6 +3,7 @@ import {
 	contentTypesOf,
 	getPathParamNames,
 	type DefaultMeta,
+	type OpenApiRouteOptions,
 	type ResponseDefinition,
 	type ResponseHeadersSchema,
 	type RouteDefinition,
@@ -43,22 +44,10 @@ type OpenApiResponse = {
 	>;
 };
 
-type OpenApiExternalDocs = {
-	url: string;
-	description?: string;
-};
-
-export type OpenApiOperation = {
-	operationId?: string;
-	summary?: string;
-	description?: string;
-	tags?: string[];
-	deprecated?: boolean;
+export type OpenApiOperation = Omit<OpenApiRouteOptions, "extensions"> & {
 	parameters?: OpenApiParameter[];
 	requestBody?: OpenApiRequestBody;
 	responses: Record<string, OpenApiResponse>;
-	security?: Array<Record<string, string[]>>;
-	externalDocs?: OpenApiExternalDocs;
 	[key: `x-${string}`]: unknown;
 };
 

@@ -3,6 +3,7 @@ import {
 	contractRouteEntries,
 	replacePathParams,
 	type Contract,
+	type HttpMethod,
 	type RouteDefinition,
 	type RouteResponses,
 } from "@better-rest/core/contract";
@@ -20,9 +21,7 @@ import {
 	type OperationTransformContext,
 } from "./operation.ts";
 
-type OpenApiPathItem = Partial<
-	Record<"get" | "post" | "put" | "delete" | "patch", OpenApiOperation>
->;
+type OpenApiPathItem = Partial<Record<Lowercase<HttpMethod>, OpenApiOperation>>;
 
 /** An OpenAPI document. */
 export type OpenApiDocument = {

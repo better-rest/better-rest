@@ -1,5 +1,6 @@
 import { contentTypeFor, encodeBody } from "../body.ts";
 import { joinPrefix, replacePathParams } from "../contract/path.ts";
+import type { CreateClientOptions } from "./createClient.ts";
 import type { ClientTypeSource } from "./response.ts";
 import type {
 	AbsolutePath,
@@ -173,21 +174,12 @@ const serializeQuery = (query: unknown) => {
 };
 
 const buildUrl = (
-	{ origin = "", mountPath }: ExecuteRequestOptions,
+	{ origin = "", mountPath }: CreateClientOptions<ClientHeaders>,
 	route: CalledRoute,
 	input: GroupedRequestInput | undefined,
 ) => {
 	const path = serializeParams(route, input?.params) as AbsolutePath;
 	return `${origin}${joinPrefix(mountPath, path)}${serializeQuery(input?.query)}`;
-};
-
-type ExecuteRequestOptions = {
-	origin?: string;
-	// Without a trailing slash.
-	mountPath?: AbsolutePath;
-	fetch?: FetchLike;
-	fetchOptions?: ClientFetchOptions;
-	headers?: ClientHeaders;
 };
 
 const resolveHeaders = async (headers: ClientHeaders) =>
@@ -220,7 +212,7 @@ const toRequest = (url: string, init: RequestInit, origin?: string) => {
 export const executeRequest = async (
 	route: CalledRoute,
 	input: GroupedRequestInput | undefined,
-	options: ExecuteRequestOptions,
+	options: CreateClientOptions<ClientHeaders>,
 ): Promise<Response> => {
 	const url = buildUrl(options, route, input);
 	const headers: Record<string, string> = {};

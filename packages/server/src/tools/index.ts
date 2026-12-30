@@ -1,8 +1,8 @@
+export type { JsonSchema } from "@better-rest/core/standard-schema";
 export {
 	createToolsFromRoutes,
 	type AgentTool,
 	type CreateToolsFromRoutesOptions,
-	type JsonSchema,
 	type JsonValue,
 	type ToolAnnotations,
 	type ToolCallOptions,

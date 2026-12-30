@@ -1,5 +1,6 @@
 import type { ResolvedRoute, RouteError } from "@better-rest/core";
 import { isAsyncIterable } from "@better-rest/core/body";
+import { hasNoBody } from "@better-rest/core/contract";
 import { isThenable, type MaybePromise } from "@better-rest/core/utils";
 import type { DefaultContext } from "../builder/context.ts";
 import type { HttpRequest } from "../builder/httpRequest.ts";
@@ -18,14 +19,12 @@ import {
 import {
 	addHeaders,
 	encodeResult,
-	eventStreamType,
-	hasNoBody,
 	toBodyInit,
 	toResponse,
 	type EncodedResult,
 	type Sent,
 } from "../pipeline/response.ts";
-import { frameSseStream, type SseOptions } from "../pipeline/sse.ts";
+import type { SseOptions } from "../pipeline/sse.ts";
 
 /**
  * The response `next()` returns in app middleware.
@@ -187,13 +186,6 @@ const receive = (reply: Reply): Received => {
 	const { headers, cookies } = splitHeaders(sent);
 	const response = { status, headers, cookies, error };
 	if (!body) return { reply, response: { ...response, body: undefined } };
-	if ("stream" in body) {
-		headers["content-type"] = eventStreamType;
-		headers["cache-control"] ??= "no-cache";
-		return receiveStream(reply, response, () =>
-			toBodyInit(frameSseStream(body.stream, body.sse)),
-		);
-	}
 	const { data, contentType } = body;
 	// Only a `Response` has the boundary of a form.
 	if (data instanceof FormData) {
@@ -235,12 +227,14 @@ const fromAppResponse = (
 	}
 	assertUnread(body);
 	if (sent) {
-		let original = sent.body;
-		if (original && "data" in original) {
-			const contentType = headers["content-type"] ?? original.contentType;
-			original = { data: original.data, contentType };
-		}
-		return { status, headers, cookies, body: original };
+		if (!sent.body) return { status, headers, cookies };
+		const { data, contentType } = sent.body;
+		return {
+			status,
+			headers,
+			cookies,
+			body: { data, contentType: headers["content-type"] ?? contentType },
+		};
 	}
 	// It's the length of the earlier body, unless middleware changed it too.
 	const length = received?.response.headers["content-length"];

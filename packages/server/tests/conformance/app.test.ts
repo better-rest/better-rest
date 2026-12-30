@@ -99,6 +99,7 @@ describe.each(runtimes)("$name app conformance", ({ serve }) => {
 				}),
 			};
 			await serve(routes, { middleware }, async (url) => {
+				// Bun closes the connection before the headers.
 				await expect(
 					fetch(`${url}/events`).then((response) => response.text()),
 				).rejects.toThrow();

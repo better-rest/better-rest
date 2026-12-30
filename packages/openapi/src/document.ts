@@ -3,6 +3,7 @@ import {
 	contractRouteEntries,
 	replacePathParams,
 	type Contract,
+	type HttpMethod,
 	type RouteDefinition,
 	type RouteResponses,
 } from "@better-rest/core/contract";
@@ -20,9 +21,7 @@ import {
 	type OperationTransformContext,
 } from "./operation.ts";
 
-type OpenApiPathItem = Partial<
-	Record<"get" | "post" | "put" | "delete" | "patch", OpenApiOperation>
->;
+type OpenApiPathItem = Partial<Record<Lowercase<HttpMethod>, OpenApiOperation>>;
 
 /** An OpenAPI document. */
 export type OpenApiDocument = {
@@ -169,7 +168,7 @@ export const createDocument = (
 				hasUndefinedResponse(route)
 					? { ...route, responses: inferred.responsesOf(routePath) }
 					: route,
-				{ openapi, schemas },
+				{ isOpenApi32: openapi.startsWith("3.2."), schemas },
 				routePath,
 			),
 		}),

@@ -1,7 +1,6 @@
 node_modules/
 dist/
 .npmrc
-.packed
 .vscode/
 .vercel
 .env*

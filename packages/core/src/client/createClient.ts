@@ -11,6 +11,7 @@ import {
 	type ClientHeaders,
 	type FetchArgs,
 	type FetchLike,
+	type RequestInput,
 	executeRequest,
 } from "./request.ts";
 import { readResponse } from "./response.ts";
@@ -113,11 +114,10 @@ export function createClient<
 			...node,
 			path: resolveRoutePath(node, routePath),
 		} as CalledRoute;
-		return async (...args: FetchArgs) => {
-			const headers: Record<string, unknown> | undefined = args[0]?.headers;
-			const lastEventId = headers?.["last-event-id"];
+		return async (input?: RequestInput) => {
+			const lastEventId = input?.headers?.["last-event-id"];
 			return readResponse(
-				await executeRequest(resolvedRoute, args[0], requestOptions),
+				await executeRequest(resolvedRoute, input, requestOptions),
 				lastEventId === undefined ? undefined : String(lastEventId),
 			);
 		};

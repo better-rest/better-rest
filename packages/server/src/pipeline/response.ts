@@ -25,18 +25,10 @@ const encodeChunks = async function* (
 	}
 };
 
-// Fetch refuses to create a response with a body for these.
-export const hasNoBody = (status: number) =>
-	status === 204 || status === 205 || status === 304;
-
 type EncodedBody = { data: BodyValue; contentType: string };
 
 // A route's result, ready to send.
-export type EncodedResult = Omit<RouteResult, "body"> & {
-	body?: EncodedBody | EventStreamBody;
-};
-
-type EventStreamBody = Extract<RouteResult["body"], { stream: unknown }>;
+export type EncodedResult = Omit<RouteResult, "body"> & { body?: EncodedBody };
 
 export type Sent = EncodedResult | Response;
 
@@ -46,7 +38,20 @@ export type Sent = EncodedResult | Response;
 export const encodeResult = (result: RouteResult | Response): Sent => {
 	if (result instanceof Response) return result;
 	const { status, headers, cookies, body } = result;
-	if (!body || "stream" in body) return { status, headers, cookies, body };
+	if (!body) return { status, headers, cookies };
+	if ("stream" in body) {
+		// Keeps proxies from caching or buffering the stream, unless the handler sets
+		// its own.
+		const streamHeaders = { "cache-control": "no-cache", ...headers };
+		streamHeaders["cache-control"] ??= "no-cache";
+		const data = frameSseStream(body.stream, body.sse);
+		return {
+			status,
+			headers: streamHeaders,
+			cookies,
+			body: { data, contentType: eventStreamType },
+		};
+	}
 	const { value, contentType } = body;
 	const data = encodeBody(value, contentType);
 	return { status, headers, cookies, body: { data, contentType } };
@@ -109,21 +114,6 @@ const createBodyResponse = (
 	return response;
 };
 
-const createEventStreamResponse = (
-	{ stream, sse }: EventStreamBody,
-	status: number,
-): Response => {
-	const response = createResponse(
-		toBodyInit(frameSseStream(stream, sse)),
-		status,
-	);
-	response.headers.set("content-type", eventStreamType);
-	// Keeps proxies from caching or buffering the stream, unless the handler sets
-	// its own.
-	response.headers.set("cache-control", "no-cache");
-	return response;
-};
-
 // Calls `add` with each header, except the content type of the body. The cookies
 // replace a `set-cookie` in `headers`.
 export const addHeaders = (
@@ -164,11 +154,9 @@ const setHeaders = (
 export const toResponse = (result: Sent): Response => {
 	if (result instanceof Response) return result;
 	const { status, body } = result;
-	const response = !body
-		? createResponse(null, status)
-		: "stream" in body
-			? createEventStreamResponse(body, status)
-			: createBodyResponse(body, status);
+	const response = body
+		? createBodyResponse(body, status)
+		: createResponse(null, status);
 	return setHeaders(response, result);
 };
 

@@ -1,8 +1,12 @@
 import { contentTypeFor, encodeBody } from "../body.ts";
-import type { RouteDefinition } from "../contract/routeDefinition.ts";
 import { joinPrefix, replacePathParams } from "../contract/path.ts";
+import type { CreateClientOptions } from "./createClient.ts";
 import type { ClientTypeSource } from "./response.ts";
-import type { AbsolutePath, CalledRoute } from "../contract/routeDefinition.ts";
+import type {
+	AbsolutePath,
+	CalledRoute,
+	RouteDefinition,
+} from "../contract/routeDefinition.ts";
 import type { ClientRequestForDefinition } from "../contract/request.ts";
 
 /**
@@ -98,8 +102,8 @@ type WithoutFetchOptions<T> = {
 };
 
 export type FetchArgs<
-	E extends RouteDefinition = RouteDefinition,
-	TClientHeaders extends ClientHeaders = Record<never, string>,
+	E extends RouteDefinition,
+	TClientHeaders extends ClientHeaders,
 > = RequestArgs<
 	ClientRequestForDefinition<
 		E,
@@ -108,7 +112,7 @@ export type FetchArgs<
 	>
 >;
 
-type GroupedRequestInput = {
+export type RequestInput = {
 	body?: unknown;
 	query?: unknown;
 	params?: Record<string, unknown>;
@@ -117,7 +121,7 @@ type GroupedRequestInput = {
 };
 
 // Names are lowercase, so a call's header replaces the client's.
-const setHeaders = (
+export const setHeaders = (
 	headers: Record<string, string>,
 	values: Record<string, unknown> | undefined,
 ) => {
@@ -170,21 +174,12 @@ const serializeQuery = (query: unknown) => {
 };
 
 const buildUrl = (
-	{ origin = "", mountPath }: ExecuteRequestOptions,
+	{ origin = "", mountPath }: CreateClientOptions<ClientHeaders>,
 	route: CalledRoute,
-	input: GroupedRequestInput | undefined,
+	input: RequestInput | undefined,
 ) => {
 	const path = serializeParams(route, input?.params) as AbsolutePath;
 	return `${origin}${joinPrefix(mountPath, path)}${serializeQuery(input?.query)}`;
-};
-
-export type ExecuteRequestOptions = {
-	origin?: string;
-	// Without a trailing slash.
-	mountPath?: AbsolutePath;
-	fetch?: FetchLike;
-	fetchOptions?: ClientFetchOptions;
-	headers?: ClientHeaders;
 };
 
 const resolveHeaders = async (headers: ClientHeaders) =>
@@ -216,8 +211,8 @@ const toRequest = (url: string, init: RequestInit, origin?: string) => {
 
 export const executeRequest = async (
 	route: CalledRoute,
-	input: GroupedRequestInput | undefined,
-	options: ExecuteRequestOptions,
+	input: RequestInput | undefined,
+	options: CreateClientOptions<ClientHeaders>,
 ): Promise<Response> => {
 	const url = buildUrl(options, route, input);
 	const headers: Record<string, string> = {};

@@ -24,7 +24,7 @@ export type CreateAppOptions<
 	context?: AppContext<TArgs, TContext>;
 };
 
-export type AppContext<TArgs extends unknown[], TContext extends object> =
+type AppContext<TArgs extends unknown[], TContext extends object> =
 	| TContext
 	| ((request: Request, ...args: TArgs) => TContext | Promise<TContext>);
 
@@ -77,8 +77,8 @@ const fetchRuntime: Runtime<Request, undefined, Response> = {
 	bodyChunks: (request) => request.body,
 	bodyUsed: (request) => request.bodyUsed,
 	toHttpRequest: (request) => request,
-	write: (result) => toResponse(result),
-	writeUnencoded: (result) => toUnencodedResponse(result),
+	write: toResponse,
+	writeUnencoded: toUnencodedResponse,
 };
 
 /**

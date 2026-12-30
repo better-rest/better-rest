@@ -3,9 +3,11 @@
 Type-safe REST APIs, for developers and agents. Write a route once, and it's a
 validated HTTP endpoint, a typed client call, TanStack Query options, an
 OpenAPI operation and a tool for MCP servers and agent SDKs. Use it as your
-framework, or as a library in the one you have. Each section below is a common task with a complete example. The
-[documentation](https://better-rest.dev/docs/quickstart) covers the rest,
-and [llms.txt](https://better-rest.dev/llms.txt) lists it for agents.
+framework, or as a library in the one you have.
+
+Each section below is a common task with a complete example. The
+[documentation](https://better-rest.dev/docs/quickstart) covers the rest, and
+[llms.txt](https://better-rest.dev/llms.txt) lists it for agents.
 
 - [`@better-rest/server`](https://npmx.dev/package/@better-rest/server): routes and
   serving. Server code, including tests, only needs this package.
@@ -96,8 +98,9 @@ export const router = {
 ## Request Validation
 
 Requests are validated before the handler runs, with any Standard Schema such
-as Zod, Valibot or ArkType. An invalid request gets a `400` and sees no validation issues by default. Params, query and
-headers arrive as strings, so their schemas coerce.
+as Zod, Valibot or ArkType. An invalid request gets a `400` without the
+validation issues. Params, query and headers arrive as strings, so their
+schemas coerce.
 
 A handler receives the validated `params`, `query`, `headers` and `body`, the
 `context`, the `route` with its metadata, the defined `errors`, `respond()` for
@@ -724,7 +727,8 @@ export async function Post({ id }: { id: string }) {
 
 ## Testing
 
-Test one route with `call()`, or the whole app, including encoding, with a client whose `fetch` is the app's.
+Test one route with `call()`, or the whole app, including encoding, with a
+client whose `fetch` is the app's.
 
 [Testing](https://better-rest.dev/docs/testing)
 
@@ -847,8 +851,7 @@ const document = createOpenApiDocument(router, {
 `createToolsFromRoutes()` turns routes into tools for an MCP server or an agent
 SDK. Each call runs the route with its validation and middleware, and returns
 JSON, text, images or files by the body's content type. Pass the MCP request
-as `request`, and routes authorize tool calls the same way they
-authorize HTTP requests.
+as `request`, and routes authorize tool calls like HTTP requests.
 
 [Tools](https://better-rest.dev/docs/agents/tools) and
 [MCP](https://better-rest.dev/docs/agents/mcp)

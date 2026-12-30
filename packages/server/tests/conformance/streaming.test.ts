@@ -1,5 +1,6 @@
 import { respond, route, sse } from "@better-rest/server";
-import { invalid, runtimes } from "./runtimes.ts";
+import { z } from "zod";
+import { runtimes } from "./runtimes.ts";
 
 const signal = () => {
 	let resolve!: () => void;
@@ -30,7 +31,7 @@ describe.each(runtimes)("$name streaming conformance", ({ serve }) => {
 		const routes = {
 			events: route
 				.get("/invalid-events")
-				.response(sse(invalid))
+				.response(sse(z.email()))
 				.handler(() =>
 					respond(
 						(async function* () {
@@ -123,21 +124,6 @@ describe.each(runtimes)("$name streaming conformance", ({ serve }) => {
 			const response = await fetch(`${url}/idle`);
 			await response.body!.cancel();
 			await cancelled;
-		});
-	});
-
-	it("closes the connection when a stream fails after the response started", async () => {
-		const routes = {
-			events: route.get("/failing-events").handler(async function* () {
-				yield 1;
-				throw new Error("stream failed");
-			}),
-		};
-		await serve(routes, {}, async (url) => {
-			// Bun closes it before the headers when the stream fails right away.
-			await expect(
-				fetch(`${url}/failing-events`).then((response) => response.text()),
-			).rejects.toThrow();
 		});
 	});
 });

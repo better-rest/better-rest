@@ -1,11 +1,8 @@
 import { addHeaders } from "./response.ts";
-import { respond } from "./respond.ts";
+import { respond, type RespondOptions } from "./respond.ts";
 
-type RawEnvelope = {
+type RawEnvelope = RespondOptions & {
 	body: ConstructorParameters<typeof Response>[0];
-	status?: number;
-	headers?: Record<string, unknown>;
-	cookies?: readonly string[];
 };
 
 // Lets middleware read and change a returned `Response` like any other

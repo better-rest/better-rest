@@ -26,16 +26,11 @@ export class RequestValidationIssues {
 	/** The issues of the headers. */
 	readonly headers: readonly ValidationIssue[];
 
-	constructor(issues: {
-		body: readonly ValidationIssue[];
-		query: readonly ValidationIssue[];
-		params: readonly ValidationIssue[];
-		headers: readonly ValidationIssue[];
-	}) {
-		this.body = issues.body;
-		this.query = issues.query;
-		this.params = issues.params;
-		this.headers = issues.headers;
+	constructor({ body, query, params, headers }: RequestValidationIssues) {
+		this.body = body;
+		this.query = query;
+		this.params = params;
+		this.headers = headers;
 	}
 }
 

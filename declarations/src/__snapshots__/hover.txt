@@ -71,10 +71,10 @@ const context: {
 
 const errors: {
     POST_NOT_FOUND: (options: {
+        headers?: ExtraHeaders;
         message?: string;
         cookies?: readonly string[];
         cause?: unknown;
-        headers?: ExtraHeaders;
         data: {
             id: string;
         };
@@ -90,6 +90,8 @@ const respond: RouteRespond<200>
 }
 
 (parameter) respond: RouteRespond<201 | 204>
+
+(parameter) respond: RouteRespond<number>
 
 const contract: {
     posts: {
@@ -217,9 +219,11 @@ const useClient: () => Promise<{
     inferred: {
         status: 200;
         body: {
-            readonly ok: true;
+            ok: boolean;
         };
-        headers: Record<string, string>;
+        headers: Record<string, string> & {
+            etag: "1";
+        };
         cookies: readonly string[];
     };
     events: {
@@ -251,9 +255,11 @@ const post: {
 const inferred: {
     status: 200;
     body: {
-        readonly ok: true;
+        ok: boolean;
     };
-    headers: Record<string, string>;
+    headers: Record<string, string> & {
+        etag: "1";
+    };
     cookies: readonly string[];
 }
 

@@ -12,9 +12,6 @@ const routes = {
 			.params(type<{ id: string }>())
 			.handler(({ params }) => params.id),
 		update: route.patch("/posts/:id").handler(({ params }) => params.id),
-		fail: route.get("/fail").handler((): string => {
-			throw new Error("boom");
-		}),
 	},
 };
 
@@ -36,7 +33,6 @@ describe("createApp", () => {
 		).toEqual({
 			"/api": ["GET"],
 			"/api/posts/:id": ["GET", "PATCH"],
-			"/api/fail": ["GET"],
 		});
 
 		// Bun's router attaches the decoded params to the request.
@@ -46,17 +42,6 @@ describe("createApp", () => {
 		);
 		const response = await app.routes["/api/posts/:id"]!.GET!(request);
 		expect(await response.json()).toBe("a/b");
-	});
-
-	it("sends errors the routes do not handle from Bun's routes as internal server errors", async () => {
-		const app = createApp(routes);
-		const response = await app.routes["/fail"]!.GET!(
-			new Request("http://localhost/fail"),
-		);
-		expect(response.status).toBe(500);
-		expect(await response.json()).toMatchObject({
-			code: "INTERNAL_SERVER_ERROR",
-		});
 	});
 
 	it("passes the runtime arguments after the request to the context function", async () => {

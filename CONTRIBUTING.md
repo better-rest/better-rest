@@ -24,28 +24,11 @@ pnpm install
 git checkout -b my-feature-branch
 ```
 
-5. Make your changes.
-
-## Public API
-
-The public API of each published package is its root entry point and the subpaths that the docs show,
-such as `@better-rest/server/node`. Other subpaths are internal, and their exports are not public API
-unless they are also re-exported from the package root. List a new public subpath in
-`scripts/check-public-api-docs.ts`, which checks its API docs.
-
-- Do not use wildcard exports from public entry points. Export each public symbol explicitly so the public surface is reviewable.
-- Every exported declaration in a public entry point must have a TSDoc comment on the declaration itself, not on the re-export.
-- Functions exported from a public entry point must be regular function declarations, not arrow functions, so generated API references can identify them as functions. Non-exported functions should be arrow functions by default.
-
-## Verification
-
-6. Verify the relevant behavior:
+5. Make your changes, and update the documentation for user-facing ones. [AGENTS.md](AGENTS.md) has the rules for the public API, tests and docs.
+6. Run every check, or only some of the scripts it consists of:
 
 ```sh
-pnpm run lint
-pnpm run typecheck
-pnpm run test
-pnpm run test:bun
+pnpm run check
 ```
 
 7. If the change affects published package behavior, types, exports, or docs-visible functionality, add a changeset:
@@ -54,7 +37,6 @@ pnpm run test:bun
 pnpm changeset
 ```
 
-8. Update documentation for user-facing changes.
-9. Commit your work. Prefer conventional commit messages. However as commits will be squashed, the PR title and description are more important than the commit messages. Use the PR title and description to describe your change in detail.
-10. Push your branch to your fork.
-11. Open a pull request.
+8. Commit your work. Prefer conventional commit messages. However as commits will be squashed, the PR title and description are more important than the commit messages. Use the PR title and description to describe your change in detail.
+9. Push your branch to your fork.
+10. Open a pull request.

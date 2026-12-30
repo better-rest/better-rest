@@ -2,7 +2,7 @@ import type { Contract } from "./contract.ts";
 import type { RouteDefinition } from "./routeDefinition.ts";
 import { resolveRoutePath } from "./path.ts";
 
-export type ContractRouteEntry = {
+type ContractRouteEntry = {
 	route: RouteDefinition & { path: string };
 	path: string[];
 };

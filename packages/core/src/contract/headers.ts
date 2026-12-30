@@ -34,13 +34,13 @@ export type LowercaseHeadersOptionCheck<TOptions> = TOptions extends {
 // A `content-type` schema without readable values allows any type. Without the
 // header, a body is JSON.
 export const contentTypesOf = (
-	headers: readonly StandardSchemaV1[],
-	converter: SchemaConverter | undefined,
+	headers: StandardSchemaV1 | readonly StandardSchemaV1[] | undefined,
+	converter: SchemaConverter,
 	mode: "input" | "output",
 	defaultTypes: readonly string[] = ["application/json"],
 ): readonly string[] => {
-	for (const schema of headers) {
-		const root = converter?.(schema, mode) ?? {};
+	for (const schema of [headers ?? []].flat()) {
+		const root = converter(schema, mode) ?? {};
 		const { properties } = resolveReference(root, root);
 		const property = isObject(properties)
 			? properties["content-type"]

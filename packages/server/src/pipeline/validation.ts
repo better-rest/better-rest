@@ -1,7 +1,6 @@
 import {
 	isObject,
 	type StandardSchemaV1,
-	validateStandardSchema,
 } from "@better-rest/core/standard-schema";
 import { isThenable, type MaybePromise } from "@better-rest/core/utils";
 import type { RouteRequestDefinition } from "@better-rest/core/contract";
@@ -24,8 +23,6 @@ export type RequestSegments = {
 type SegmentValidationResult = StandardSchemaV1.Result<unknown>;
 
 const noIssues: readonly StandardSchemaV1.Issue[] = [];
-
-const noArrayKeys: ReadonlySet<string> = new Set();
 
 const setValue = (
 	data: Record<string, unknown>,
@@ -57,7 +54,7 @@ const decodeQueryText = (text: string): string => {
 
 export function parseQuery(
 	url: string,
-	arrayKeys = noArrayKeys,
+	arrayKeys: ReadonlySet<string>,
 ): Record<string, unknown> {
 	const data: Record<string, unknown> = {};
 	const queryStart = url.indexOf("?");
@@ -129,7 +126,7 @@ const validateStackedRequestSegment = (
 			...result.value,
 		});
 	};
-	const result = validateStandardSchema(schemas[index]!, input);
+	const result = schemas[index]!["~standard"].validate(input);
 	return isThenable(result) ? result.then(validateRest) : validateRest(result);
 };
 
@@ -140,7 +137,7 @@ const validateRequestSegment = (
 	if (!schemas) return undefined;
 	return schemas.length > 1
 		? validateStackedRequestSegment(schemas, input)
-		: validateStandardSchema(schemas[0]!, input);
+		: schemas[0]!["~standard"].validate(input);
 };
 
 // A segment without a result keeps its value.
@@ -221,10 +218,10 @@ export const validateResponse = (
 	body: unknown,
 ): MaybePromise<ResponseParts> => {
 	const headersResult = schemas.headers
-		? validateStandardSchema(schemas.headers, headers ?? {})
+		? schemas.headers["~standard"].validate(headers ?? {})
 		: undefined;
 	const bodyResult = schemas.body
-		? validateStandardSchema(schemas.body, body)
+		? schemas.body["~standard"].validate(body)
 		: undefined;
 	if (isThenable(headersResult) || isThenable(bodyResult)) {
 		return Promise.all([headersResult, bodyResult]).then((results) =>
@@ -238,7 +235,7 @@ const validateStreamChunk = async (
 	schema: StandardSchemaV1,
 	chunk: unknown,
 ) => {
-	const result = await validateStandardSchema(schema, chunk);
+	const result = await schema["~standard"].validate(chunk);
 	if (result.issues) throw responseValidationFailed(result.issues);
 	return result.value;
 };

@@ -22,5 +22,5 @@ export function raw(): RawResponse {
 	return { [rawBrand]: true };
 }
 
-export const isRawResponse = (value: unknown): value is RawResponse =>
-	typeof value === "object" && value !== null && rawBrand in value;
+export const isRawResponse = (value: object): value is RawResponse =>
+	rawBrand in value;

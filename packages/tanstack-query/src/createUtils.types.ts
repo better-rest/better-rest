@@ -96,7 +96,7 @@ type QueryOptionsResultFor<
 			QueryObserverOptions<RouteDataFor<F>, RouteErrorFor<F>, TData>,
 			"persister"
 		> & {
-			queryKey: DataTag<QueryKey, RouteDataFor<F>, RouteErrorFor<F>>;
+			queryKey: RouteQueryKeyTag<F, RouteDataFor<F>>;
 			queryFn: TQueryFn;
 		}
 	: never;
@@ -174,11 +174,7 @@ type InfiniteQueryOptionsResultFor<
 			QueryKey,
 			TPageParam
 		> & {
-			queryKey: DataTag<
-				QueryKey,
-				InfiniteQueryDataFor<F, TPageParam>,
-				RouteErrorFor<F>
-			>;
+			queryKey: RouteQueryKeyTag<F, InfiniteQueryDataFor<F, TPageParam>>;
 			queryFn: TQueryFn;
 		}
 	: never;
@@ -187,11 +183,6 @@ type OptionsArgument<TOptions> =
 	Record<never, never> extends TOptions
 		? [options?: TOptions]
 		: [options: TOptions];
-
-type UseQueryArgs<
-	F extends ClientRoute,
-	TData = RouteDataFor<F>,
-> = OptionsArgument<QueryOptionsFor<F, TData>>;
 
 // Without a request, a key is a prefix matching every query of its kind.
 type QueryKeyArgs<F extends ClientRoute> = [DefinedRequest<F>] extends [never]
@@ -210,20 +201,15 @@ type RouteQueryOptionsMethod<F extends ClientRoute> = {
 		...args: OptionsArgument<QueryOptionsFor<F, TData, never>>
 	): QueryOptionsResultFor<F, TData, QueryFunction<RouteDataFor<F>>>;
 	<TData = RouteDataFor<F>>(
-		...args: UseQueryArgs<F, TData>
+		...args: OptionsArgument<QueryOptionsFor<F, TData>>
 	): QueryOptionsResultFor<F, TData>;
 };
-
-type MutationOptionsArgs<
-	F extends ClientRoute,
-	TOnMutateResult,
-> = OptionsArgument<MutationOptionsFor<F, TOnMutateResult>>;
 
 /** The TanStack Query options and keys of one client route. */
 export type TanstackQueryRouteValue<F extends ClientRoute> = {
 	fetch: (...args: Parameters<F>) => ReturnType<F>;
 	mutationOptions: <TOnMutateResult = unknown>(
-		...args: MutationOptionsArgs<F, TOnMutateResult>
+		...args: OptionsArgument<MutationOptionsFor<F, TOnMutateResult>>
 	) => MutationOptionsResultFor<F, TOnMutateResult>;
 	queryOptions: RouteQueryOptionsMethod<F>;
 	infiniteQueryOptions: {

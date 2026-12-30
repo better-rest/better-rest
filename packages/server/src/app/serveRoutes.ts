@@ -32,6 +32,7 @@ import {
 	createRouteMatcher,
 	flattenRouteImplementations,
 	resolveImplementationPath,
+	type MatchedRoute,
 	type RuntimeImplementation,
 	type Router,
 } from "../routing/match.ts";
@@ -56,7 +57,7 @@ export type AppOptions = {
 	 * @remarks Coercions, transforms and defaults don't apply, so disable
 	 * validation only with schemas that don't change values.
 	 *
-	 * @see {@link http-behavior/validation#disabling-validation}
+	 * @see {@link https://better-rest.dev/docs/http-behavior/validation#disabling-validation}
 	 */
 	disableRequestValidation?: boolean;
 	/**
@@ -66,7 +67,7 @@ export type AppOptions = {
 	 * validation only with schemas that don't change values. Errors are still
 	 * validated when they're created.
 	 *
-	 * @see {@link http-behavior/validation#disabling-validation}
+	 * @see {@link https://better-rest.dev/docs/http-behavior/validation#disabling-validation}
 	 */
 	disableResponseValidation?: boolean;
 	/** Options of event streams. */
@@ -90,17 +91,14 @@ type ServeOptions<TRequest> = AppOptions & {
 	context?: object | ((request: TRequest, ...args: unknown[]) => unknown);
 };
 
-export type ServedRoute<TRequest> = {
+type ServedRoute<TRequest> = {
 	method: HttpMethod;
 	path: string;
 	implementation: RuntimeImplementation;
 	readInput: InputReader<TRequest>;
 };
 
-export type RouteMatch<TRequest> = {
-	route: ServedRoute<TRequest>;
-	params: Record<string, string> | undefined;
-};
+type RouteMatch<TRequest> = MatchedRoute<ServedRoute<TRequest>>;
 
 // Passes an error's response to `send`. An error that can't be sent, such as with
 // a bigint in its data or a header the runtime rejects, is a server bug.

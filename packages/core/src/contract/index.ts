@@ -13,12 +13,12 @@ export type {
 	BuilderFor,
 	BuilderKind,
 	BuilderState,
+	DefaultMethod,
 	DefinitionFor,
 	DefinitionWithMethod,
 	NextState,
 	IsStatusOutside,
 	AvailableCheck,
-	OmittedMethods,
 	RootBuilderState,
 	WithBody,
 	WithError,
@@ -30,11 +30,7 @@ export type {
 	WithRequest,
 	WithResponse,
 } from "./routeBuilder.types.ts";
-export {
-	defaultRouteState,
-	RouteBuilder,
-	type RouteBuilderKind,
-} from "./routeBuilder.ts";
+export { RouteBuilder, type RouteBuilderKind } from "./routeBuilder.ts";
 export {
 	InternalServerError,
 	routeError,
@@ -48,8 +44,8 @@ export {
 	joinPrefix,
 	mountPrefix,
 	replacePathParams,
-	type PathParamNames,
 } from "./path.ts";
+export { hasNoBody } from "./noBody.ts";
 export type { RawResponses } from "./raw.ts";
 export type { ExtraHeaders, ServerRequest } from "./request.ts";
 export { contentTypesOf, type LowercaseHeadersOptionCheck } from "./headers.ts";
@@ -59,7 +55,6 @@ export type {
 	ResponseDefinition,
 	ResponseHeadersSchema,
 	RouteResponses,
-	ServerResponse,
 	ServerResponseBody,
 	ServerResponseHeaders,
 } from "./response.ts";

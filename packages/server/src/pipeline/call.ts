@@ -1,5 +1,9 @@
 import type { ClientPromise, InferClientRequest } from "@better-rest/core";
-import { readResponse, toResponseError } from "@better-rest/core/client";
+import {
+	readResponse,
+	setHeaders,
+	toResponseError,
+} from "@better-rest/core/client";
 import type {
 	ClientRouteError,
 	LocalResponse,
@@ -18,6 +22,7 @@ import {
 	validateRequestSegments,
 	type RequestSegments,
 } from "./validation.ts";
+import { eventStreamType } from "./response.ts";
 import { PlainHeaders } from "./plainHeaders.ts";
 import { ServedRequest } from "./servedRequest.ts";
 import { toSseEvent } from "./sse.ts";
@@ -64,8 +69,7 @@ const toCallResult = ({
 	status,
 	headers: body
 		? {
-				"content-type":
-					"stream" in body ? "text/event-stream" : body.contentType,
+				"content-type": "stream" in body ? eventStreamType : body.contentType,
 				...headers,
 			}
 		: headers,
@@ -143,9 +147,7 @@ const callWithHeaders = async (
 	const { headers, request } = (input ?? {}) as AnyCallInput;
 	if (!headers) return callRoute(route, input);
 	const merged = Object.fromEntries(request?.headers ?? []);
-	for (const [name, value] of Object.entries(headers)) {
-		if (value !== undefined) merged[name.toLowerCase()] = String(value);
-	}
+	setHeaders(merged, headers);
 	const { method, url, signal } = request ?? {};
 	return callRoute(route, {
 		...input,

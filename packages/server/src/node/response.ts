@@ -3,12 +3,7 @@ import type { OutgoingHttpHeaders, ServerResponse } from "node:http";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
-import {
-	addHeaders,
-	eventStreamType,
-	type Sent,
-} from "../pipeline/response.ts";
-import { frameSseStream } from "../pipeline/sse.ts";
+import { addHeaders, type Sent } from "../pipeline/response.ts";
 
 const pipeStream = async (
 	response: ServerResponse,
@@ -108,14 +103,6 @@ export const writeResult = (
 		if (name !== "set-cookie") headers[name] = value;
 		else ((headers[name] ??= []) as string[]).push(value);
 	});
-	if (!body) return writeBody(response, status, headers, null);
-	if ("stream" in body) {
-		headers["content-type"] = eventStreamType;
-		// Keeps proxies from caching or buffering the stream.
-		headers["cache-control"] ??= "no-cache";
-		const stream = frameSseStream(body.stream, body.sse);
-		return writeBody(response, status, headers, stream);
-	}
-	headers["content-type"] = body.contentType;
-	return writeBody(response, status, headers, body.data);
+	if (body) headers["content-type"] = body.contentType;
+	return writeBody(response, status, headers, body ? body.data : null);
 };

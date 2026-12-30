@@ -3,6 +3,7 @@ import type {
 	StandardSchemaV1,
 } from "./standardSchema.ts";
 
+/** A JSON Schema object. */
 export type JsonSchema = Record<string, unknown>;
 
 export type SchemaConverter = (

@@ -17,7 +17,7 @@ import type {
 } from "./routeDefinition.ts";
 import { formSchema, isFormBody, type FormBody } from "./form.ts";
 import type { RecordSchema } from "./request.ts";
-import { isNoBodyResponse, type NoBodyResponse } from "./noBody.ts";
+import { hasNoBody, isNoBodyResponse, type NoBodyResponse } from "./noBody.ts";
 import { isRawResponse, type RawResponse } from "./raw.ts";
 import type { ResponseDefinition, ResponseOptions } from "./response.ts";
 import { isSseResponse, sseSchema, type SseResponse } from "./sse.ts";
@@ -57,35 +57,23 @@ type RouteBuilderState = Partial<RouteDefinition>;
 
 const mergeOpenApi = (
 	current: OpenApiRouteOptions | undefined,
-	next: OpenApiRouteOptions | undefined,
-): OpenApiRouteOptions | undefined => {
-	if (!current && !next) return undefined;
-	return {
-		...current,
-		...next,
-		tags: [...new Set([...(current?.tags ?? []), ...(next?.tags ?? [])])],
-		extensions: { ...current?.extensions, ...next?.extensions },
-	};
-};
-
-export const defaultRouteState = (
-	state: RouteBuilderState,
-): RouteBuilderState => ({
-	method: "POST",
-	path: undefined,
-	responses: {},
-	...state,
+	next: OpenApiRouteOptions,
+): OpenApiRouteOptions => ({
+	...current,
+	...next,
+	tags: [...new Set([...(current?.tags ?? []), ...(next.tags ?? [])])],
+	extensions: { ...current?.extensions, ...next.extensions },
 });
 
-const httpState = (
-	state: RouteBuilderState,
+// These return what a call changes in the state.
+
+const setMethod = (
+	{ prefix }: RouteBuilderState,
 	method: HttpMethod,
 	path: AbsolutePath | undefined,
 ): RouteBuilderState => ({
-	...state,
 	method,
-	path: path === undefined ? undefined : joinPrefix(state.prefix, path),
-	responses: { ...state.responses },
+	path: path === undefined ? undefined : joinPrefix(prefix, path),
 });
 
 type OptionalKeys<T> = {
@@ -102,19 +90,18 @@ type RequiredParamsCheck<TSchema extends RecordSchema> = [
 	: { "~error": "Params schema keys cannot be optional." };
 
 const addRequestSegment = (
-	state: RouteBuilderState,
+	{ request }: RouteBuilderState,
 	segment: "body" | "query" | "params" | "headers",
 	schema: StandardSchemaV1,
 ): RouteBuilderState => ({
-	...state,
 	request: {
-		...state.request,
-		[segment]: [...(state.request?.[segment] ?? []), schema],
+		...request,
+		[segment]: [...(request?.[segment] ?? []), schema],
 	},
 });
 
 const addResponse = (
-	state: RouteBuilderState,
+	{ responses }: RouteBuilderState,
 	status: number,
 	schema: ResponseDefinition,
 ): RouteBuilderState => {
@@ -123,35 +110,27 @@ const addResponse = (
 			`Response status "${status}" must be from 200 to 599.`,
 		);
 	}
-	const hasNoBody = status === 204 || status === 205 || status === 304;
-	if (hasNoBody && (schema.body || schema.sse)) {
+	if (hasNoBody(status) && (schema.body || schema.sse)) {
 		throw new TypeError(`Response status "${status}" can't have a body.`);
 	}
-	if (state.responses?.[status]) {
+	if (responses?.[status]) {
 		throw new Error(`Response status "${status}" has already been defined.`);
 	}
-	return {
-		...state,
-		responses: { ...state.responses, [status]: schema },
-	};
+	return { responses: { ...responses, [status]: schema } };
 };
 
 // Shared bases may add the same definition a route adds again.
 const addError = (
-	state: RouteBuilderState,
+	{ errors }: RouteBuilderState,
 	definition: AnyRouteErrorClass,
 ): RouteBuilderState => {
-	const defined = state.errors?.[definition.code];
-	if (defined === definition) return state;
-	if (defined) {
+	const defined = errors?.[definition.code];
+	if (defined && defined !== definition) {
 		throw new Error(
 			`Error code "${definition.code}" has already been defined.`,
 		);
 	}
-	return {
-		...state,
-		errors: { ...state.errors, [definition.code]: definition },
-	};
+	return { errors: { ...errors, [definition.code]: definition } };
 };
 
 export interface RouteBuilderKind extends BuilderKind {
@@ -171,12 +150,17 @@ export class RouteBuilder<
 	readonly "~betterrest": DefinitionFor<TState>;
 
 	constructor(state: RouteBuilderState = {}) {
-		this["~betterrest"] = { ...state } as DefinitionFor<TState>;
+		this["~betterrest"] = {
+			method: "POST",
+			path: undefined,
+			responses: {},
+			...state,
+		} as DefinitionFor<TState>;
 	}
 
 	// Typed as `never` so each builder method returns its declared type.
-	protected clone(state: RouteBuilderState): never {
-		return new RouteBuilder(state) as never;
+	protected clone(changes: RouteBuilderState): never {
+		return new RouteBuilder({ ...this["~betterrest"], ...changes }) as never;
 	}
 
 	/** Prepends a path prefix to the route path, before a method is selected. @see {@link https://better-rest.dev/docs/route-builder#stacking-calls} */
@@ -184,8 +168,8 @@ export class RouteBuilder<
 		this: AvailableCheck<TState, "prefix"> & this,
 		prefix: TPrefix & NoTrailingSlashCheck<TPrefix>,
 	): BuilderFor<TKind, WithPrefix<TState, TPrefix>> {
-		const state = defaultRouteState(this["~betterrest"]);
-		return this.clone({ ...state, prefix: joinPrefix(state.prefix, prefix) });
+		const state: RouteBuilderState = this["~betterrest"];
+		return this.clone({ prefix: joinPrefix(state.prefix, prefix) });
 	}
 
 	/** Defines a GET route. @see {@link https://better-rest.dev/docs/route-builder} */
@@ -193,7 +177,7 @@ export class RouteBuilder<
 		this: AvailableCheck<TState, "get"> & this,
 		path?: TPath & RoutePathCheck<TPath>,
 	): BuilderFor<TKind, WithHttpMethod<TState, "GET", TPath>> {
-		return this.clone(httpState(this["~betterrest"], "GET", path));
+		return this.clone(setMethod(this["~betterrest"], "GET", path));
 	}
 
 	/** Defines a POST route. @see {@link https://better-rest.dev/docs/route-builder} */
@@ -201,7 +185,7 @@ export class RouteBuilder<
 		this: AvailableCheck<TState, "post"> & this,
 		path?: TPath & RoutePathCheck<TPath>,
 	): BuilderFor<TKind, WithHttpMethod<TState, "POST", TPath>> {
-		return this.clone(httpState(this["~betterrest"], "POST", path));
+		return this.clone(setMethod(this["~betterrest"], "POST", path));
 	}
 
 	/** Defines a PUT route. @see {@link https://better-rest.dev/docs/route-builder} */
@@ -209,7 +193,7 @@ export class RouteBuilder<
 		this: AvailableCheck<TState, "put"> & this,
 		path?: TPath & RoutePathCheck<TPath>,
 	): BuilderFor<TKind, WithHttpMethod<TState, "PUT", TPath>> {
-		return this.clone(httpState(this["~betterrest"], "PUT", path));
+		return this.clone(setMethod(this["~betterrest"], "PUT", path));
 	}
 
 	/** Defines a PATCH route. @see {@link https://better-rest.dev/docs/route-builder} */
@@ -217,7 +201,7 @@ export class RouteBuilder<
 		this: AvailableCheck<TState, "patch"> & this,
 		path?: TPath & RoutePathCheck<TPath>,
 	): BuilderFor<TKind, WithHttpMethod<TState, "PATCH", TPath>> {
-		return this.clone(httpState(this["~betterrest"], "PATCH", path));
+		return this.clone(setMethod(this["~betterrest"], "PATCH", path));
 	}
 
 	/** Defines a DELETE route. @see {@link https://better-rest.dev/docs/route-builder} */
@@ -225,7 +209,7 @@ export class RouteBuilder<
 		this: AvailableCheck<TState, "delete"> & this,
 		path?: TPath & RoutePathCheck<TPath>,
 	): BuilderFor<TKind, WithHttpMethod<TState, "DELETE", TPath>> {
-		return this.clone(httpState(this["~betterrest"], "DELETE", path));
+		return this.clone(setMethod(this["~betterrest"], "DELETE", path));
 	}
 
 	/** Defines the request body, which is JSON unless the headers schema declares a `content-type`. @see {@link https://better-rest.dev/docs/route-builder#request} */
@@ -248,7 +232,7 @@ export class RouteBuilder<
 		>
 	>;
 	body(body: StandardSchemaV1 | FormBody): never {
-		const state = defaultRouteState(this["~betterrest"]);
+		const state = this["~betterrest"];
 		return this.clone(
 			isFormBody(body)
 				? { ...addRequestSegment(state, "body", formSchema(body)), form: true }
@@ -261,11 +245,7 @@ export class RouteBuilder<
 		schema: TSchema & LowercaseHeadersCheck<TSchema>,
 	): BuilderFor<TKind, WithRequest<TState, "headers", TSchema>> {
 		return this.clone(
-			addRequestSegment(
-				defaultRouteState(this["~betterrest"]),
-				"headers",
-				schema,
-			),
+			addRequestSegment(this["~betterrest"], "headers", schema),
 		);
 	}
 
@@ -273,26 +253,14 @@ export class RouteBuilder<
 	query<const TSchema extends RecordSchema>(
 		schema: TSchema,
 	): BuilderFor<TKind, WithRequest<TState, "query", TSchema>> {
-		return this.clone(
-			addRequestSegment(
-				defaultRouteState(this["~betterrest"]),
-				"query",
-				schema,
-			),
-		);
+		return this.clone(addRequestSegment(this["~betterrest"], "query", schema));
 	}
 
 	/** Defines path parameters. @see {@link https://better-rest.dev/docs/route-builder#request} */
 	params<const TSchema extends RecordSchema>(
 		schema: TSchema & RequiredParamsCheck<TSchema>,
 	): BuilderFor<TKind, WithRequest<TState, "params", TSchema>> {
-		return this.clone(
-			addRequestSegment(
-				defaultRouteState(this["~betterrest"]),
-				"params",
-				schema,
-			),
-		);
+		return this.clone(addRequestSegment(this["~betterrest"], "params", schema));
 	}
 
 	/** Declares the metadata shape that `.meta()` values must match. @see {@link https://better-rest.dev/docs/middleware-and-context#metadata} */
@@ -309,11 +277,8 @@ export class RouteBuilder<
 	): [TMeta] extends [unknown]
 		? BuilderFor<TKind, WithMeta<TState, TMeta>>
 		: never {
-		const state = defaultRouteState(this["~betterrest"]);
-		return this.clone({
-			...state,
-			meta: { ...state.meta, ...meta },
-		});
+		const state: RouteBuilderState = this["~betterrest"];
+		return this.clone({ meta: { ...state.meta, ...meta } });
 	}
 
 	/** Sets OpenAPI operation fields. Repeated calls merge `tags` and `extensions` and replace the other fields. @see {@link https://better-rest.dev/docs/openapi/creating-the-document#describe-routes} */
@@ -323,11 +288,8 @@ export class RouteBuilder<
 		TKind,
 		NextState<TState, { method: DefaultMethod<TState>; openApi: true }>
 	> {
-		const state = defaultRouteState(this["~betterrest"]);
-		return this.clone({
-			...state,
-			openApi: mergeOpenApi(state.openApi, openApi),
-		});
+		const state: RouteBuilderState = this["~betterrest"];
+		return this.clone({ openApi: mergeOpenApi(state.openApi, openApi) });
 	}
 
 	/** Defines a response, JSON unless its headers declare a `content-type`. The status defaults to 200. @see {@link https://better-rest.dev/docs/route-builder#defined-responses} */
@@ -377,8 +339,8 @@ export class RouteBuilder<
 		body: StandardSchemaV1 | SseResponse | NoBodyResponse | RawResponse,
 		options: ResponseOptions = {},
 	): never {
-		const state = defaultRouteState(this["~betterrest"]);
-		if (isRawResponse(body)) return this.clone({ ...state, raw: options });
+		const state = this["~betterrest"];
+		if (isRawResponse(body)) return this.clone({ raw: options });
 		if (isNoBodyResponse(body)) {
 			const { status = 204, ...definition } = options;
 			return this.clone(addResponse(state, status, definition));
@@ -416,7 +378,7 @@ export class RouteBuilder<
 	): never {
 		return this.clone(
 			addError(
-				defaultRouteState(this["~betterrest"]),
+				this["~betterrest"],
 				typeof definitionOrCode === "string"
 					? routeError(definitionOrCode, options)
 					: definitionOrCode,

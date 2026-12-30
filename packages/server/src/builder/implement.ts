@@ -11,24 +11,11 @@ import type {
 import type { DefaultContext } from "./context.ts";
 import { appendStep, ServerRouteBuilder } from "./routeBuilder.ts";
 
-const assertUnimplementedRoutes = (contract: Contract): void => {
-	if (isRouteLeaf(contract)) {
-		const state: ServerRouteBuilderState = contract["~betterrest"];
-		if (state.handler !== undefined) {
-			throw new TypeError(
-				"Cannot implement a route that already has a handler.",
-			);
-		}
-		if (state.guards || state.middleware) {
-			throw new TypeError(
-				"Cannot implement a route that already has guards or middleware.",
-			);
-		}
-		return;
-	}
-
-	for (const child of Object.values(contract)) {
-		assertUnimplementedRoutes(child);
+const assertUnimplemented = (route: ServerRouteBuilderState) => {
+	if (route.handler || route.guards || route.middleware) {
+		throw new TypeError(
+			"Cannot implement a route that already has a handler, guards or middleware.",
+		);
 	}
 };
 
@@ -111,11 +98,10 @@ const createImplementer = (routes: ContractTree): object => {
 export function implement<const TContract extends ContractTree>(
 	contract: TContract,
 ): ContractImplementer<TContract, DefaultContext> {
-	assertUnimplementedRoutes(contract);
 	return createImplementer(
-		mapContractRoutes(
-			contract,
-			(definition) => new ServerRouteBuilder(definition),
-		) as ContractTree,
+		mapContractRoutes(contract, (definition) => {
+			assertUnimplemented(definition);
+			return new ServerRouteBuilder(definition);
+		}) as ContractTree,
 	) as ContractImplementer<TContract, DefaultContext>;
 }

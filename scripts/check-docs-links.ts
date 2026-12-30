@@ -27,9 +27,12 @@ const broken = fs.globSync("packages/*/src/**/*.ts").flatMap((file) =>
 		.readFileSync(file, "utf8")
 		.split("\n")
 		.flatMap((line, index) =>
-			(line.match(/https:[^\s})]+/g) ?? [])
-				.filter((url) => url.startsWith(docsUrl) && isBroken(url))
-				.map((url) => `- ${file}:${index + 1}: ${url}`),
+			// A link without a slash is to a symbol.
+			(line.match(/(?<=\{@link )[^\s}]*\/[^\s}]*/g) ?? [])
+				.filter((link) =>
+					link.startsWith(docsUrl) ? isBroken(link) : !URL.canParse(link),
+				)
+				.map((link) => `- ${file}:${index + 1}: ${link}`),
 		),
 );
 

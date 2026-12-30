@@ -22,7 +22,7 @@ describe("validation", () => {
 			"url=http://localhost/?page=2",
 			"name=a+b&encoded=%C3%A4%20x&bad=%E0%A4%A",
 		]) {
-			expect(parseQuery(`http://localhost/posts?${query}`)).toEqual(
+			expect(parseQuery(`http://localhost/posts?${query}`, new Set())).toEqual(
 				Object.fromEntries(new URLSearchParams(query)),
 			);
 		}

@@ -1,16 +1,13 @@
 import { parseSseStream } from "./stream.ts";
 
 const stream = (...chunks: string[]) =>
-	new Response(
-		new ReadableStream<Uint8Array<ArrayBuffer>>({
-			start(controller) {
-				for (const chunk of chunks)
-					controller.enqueue(new TextEncoder().encode(chunk));
-				controller.close();
-			},
-		}),
-		{ status: 201 },
-	) as Response & { body: ReadableStream<Uint8Array<ArrayBuffer>> };
+	new ReadableStream<Uint8Array<ArrayBuffer>>({
+		start(controller) {
+			for (const chunk of chunks)
+				controller.enqueue(new TextEncoder().encode(chunk));
+			controller.close();
+		},
+	});
 const collect = async (events: AsyncIterable<unknown>) => {
 	const result = [];
 	for await (const event of events) result.push(event);

@@ -7,19 +7,20 @@ import {
 	type,
 	type RouteErrorOptions,
 } from "@better-rest/server";
-import { invalid, postJson, runtimes } from "./runtimes.ts";
+import { z } from "zod";
+import { postJson, runtimes } from "./runtimes.ts";
 
 describe.each(runtimes)("$name error conformance", ({ serve }) => {
 	it("sends built-in errors as JSON error responses", async () => {
 		const routes = {
 			request: route
 				.post("/invalid-request")
-				.body(invalid)
+				.body(z.string())
 				.response(noBody())
 				.handler(() => respond(undefined, { status: 204 })),
 			response: route
 				.get("/invalid-response")
-				.response(invalid)
+				.response(z.email())
 				.handler(() => respond("unchecked")),
 		};
 		await serve(routes, {}, async (url) => {

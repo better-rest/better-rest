@@ -3,24 +3,33 @@ import type {
 	RouteDefinition,
 	RouteRequestDefinition,
 } from "./routeDefinition.ts";
-import type { EmptyObject, Merge } from "../utils/typeUtils.ts";
+import type { EmptyObject, Merge, Override } from "../utils/typeUtils.ts";
 import type { PathParamNames } from "./path.ts";
 
 export type RecordSchema = StandardSchemaV1<Record<string, unknown>, unknown>;
-
-type RightMerge<TLeft, TRight> = Merge<Omit<TLeft, keyof TRight> & TRight>;
 
 export type InferSchema<
 	TSchema extends StandardSchemaV1,
 	TIO extends "input" | "output",
 > = NonNullable<TSchema["~standard"]["types"]>[TIO];
 
+// The value of a schema in a definition, or `TMissing` without the schema.
+export type SchemaValue<
+	TDefinition,
+	TKey extends PropertyKey,
+	TIO extends "input" | "output",
+	TMissing,
+> =
+	TDefinition extends Record<TKey, infer TSchema extends StandardSchemaV1>
+		? InferSchema<TSchema, TIO>
+		: TMissing;
+
 // Inputs must satisfy every schema, while outputs are shallow-merged in order.
 type CombineSchemas<
 	TLeft,
 	TRight,
 	TIO extends "input" | "output",
-> = TIO extends "input" ? TLeft & TRight : RightMerge<TLeft, TRight>;
+> = TIO extends "input" ? TLeft & TRight : Override<TLeft, TRight>;
 
 type InferSchemas<
 	TSchemas extends readonly StandardSchemaV1[],
@@ -127,52 +136,29 @@ type CallSegment<
 	? CallHeaders<TRequest[TKey], TOptionalKeys>
 	: TRequest[TKey];
 
-// A query or headers segment without required fields may be omitted, since
-// the server always receives at least `{}`.
-type IsOmittable<
-	TRequest,
-	TKey extends keyof TRequest,
-	TOptionalKeys extends PropertyKey,
-> = TKey extends "query" | "headers"
-	? {} extends CallSegment<TRequest, TKey, TOptionalKeys>
-		? true
-		: false
-	: false;
-
 export type ClientRequestForDefinition<
 	E extends RouteDefinition,
 	TOptionalKeys extends PropertyKey = never,
 	TFields = unknown,
 > = CallRequest<InferRequestFor<E, "input", {}>, TOptionalKeys, TFields>;
 
+// A query or headers segment without required fields may be omitted, since
+// the server always receives at least `{}`.
 type OmittableKeys<TRequest, TOptionalKeys extends PropertyKey> = {
-	[TKey in keyof TRequest]: IsOmittable<
-		TRequest,
-		TKey,
-		TOptionalKeys
-	> extends true
-		? TKey
+	[TKey in keyof TRequest]: TKey extends "query" | "headers"
+		? {} extends CallSegment<TRequest, TKey, TOptionalKeys>
+			? TKey
+			: never
 		: never;
 }[keyof TRequest];
 
+// The remapped keys keep the modifiers of the request's own fields, such as an
+// optional body.
 type CallRequest<
 	TRequest,
 	TOptionalKeys extends PropertyKey,
 	TFields,
-> = CallRequestWith<
-	TRequest,
-	TOptionalKeys,
-	TFields,
-	OmittableKeys<TRequest, TOptionalKeys>
->;
-
-// The remapped keys keep the modifiers of the request's own fields, such as an
-// optional body.
-type CallRequestWith<
-	TRequest,
-	TOptionalKeys extends PropertyKey,
-	TFields,
-	TOmittable,
+	TOmittable = OmittableKeys<TRequest, TOptionalKeys>,
 > = Merge<
 	{
 		[

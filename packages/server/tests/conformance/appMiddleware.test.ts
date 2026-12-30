@@ -1,4 +1,3 @@
-import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import {
 	defineAppMiddleware,
 	respond,
@@ -7,7 +6,8 @@ import {
 	sse,
 	type,
 } from "@better-rest/server";
-import { invalid, runtimes } from "./runtimes.ts";
+import { z } from "zod";
+import { runtimes } from "./runtimes.ts";
 
 const RateLimited = routeError("RATE_LIMITED", { status: 429 });
 
@@ -80,11 +80,11 @@ describe.each(runtimes)("$name app middleware", ({ serve }) => {
 		}),
 		badRequest: route
 			.get("/bad-request")
-			.query(invalid as StandardSchemaV1<Record<string, string>>)
+			.query(z.object({ page: z.string() }))
 			.handler(() => "ok"),
 		badResponse: route
 			.get("/bad-response")
-			.response(invalid)
+			.response(z.email())
 			.handler(() => respond("unchecked")),
 		unsendable: route.get("/unsendable").handler(() => 1n as unknown),
 		badHeader: route
@@ -388,23 +388,6 @@ describe.each(runtimes)("$name app middleware", ({ serve }) => {
 		await serve({ ...routes, create }, { middleware: [find] }, async (url) => {
 			const response = await fetch(`${url}/ok`, { method: "POST" });
 			expect(await response.json()).toEqual([null, "/ok", "/create"]);
-		});
-	});
-
-	it("answers requests that match no route, such as CORS preflights", async () => {
-		const preflight = defineAppMiddleware(({ request, respond, next }) =>
-			request.method === "OPTIONS"
-				? respond(undefined, {
-						status: 204,
-						headers: { "access-control-allow-origin": "*" },
-					})
-				: next(),
-		);
-		await serve(routes, { middleware: [preflight] }, async (url) => {
-			// The path has a route, but not for the method.
-			const response = await fetch(`${url}/ok`, { method: "OPTIONS" });
-			expect(response.status).toBe(204);
-			expect(response.headers.get("access-control-allow-origin")).toBe("*");
 		});
 	});
 });

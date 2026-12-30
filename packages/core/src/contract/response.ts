@@ -1,12 +1,10 @@
 import type { BodyValue, DecodedBody } from "../body.ts";
 import type { StandardSchemaV1 } from "../standard-schema/index.ts";
 import type { RouteDefinition } from "./routeDefinition.ts";
-import type { InferSchema } from "./request.ts";
+import type { InferSchema, SchemaValue } from "./request.ts";
 import type { SseEvent } from "./sse.ts";
 import type { Json } from "./json.ts";
-import type { ErrorSchemaValue } from "./routeError.ts";
 import type { RouteError } from "./routeErrorClass.ts";
-import type { Merge } from "../utils/typeUtils.ts";
 import type { RawResponses } from "./raw.ts";
 import type { IsStatusOutside } from "./routeBuilder.types.ts";
 
@@ -38,62 +36,25 @@ export type ResponseOptions = {
 
 export type RouteResponses = Record<number, ResponseDefinition>;
 
-type BodySchema<TResponse> = TResponse extends {
-	body: infer TSchema extends StandardSchemaV1;
-}
-	? TSchema
-	: never;
-
-type SseSchema<TResponse> = TResponse extends {
-	sse: infer TSchema extends StandardSchemaV1;
-}
-	? TSchema
-	: never;
-
-// `keyof never` is every key, so bodyless responses are checked first.
-type HasBody<TResponse> = [
-	BodySchema<TResponse> | SseSchema<TResponse>,
-] extends [never]
-	? false
-	: true;
-
-type ResponseHeadersFor<TResponse> = TResponse extends {
-	headers: infer THeaders extends ResponseHeadersSchema;
-}
-	? THeaders
-	: never;
-
-type ResponseHeadersMetadata<TResponse, TIO extends "input" | "output"> = [
-	ResponseHeadersFor<TResponse>,
-] extends [never]
-	? unknown
-	: {
-			headers: InferSchema<ResponseHeadersFor<TResponse>, TIO>;
-		};
-
-type InferOptional<TSchema, TIO extends "input" | "output"> = [
-	TSchema,
-] extends [never]
+// A handler can return a stream or another body, so an inferred response can have
+// both schemas.
+type MissingBody<TResponse> = TResponse extends { sse: StandardSchemaV1 }
 	? never
-	: TSchema extends StandardSchemaV1
-		? InferSchema<TSchema, TIO>
-		: never;
+	: undefined;
 
 // `sse` schemas describe stream items. Handlers produce schema inputs, and
 // clients receive schema outputs wrapped in SSE events.
-type ServerBody<TResponse> =
-	| InferOptional<BodySchema<TResponse>, "input">
-	| ([SseSchema<TResponse>] extends [never]
-			? never
-			: AsyncIterable<InferOptional<SseSchema<TResponse>, "input">>);
-
 export type ServerResponseBody<TResponse> =
-	HasBody<TResponse> extends false ? undefined : ServerBody<TResponse>;
+	| (TResponse extends { sse: infer TSchema extends StandardSchemaV1 }
+			? AsyncIterable<InferSchema<TSchema, "input">>
+			: never)
+	| SchemaValue<TResponse, "body", "input", MissingBody<TResponse>>;
 
-export type ServerResponseHeaders<TResponse> = ResponseHeadersMetadata<
-	TResponse,
-	"input"
->;
+export type ServerResponseHeaders<TResponse> = TResponse extends {
+	headers: infer TSchema extends StandardSchemaV1;
+}
+	? { headers: InferSchema<TSchema, "input"> }
+	: unknown;
 
 type ReceivingSide = "client" | "local";
 
@@ -108,15 +69,27 @@ type Received<T, TSide extends ReceivingSide> = TSide extends "client"
 // `"a" | "b"` stay as they are.
 type HeaderValue<T> = T extends string | undefined ? T : string;
 
-type ReceivedHeaders<T, TSide extends ReceivingSide> = TSide extends "client"
+type ReceivedHeaderValues<
+	T,
+	TSide extends ReceivingSide,
+> = TSide extends "client"
 	? unknown extends T
 		? T
 		: { [TKey in keyof T]: HeaderValue<T[TKey]> }
 	: T;
 
+// Clients receive every header; defined ones narrow their keys.
+type ReceivedHeaders<
+	TDefinition,
+	TSide extends ReceivingSide,
+> = TDefinition extends { headers: infer TSchema extends StandardSchemaV1 }
+	? Record<string, string> &
+			ReceivedHeaderValues<InferSchema<TSchema, "output">, TSide>
+	: Record<string, string>;
+
 // Only a literal `content-type` tells how the client reads the body.
 type DeclaredContentType<TResponse> =
-	InferOptional<ResponseHeadersFor<TResponse>, "output"> extends {
+	SchemaValue<TResponse, "headers", "output", unknown> extends {
 		"content-type"?: infer TContentType;
 	}
 		? TContentType
@@ -133,39 +106,12 @@ type ReceivedBody<
 	: T;
 
 type ClientBody<TResponse, TSide extends ReceivingSide> =
-	| ReceivedBody<
-			InferOptional<BodySchema<TResponse>, "output">,
-			TResponse,
-			TSide
-	  >
-	| ([SseSchema<TResponse>] extends [never]
-			? never
-			: AsyncIterable<
-					SseEvent<
-						Received<InferOptional<SseSchema<TResponse>, "output">, TSide>
-					>
-				>);
-
-type ServerResponseEntry<TStatus extends number, TResponse> =
-	HasBody<TResponse> extends false
-		? Merge<{ status: TStatus } & ResponseHeadersMetadata<TResponse, "input">>
-		: Merge<
-				{
-					status: TStatus;
-					body: ServerBody<TResponse>;
-				} & ResponseHeadersMetadata<TResponse, "input">
-			>;
-
-// Clients receive every response header; defined headers narrow their keys.
-type ClientResponseHeaders<TResponse, TSide extends ReceivingSide> = [
-	ResponseHeadersFor<TResponse>,
-] extends [never]
-	? Record<string, string>
-	: Record<string, string> &
-			ReceivedHeaders<
-				InferSchema<ResponseHeadersFor<TResponse>, "output">,
-				TSide
-			>;
+	| (TResponse extends { sse: infer TSchema extends StandardSchemaV1 }
+			? AsyncIterable<SseEvent<Received<InferSchema<TSchema, "output">, TSide>>>
+			: never)
+	| (TResponse extends { body: infer TSchema extends StandardSchemaV1 }
+			? ReceivedBody<InferSchema<TSchema, "output">, TResponse, TSide>
+			: MissingBody<TResponse>);
 
 // The conditional always matches. It keeps editors from displaying this alias
 // instead of the resolved object.
@@ -176,10 +122,8 @@ type ClientResponseEntry<
 > = [TResponse] extends [unknown]
 	? {
 			status: TStatus;
-			body: HasBody<TResponse> extends false
-				? undefined
-				: ClientBody<TResponse, TSide>;
-			headers: ClientResponseHeaders<TResponse, TSide>;
+			body: ClientBody<TResponse, TSide>;
+			headers: ReceivedHeaders<TResponse, TSide>;
 			/** `Set-Cookie` values. Always empty in browsers. */
 			cookies: readonly string[];
 		}
@@ -193,26 +137,18 @@ type ResponseStatus<TStatus> = TStatus extends number
 		? TNumber
 		: never;
 
-// A call only resolves with a successful response, so others aren't typed.
-type ResponseEntryFor<
-	TSide extends ReceivingSide | "server",
-	TStatus extends number,
-	TResponse,
-> = TSide extends ReceivingSide
-	? true extends IsStatusOutside<TStatus, 2>
-		? never
-		: ClientResponseEntry<TStatus, TResponse, TSide>
-	: ServerResponseEntry<TStatus, TResponse>;
-
-// The conditional always matches. It keeps editors and declaration emit from
+// A call only resolves with a successful response, so others aren't typed. The
+// conditional on `E` always matches. It keeps editors and declaration emit from
 // referring to this alias instead of the resolved union.
-type ResponseUnion<
+type SuccessfulResponse<
 	E extends RouteDefinition,
-	TSide extends ReceivingSide | "server",
+	TSide extends ReceivingSide,
 > = E extends { responses: infer TResponses }
 	? {
 			[TKeys in keyof TResponses]: TKeys extends ResponseKey
-				? ResponseEntryFor<TSide, ResponseStatus<TKeys>, TResponses[TKeys]>
+				? true extends IsStatusOutside<ResponseStatus<TKeys>, 2>
+					? never
+					: ClientResponseEntry<ResponseStatus<TKeys>, TResponses[TKeys], TSide>
 				: never;
 		}[keyof TResponses]
 	: never;
@@ -225,7 +161,7 @@ type ReceivedResponse<
 	E extends RouteDefinition,
 	TSide extends ReceivingSide,
 > = [Extract<keyof E["responses"], RedirectStatus>] extends [never]
-	? ResponseUnion<E, TSide>
+	? SuccessfulResponse<E, TSide>
 	: ClientResponseEntry<number, RawResponses[number], TSide>;
 
 export type DefinedClientResponse<E extends RouteDefinition> = ReceivedResponse<
@@ -236,11 +172,6 @@ export type DefinedClientResponse<E extends RouteDefinition> = ReceivedResponse<
 export type LocalResponse<E extends RouteDefinition> = ReceivedResponse<
 	E,
 	"local"
->;
-
-export type ServerResponse<E extends RouteDefinition> = ResponseUnion<
-	E,
-	"server"
 >;
 
 // The top-level conditional keeps editors from displaying this alias instead of the resolved union.
@@ -257,15 +188,11 @@ export type ClientRouteError<
 				? RouteError<
 						TCode,
 						Received<
-							ErrorSchemaValue<TErrors[TCode], "data", "output", undefined>,
+							SchemaValue<TErrors[TCode], "data", "output", undefined>,
 							TSide
 						>,
 						TStatus,
-						Record<string, string> &
-							ReceivedHeaders<
-								ErrorSchemaValue<TErrors[TCode], "headers", "output", unknown>,
-								TSide
-							>
+						ReceivedHeaders<TErrors[TCode], TSide>
 					>
 				: never;
 		}[Extract<keyof TErrors, string>]

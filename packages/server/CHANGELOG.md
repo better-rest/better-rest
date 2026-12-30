@@ -1,5 +1,38 @@
 # @better-rest/server
 
+## 0.9.0
+
+### Minor Changes
+
+- f9c2283: App middleware receives the app's initial `context`, typed by `DefaultContext`, so it can share values such as a request ID with routes. Await it, since the `context` function can be async.
+- 4a98f74: Added `bodyLimit()` in `@better-rest/server/body-limit`, app middleware that refuses request bodies over a size, also chunked ones: `createApp(router, { middleware: [bodyLimit({ maxSize: 1024 * 1024 })] })`.
+- 4a98f74: Added `cors()` in `@better-rest/server/cors`, app middleware that lets pages on other origins call the API: `createApp(router, { middleware: [cors({ origin: "https://app.example.com" })] })`. It takes the usual options: `origin`, `credentials`, `allowMethods`, `allowHeaders`, `exposeHeaders` and `maxAge`.
+- 4a98f74: Added `csrf()` in `@better-rest/server/csrf`, app middleware that refuses unsafe requests that browsers send from other origins. It reads `Sec-Fetch-Site` and `Origin`, so it needs no tokens, and follows the rules of `CrossOriginProtection` in Go's standard library: `createApp(router, { middleware: [csrf()] })`. `trustedOrigins` allows other origins.
+- e2293b6: App middleware receives `findRoute()`, which finds the route for another method or URL. Use it to answer `405` with an `allow` header, or to read the `meta` of the route that a CORS preflight asks about.
+- 9c07b48: `form()` defines a request body sent as a form: `.body(form(z.object({ title: z.string(), cover: z.file() })))`. The client takes the object or `FormData`.
+
+A request body is JSON by default. `multipart/form-data` now needs `form()` or a declared `content-type`.
+
+- efbdc8f: The packages need Node 22 or later, and declare it in `engines`. They are also smaller: the client's bundle by about 0.5 KB gzipped, and the installed JavaScript by its comments, which are still in the type declarations.
+- db6b34b: Removed the `NodeAppContext` type from `@better-rest/server/node`. Use the `context` field of `CreateNodeAppOptions` instead.
+- 43ce09f: Query arrays are sent as repeated keys, such as `?tags=news&tags=release`, instead of `tags[]` keys, and need a query schema that implements Standard JSON Schema.
+- d728fee: App middleware can read and change the response's `body`, such as to compress it or add an `etag`. It's now what's sent, after validation: a string of JSON, bytes, a `Blob` or a stream.
+- 4a98f74: The `request` that app middleware, guards and handlers receive has the body, with the same `body`, `text()`, `json()`, `arrayBuffer()`, `blob()` and `formData()` as a Fetch `Request`. The route can still read a body that middleware or a guard read.
+- d720be6: The `request` that guards, middleware and handlers receive has a `signal` that aborts when the client disconnects, on every runtime. It no longer has to be passed through `context`. `call()` takes one in its `request` option.
+- 81c5dc1: Exported `Router`, the type of the routes that `createApp()` takes, and `RouterContext`, the initial context that they require, so a function can wrap `createApp()`: `<TRouter extends Router>(router: TRouter, context: RouterContext<TRouter>) => createApp(router, { context })`.
+- 9c8f19e: Moved agent tools to `@better-rest/server/tools`. Import `createToolsFromRoutes()`, `mergeTools()` and their types from there. They no longer import `node:buffer`, so they also run where Node's modules aren't available.
+
+### Patch Changes
+
+- 8e73c5f: Responses are sent faster on Bun, which gets back most of the speed of 0.7.0. In apps without app middleware, the content type of JSON responses is `application/json;charset=utf-8` again.
+- 9c50cce: Guards and middleware receive the `headers` passed to `call()` in the `request`, as over HTTP: `call(route, { headers: { authorization } })`. Before, only the handler's validated `headers` had them. They replace headers with the same name in the `request` option, so don't pass untrusted input as `headers`.
+- db6b34b: On Node, cookies and a `Vary` header that a framework set are kept when the response has its own. Before, the response's replaced them.
+- a265fd6: What a guard adds to the context on some paths only is optional in the handler, such as `User | undefined`. Reading it was a type error.
+- df47b96: With Zod and Valibot, a field that JSON Schema can't describe, such as a `Date` or a file check, no longer leaves its whole schema unconverted. OpenAPI documents and tools describe the other fields, and arrays in the same query are read.
+- b84a33d: The client types a response body as what it reads: bytes and streams as a `Blob`, and a body with a literal `content-type` header by that type, such as a `string` for `text/csv` and a `Blob` for `application/xml`.
+- 10b2c32: A `__proto__` key in a query is an ordinary key again, as before 0.8.0. A `context` object passed to `createApp()` is now read-only at runtime too, as its type already was.
+- d9bd7a7: Responses and errors defined with `type<T>()` now skip validation entirely, like request schemas do.
+
 ## 0.8.0
 
 ### Minor Changes

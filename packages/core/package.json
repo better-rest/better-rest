@@ -1,6 +1,6 @@
 {
 	"name": "@better-rest/core",
-	"version": "0.8.0",
+	"version": "0.9.0",
 	"description": "Typed fetch client and route contracts for better-rest.",
 	"keywords": [
 		"api-contract",

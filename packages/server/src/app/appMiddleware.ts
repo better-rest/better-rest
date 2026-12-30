@@ -79,6 +79,16 @@ export type AppMiddlewareRequest = LazyContext & {
 	request: HttpRequest;
 	/** The matched route's definition, or `undefined` when none matches. */
 	route: ResolvedRoute | undefined;
+	/**
+	 * Finds the route that would serve another method or URL, such as the one that
+	 * a CORS preflight asks about. It doesn't run the route.
+	 */
+	findRoute: (request: {
+		/** Defaults to the request's method. */
+		method?: string;
+		/** Defaults to the request's URL. */
+		url?: string;
+	}) => ResolvedRoute | undefined;
 	/** Builds a response with a status, headers or cookies. */
 	respond: RouteRespond;
 	/**
@@ -249,17 +259,20 @@ class MiddlewareRequest implements AppMiddlewareRequest {
 	readonly respond = respond;
 	readonly request: AppMiddlewareRequest["request"];
 	readonly route: AppMiddlewareRequest["route"];
+	readonly findRoute: AppMiddlewareRequest["findRoute"];
 	readonly next: AppMiddlewareRequest["next"];
 	readonly #getContext: () => AppMiddlewareRequest["context"];
 
 	constructor(
 		request: AppMiddlewareRequest["request"],
 		route: AppMiddlewareRequest["route"],
+		findRoute: AppMiddlewareRequest["findRoute"],
 		getContext: () => AppMiddlewareRequest["context"],
 		next: AppMiddlewareRequest["next"],
 	) {
 		this.request = request;
 		this.route = route;
+		this.findRoute = findRoute;
 		this.#getContext = getContext;
 		this.next = next;
 	}
@@ -271,7 +284,11 @@ class MiddlewareRequest implements AppMiddlewareRequest {
 
 export const runAppMiddleware = (
 	middleware: readonly AppMiddleware[],
-	{ request, route }: Pick<AppMiddlewareRequest, "request" | "route">,
+	{
+		request,
+		route,
+		findRoute,
+	}: Pick<AppMiddlewareRequest, "request" | "route" | "findRoute">,
 	getContext: () => AppMiddlewareRequest["context"],
 	sse: SseOptions | undefined,
 	handle: () => MaybePromise<RouteResult | Response>,
@@ -318,7 +335,10 @@ export const runAppMiddleware = (
 				: toAppResponse(reply);
 		};
 		return attempt(
-			() => callback(new MiddlewareRequest(request, route, getContext, next)),
+			() =>
+				callback(
+					new MiddlewareRequest(request, route, findRoute, getContext, next),
+				),
 			(returned) => {
 				if (received && returned === received.response) {
 					assertUnread(received.stream);

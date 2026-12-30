@@ -43,6 +43,16 @@ type AppMiddlewareRequest = {
 	/** The matched route's definition, or `undefined` when none matches. */
 	route: ResolvedRoute | undefined;
 	/**
+	 * Finds the route that would serve another method or URL, such as the one that
+	 * a CORS preflight asks about. It doesn't run the route.
+	 */
+	findRoute: (request: {
+		/** Defaults to the request's method. */
+		method?: string;
+		/** Defaults to the request's URL. */
+		url?: string;
+	}) => ResolvedRoute | undefined;
+	/**
 	 * The app's initial context, typed by `DefaultContext`. It's a promise when the
 	 * `context` function is async. When no route matches, it's created only if
 	 * middleware reads it, which destructuring does.

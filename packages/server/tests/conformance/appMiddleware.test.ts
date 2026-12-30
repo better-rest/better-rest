@@ -376,6 +376,21 @@ describe.each(runtimes)("$name app middleware", ({ serve }) => {
 		});
 	});
 
+	it("finds the route for another method or URL", async () => {
+		const find = defineAppMiddleware(({ request, findRoute, respond }) =>
+			respond([
+				findRoute({ method: "PUT" })?.path,
+				findRoute({ method: "GET" })?.path,
+				findRoute({ url: request.url.replace("/ok", "/create") })?.path,
+			]),
+		);
+		const create = route.post("/create").handler(() => "ok");
+		await serve({ ...routes, create }, { middleware: [find] }, async (url) => {
+			const response = await fetch(`${url}/ok`, { method: "POST" });
+			expect(await response.json()).toEqual([null, "/ok", "/create"]);
+		});
+	});
+
 	it("answers requests that match no route, such as CORS preflights", async () => {
 		const preflight = defineAppMiddleware(({ request, respond, next }) =>
 			request.method === "OPTIONS"

@@ -138,6 +138,8 @@ export const serveRoutes = <TRequest, TTarget, TOutput>(
 		},
 	);
 	const matchRoute = createRouteMatcher(routes);
+	const definitionOf = (match: RouteMatch<TRequest> | undefined) =>
+		match?.route.implementation.route as ResolvedRoute | undefined;
 	const writeResult =
 		runtime.writeUnencoded ??
 		((result: RouteResult | Response, target: TTarget) =>
@@ -208,9 +210,11 @@ export const serveRoutes = <TRequest, TTarget, TOutput>(
 					middleware,
 					{
 						request: served,
-						route: match?.route.implementation.route as
-							| ResolvedRoute
-							| undefined,
+						route: definitionOf(match),
+						findRoute: ({
+							method = runtime.method(request),
+							url = runtime.url(request),
+						}) => definitionOf(matchRoute(method, url)),
 					},
 					getContext as () => MaybePromise<object>,
 					options.sse,

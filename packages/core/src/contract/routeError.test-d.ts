@@ -7,6 +7,7 @@ describe("routeError types", () => {
 		new Plain();
 		// @ts-expect-error Errors without a data schema take no data.
 		new Plain({ data: { id: "1" } });
+		new Plain({ headers: { "www-authenticate": "Basic" } });
 
 		const WithData = routeError("WITH_DATA", {
 			data: type((input: { id: number }) => String(input.id)),

@@ -5,7 +5,7 @@ import {
 	type StandardSchemaV1,
 } from "../standard-schema/index.ts";
 import type { Merge } from "../utils/typeUtils.ts";
-import type { InferSchema } from "./request.ts";
+import type { ExtraHeaders, InferSchema } from "./request.ts";
 import type { ResponseHeadersSchema } from "./response.ts";
 import type { ErrorStatusCheck } from "./routeBuilder.types.ts";
 
@@ -146,10 +146,11 @@ export type ErrorSchemaValue<
 		? InferSchema<TSchema, TIO>
 		: TMissing;
 
+// Without a schema, any headers are sent, as in responses.
 type SchemaOption<TDefinition, TKey extends ErrorSchemaKey> =
 	TDefinition extends Record<TKey, StandardSchemaV1>
 		? Record<TKey, ErrorSchemaValue<TDefinition, TKey, "input", never>>
-		: Partial<Record<TKey, never>>;
+		: Pick<{ data?: never; headers?: ExtraHeaders }, TKey>;
 
 type ConstructOptions<TDefinition> = Merge<
 	Pick<RouteErrorOptions, "message" | "cookies" | "cause"> &

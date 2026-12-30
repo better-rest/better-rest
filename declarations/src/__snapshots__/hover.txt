@@ -74,10 +74,10 @@ const errors: {
         message?: string;
         cookies?: readonly string[];
         cause?: unknown;
+        headers?: ExtraHeaders;
         data: {
             id: string;
         };
-        headers?: undefined;
     }) => RouteError<"POST_NOT_FOUND", {
         id: string;
     }, 404, Record<string, unknown>>;

@@ -671,15 +671,16 @@ describe("guards", () => {
 		route.guard(() => respond("ok"));
 	});
 
-	it("don't add context that only some paths return as if it were always there", () => {
+	it("add context that only some paths return as optional", () => {
 		route
+			.$context<{ org: number }>()
 			.guard(({ request }) => {
 				if (request.method === "GET") return;
-				return { context: { user: "Ada" } };
+				return { context: { user: "Ada", org: "acme" } };
 			})
 			.handler(({ context }) => {
-				// @ts-expect-error The guard can return nothing.
-				void context.user.length;
+				expectTypeOf(context.user).toEqualTypeOf<string | undefined>();
+				expectTypeOf(context.org).toEqualTypeOf<string | number>();
 			});
 	});
 

@@ -488,18 +488,39 @@ export type GuardRequest<
 /** What a guard returns: values to add to the context, or nothing. */
 export type GuardResult = { readonly context: object } | void;
 
-// A guard that adds context on some paths only makes it optional.
-type GuardedValues<TResult> = [TResult] extends [never]
-	? EmptyObject
-	: TResult extends { readonly context: infer TValues extends object }
-		? TValues
-		: EmptyObject;
+type GuardedValues<TResult> = TResult extends {
+	readonly context: infer TValues extends object;
+}
+	? TValues
+	: never;
 
-/** The context after a guard that returns `TResult`. */
-export type ContextAfterGuard<TContext extends object, TResult> = InjectContext<
-	TContext,
-	GuardedValues<TResult>
->;
+// The context keeps its own value on the paths that return nothing.
+type MaybeInjectContext<
+	TContext extends object,
+	TInjected extends object,
+> = TInjected extends unknown
+	? Merge<
+			Omit<TContext, keyof TInjected> & {
+				[TKey in keyof TInjected & keyof TContext]:
+					| TContext[TKey]
+					| TInjected[TKey];
+			} & {
+				[TKey in Exclude<keyof TInjected, keyof TContext>]?: TInjected[TKey];
+			}
+		>
+	: never;
+
+/**
+ * The context after a guard that returns `TResult`. Values that it adds on some
+ * paths only are optional.
+ */
+export type ContextAfterGuard<TContext extends object, TResult> = [
+	GuardedValues<TResult>,
+] extends [never]
+	? InjectContext<TContext, EmptyObject>
+	: [TResult] extends [{ readonly context: object }]
+		? InjectContext<TContext, GuardedValues<TResult>>
+		: MaybeInjectContext<TContext, GuardedValues<TResult>>;
 
 /** What middleware from `defineMiddleware()` receives. */
 export type DefinedMiddlewareRequest<

@@ -24,8 +24,6 @@ type SegmentValidationResult = StandardSchemaV1.Result<unknown>;
 
 const noIssues: readonly StandardSchemaV1.Issue[] = [];
 
-const noArrayKeys: ReadonlySet<string> = new Set();
-
 const setValue = (
 	data: Record<string, unknown>,
 	arrayKeys: ReadonlySet<string>,
@@ -56,7 +54,7 @@ const decodeQueryText = (text: string): string => {
 
 export function parseQuery(
 	url: string,
-	arrayKeys = noArrayKeys,
+	arrayKeys: ReadonlySet<string>,
 ): Record<string, unknown> {
 	const data: Record<string, unknown> = {};
 	const queryStart = url.indexOf("?");

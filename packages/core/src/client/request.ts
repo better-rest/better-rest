@@ -102,8 +102,8 @@ type WithoutFetchOptions<T> = {
 };
 
 export type FetchArgs<
-	E extends RouteDefinition = RouteDefinition,
-	TClientHeaders extends ClientHeaders = Record<never, string>,
+	E extends RouteDefinition,
+	TClientHeaders extends ClientHeaders,
 > = RequestArgs<
 	ClientRequestForDefinition<
 		E,
@@ -112,7 +112,7 @@ export type FetchArgs<
 	>
 >;
 
-type GroupedRequestInput = {
+export type RequestInput = {
 	body?: unknown;
 	query?: unknown;
 	params?: Record<string, unknown>;
@@ -176,7 +176,7 @@ const serializeQuery = (query: unknown) => {
 const buildUrl = (
 	{ origin = "", mountPath }: CreateClientOptions<ClientHeaders>,
 	route: CalledRoute,
-	input: GroupedRequestInput | undefined,
+	input: RequestInput | undefined,
 ) => {
 	const path = serializeParams(route, input?.params) as AbsolutePath;
 	return `${origin}${joinPrefix(mountPath, path)}${serializeQuery(input?.query)}`;
@@ -211,7 +211,7 @@ const toRequest = (url: string, init: RequestInit, origin?: string) => {
 
 export const executeRequest = async (
 	route: CalledRoute,
-	input: GroupedRequestInput | undefined,
+	input: RequestInput | undefined,
 	options: CreateClientOptions<ClientHeaders>,
 ): Promise<Response> => {
 	const url = buildUrl(options, route, input);

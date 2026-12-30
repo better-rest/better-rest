@@ -6,7 +6,6 @@ import type { DefaultContext } from "../builder/context.ts";
 import type { HttpRequest } from "../builder/httpRequest.ts";
 import type { RouteRespond } from "../builder/routeBuilder.types.ts";
 import {
-	isEventStream,
 	toImplicitResult,
 	type RouteResult,
 } from "../pipeline/executeRoute.ts";
@@ -230,16 +229,11 @@ const fromAppResponse = (
 	if (sent) {
 		if (!sent.body) return { status, headers, cookies };
 		const { data, contentType } = sent.body;
-		const declared = headers["content-type"] ?? contentType;
 		return {
 			status,
 			headers,
 			cookies,
-			// Events have only one type.
-			body: {
-				data,
-				contentType: isEventStream(data, contentType) ? contentType : declared,
-			},
+			body: { data, contentType: headers["content-type"] ?? contentType },
 		};
 	}
 	// It's the length of the earlier body, unless middleware changed it too.

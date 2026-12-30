@@ -110,7 +110,7 @@ const normalizeDefinedResponse = (
 
 // Async iterables are SSE streams unless a `content-type` header sends them
 // as plain chunks. A `ReadableStream` is sent as it is.
-export const isEventStream = (
+const isEventStream = (
 	body: unknown,
 	contentType: string | undefined,
 ): body is AsyncIterable<unknown> =>

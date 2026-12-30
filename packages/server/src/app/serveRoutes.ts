@@ -147,7 +147,7 @@ export const serveRoutes = <TRequest, TTarget, TOutput>(
 		match: RouteMatch<TRequest> | undefined,
 		request: TRequest,
 		served: ServedRequest<TRequest>,
-		args: unknown[],
+		getContext: () => MaybePromise<object | undefined>,
 	): MaybePromise<RouteResult | Response> => {
 		if (!match) throw new RouteNotFound();
 		const { route, params } = match;
@@ -162,11 +162,7 @@ export const serveRoutes = <TRequest, TTarget, TOutput>(
 				},
 				options,
 			);
-		const value = (
-			typeof initialContext === "function"
-				? initialContext(request, ...args)
-				: initialContext
-		) as MaybePromise<object | undefined>;
+		const value = getContext();
 		return isThenable(value) ? value.then(run) : run(value);
 	};
 
@@ -188,8 +184,26 @@ export const serveRoutes = <TRequest, TTarget, TOutput>(
 		);
 		const fail = (error: unknown) =>
 			sendError(error, (sent) => runtime.write(sent, target));
+		const createContext = () =>
+			(typeof initialContext === "function"
+				? initialContext(request, ...args)
+				: initialContext) as MaybePromise<object | undefined>;
 		try {
 			if (middleware?.length) {
+				let created: { value: MaybePromise<object | undefined> } | undefined;
+				const getContext = () => {
+					if (!created) {
+						try {
+							created = { value: createContext() };
+						} catch (error) {
+							created = { value: Promise.reject(error) };
+						}
+						// Middleware can take the promise and await it later or never, and a
+						// rejection that nothing handles yet would stop the process.
+						if (isThenable(created.value)) created.value.then(null, () => {});
+					}
+					return created.value;
+				};
 				const sent = runAppMiddleware(
 					middleware,
 					{
@@ -198,8 +212,9 @@ export const serveRoutes = <TRequest, TTarget, TOutput>(
 							| ResolvedRoute
 							| undefined,
 					},
+					getContext as () => MaybePromise<object>,
 					options.sse,
-					() => runMatch(match, request, served, args),
+					() => runMatch(match, request, served, getContext),
 					(error) =>
 						sendError(error, (sent, cause) => ({ sent, error: cause })),
 				);
@@ -207,7 +222,7 @@ export const serveRoutes = <TRequest, TTarget, TOutput>(
 					? sent.then((value) => runtime.write(value, target)).catch(fail)
 					: runtime.write(sent, target);
 			}
-			const result = runMatch(match, request, served, args);
+			const result = runMatch(match, request, served, createContext);
 			return isThenable(result)
 				? result.then((value) => writeResult(value, target)).catch(fail)
 				: writeResult(result, target);

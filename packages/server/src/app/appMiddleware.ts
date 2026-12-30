@@ -1,5 +1,6 @@
 import type { ResolvedRoute, RouteError } from "@better-rest/core";
 import { isThenable, type MaybePromise } from "@better-rest/core/utils";
+import type { DefaultContext } from "../builder/context.ts";
 import type { HttpRequest } from "../builder/httpRequest.ts";
 import type { RouteRespond } from "../builder/routeBuilder.types.ts";
 import {
@@ -49,8 +50,18 @@ export type AppMiddlewareResult =
 	| ResponseEnvelope<unknown, RespondOptions>
 	| Response;
 
+// A class, since a spread leaves out its getters, in the type too.
+declare class LazyContext {
+	/**
+	 * The app's initial context, typed by `DefaultContext`. It's a promise when the
+	 * `context` function is async. When no route matches, it's created only if
+	 * middleware reads it, which destructuring does.
+	 */
+	get context(): MaybePromise<Readonly<DefaultContext>>;
+}
+
 /** What app middleware receives. */
-export type AppMiddlewareRequest = {
+export type AppMiddlewareRequest = LazyContext & {
 	/** The request as it was sent. */
 	request: HttpRequest;
 	/** The matched route's definition, or `undefined` when none matches. */
@@ -146,9 +157,35 @@ const fromAppResponse = (returned: AppResponse): Sent => {
 	return { status, headers, cookies, body };
 };
 
+// A class, since V8 is slow to create an object literal with a getter.
+class MiddlewareRequest implements AppMiddlewareRequest {
+	readonly respond = respond;
+	readonly request: AppMiddlewareRequest["request"];
+	readonly route: AppMiddlewareRequest["route"];
+	readonly next: AppMiddlewareRequest["next"];
+	readonly #getContext: () => AppMiddlewareRequest["context"];
+
+	constructor(
+		request: AppMiddlewareRequest["request"],
+		route: AppMiddlewareRequest["route"],
+		getContext: () => AppMiddlewareRequest["context"],
+		next: AppMiddlewareRequest["next"],
+	) {
+		this.request = request;
+		this.route = route;
+		this.#getContext = getContext;
+		this.next = next;
+	}
+
+	get context() {
+		return this.#getContext();
+	}
+}
+
 export const runAppMiddleware = (
 	middleware: readonly AppMiddleware[],
-	{ request, route }: Omit<AppMiddlewareRequest, "next" | "respond">,
+	{ request, route }: Pick<AppMiddlewareRequest, "request" | "route">,
+	getContext: () => AppMiddlewareRequest["context"],
 	sse: SseOptions | undefined,
 	handle: () => MaybePromise<RouteResult | Response>,
 	fail: (error: unknown) => Reply,
@@ -195,7 +232,7 @@ export const runAppMiddleware = (
 			return isThenable(reply) ? reply.then(receive) : receive(reply);
 		};
 		return attempt(
-			() => callback({ request, route, respond, next }),
+			() => callback(new MiddlewareRequest(request, route, getContext, next)),
 			(returned) => {
 				if (received && returned === response) return received;
 				if (returned instanceof Response) return { sent: returned };

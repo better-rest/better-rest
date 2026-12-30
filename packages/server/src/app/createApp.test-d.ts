@@ -39,11 +39,20 @@ describe("createApp", () => {
 		});
 	});
 
+	it("leaves the lazy context out of a copy of what app middleware receives", () => {
+		const inner = defineAppMiddleware(({ next }) => next());
+		defineAppMiddleware((request) =>
+			inner({ ...request, context: request.context }),
+		);
+		// @ts-expect-error A spread doesn't copy `context`.
+		defineAppMiddleware((request) => inner({ ...request }));
+	});
+
 	it("keeps app and route middleware apart", () => {
 		// @ts-expect-error App middleware's `next()` returns another response.
 		route.get("/").use(defineAppMiddleware(({ next }) => next()));
 		const forRoutes = route.defineMiddleware(({ next }) => next());
-		// @ts-expect-error Route middleware receives `context`, which apps don't have.
+		// @ts-expect-error Route middleware receives another `context` and `next()`.
 		createApp(routes, { middleware: [forRoutes] });
 		// @ts-expect-error The response has a body.
 		defineAppMiddleware(async ({ next }) => {

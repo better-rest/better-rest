@@ -266,6 +266,45 @@ describe.each(runtimes)("$name app middleware", ({ serve }) => {
 		]);
 	});
 
+	it("shares the route's context, which isn't created when nothing reads it", async () => {
+		const create = vi.fn(async () => ({ user: "Ada" }));
+		const seen: unknown[] = [];
+		const readContext = defineAppMiddleware(async (request) => {
+			const response = await request.next();
+			if (request.route) seen.push(await request.context);
+			return response;
+		});
+		await serve(
+			routes,
+			{ context: create as never, middleware: [readContext] },
+			async (url) => {
+				await fetch(`${url}/missing`);
+				expect(create).not.toHaveBeenCalled();
+				await fetch(`${url}/no-context`);
+				expect(create).toHaveBeenCalledTimes(1);
+				expect(seen).toEqual([{ user: "Ada" }]);
+			},
+		);
+	});
+
+	it("handles a context that fails when middleware never awaits it", async () => {
+		const takesContext = defineAppMiddleware((request) => {
+			void request.context;
+			return request.next();
+		});
+		const failing = async () => {
+			throw new RateLimited();
+		};
+		await serve(
+			routes,
+			{ context: failing as never, middleware: [takesContext] },
+			async (url) => {
+				// An unhandled rejection would fail the test run.
+				expect((await fetch(`${url}/missing`)).status).toBe(404);
+			},
+		);
+	});
+
 	it("sends no body when it changes the status to one without", async () => {
 		const empty = defineAppMiddleware(async ({ next }) => ({
 			...(await next()),

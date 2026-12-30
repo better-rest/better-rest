@@ -31,9 +31,8 @@ every runtime, so it also works with `createApp` from `@better-rest/server/node`
 CORS, CSRF protection and a body limit are
 [included](/docs/server/included-middleware).
 
-Code that needs the route's input, context or typed errors belongs to the route
-instead, as a [guard or middleware](/docs/middleware-and-context). App
-middleware can't pass values to routes.
+Code that needs the route's input, its typed errors or what a guard adds belongs to
+the route instead, as a [guard or middleware](/docs/middleware-and-context).
 
 ## Arguments
 
@@ -43,6 +42,12 @@ type AppMiddlewareRequest = {
 	request: HttpRequest;
 	/** The matched route's definition, or `undefined` when none matches. */
 	route: ResolvedRoute | undefined;
+	/**
+	 * The app's initial context, typed by `DefaultContext`. It's a promise when the
+	 * `context` function is async. When no route matches, it's created only if
+	 * middleware reads it, which destructuring does.
+	 */
+	context: DefaultContext | Promise<DefaultContext>;
 	/** Builds a response with a status, headers or cookies. */
 	respond: Respond;
 	/**
@@ -55,6 +60,31 @@ type AppMiddlewareRequest = {
 
 The [`request`](/docs/middleware-and-context#request) is the one that guards and
 handlers receive. The route can still read a body that middleware read.
+
+A value that both routes and app middleware need, such as a request ID, comes from
+the app's [`context`](/docs/middleware-and-context#context) function:
+
+```ts server.ts
+declare module "@better-rest/server" {
+	interface DefaultContext {
+		requestId?: string;
+	}
+}
+
+const sendRequestId = defineAppMiddleware(async ({ context, next }) => {
+	const response = await next();
+	const { requestId } = await context;
+	return {
+		...response,
+		headers: { ...response.headers, "x-request-id": requestId },
+	};
+});
+
+export default createApp(router, {
+	middleware: [sendRequestId],
+	context: () => ({ requestId: crypto.randomUUID() }),
+});
+```
 
 ## The Response
 

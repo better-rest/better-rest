@@ -26,11 +26,6 @@ import type {
 	Merge,
 } from "@better-rest/core/utils";
 
-type InferredSchema<TInput, TOutput = TInput> = StandardSchemaV1<
-	TInput,
-	TOutput
->;
-
 type SseData<T> = T extends SseServerEvent<infer TData> ? TData : T;
 
 type ImplicitContentType<TResponse> = TResponse extends {
@@ -51,31 +46,27 @@ type IsSseEnvelope<TResponse> = TResponse extends {
 			: false
 		: false;
 
-type SseBodies<TResponse> = TResponse extends { body: infer TBody }
-	? IsSseEnvelope<TResponse> extends true
+type Bodies<TResponse, TIsSse extends boolean> = TResponse extends {
+	body: infer TBody;
+}
+	? IsSseEnvelope<TResponse> extends TIsSse
 		? TBody
 		: never
 	: never;
 
-type PlainBodies<TResponse> = TResponse extends { body: infer TBody }
-	? IsSseEnvelope<TResponse> extends true
-		? never
-		: TBody
-	: never;
-
 type ImplicitStreamSchema<TBody> =
 	TBody extends AsyncIterable<infer TItem>
-		? InferredSchema<TItem, SseData<TItem>>
+		? StandardSchemaV1<TItem, SseData<TItem>>
 		: never;
 
-type ImplicitResponseContent<TResponse> = ([PlainBodies<TResponse>] extends [
+type ImplicitResponseContent<TResponse> = ([Bodies<TResponse, false>] extends [
 	never,
 ]
 	? unknown
-	: { body: InferredSchema<PlainBodies<TResponse>> }) &
-	([SseBodies<TResponse>] extends [never]
+	: { body: StandardSchemaV1<Bodies<TResponse, false>> }) &
+	([Bodies<TResponse, true>] extends [never]
 		? unknown
-		: { sse: ImplicitStreamSchema<SseBodies<TResponse>> });
+		: { sse: ImplicitStreamSchema<Bodies<TResponse, true>> });
 
 type ImplicitHeaderNames<TResponse> = TResponse extends {
 	headers: infer THeaders;
@@ -103,7 +94,7 @@ type ImplicitResponseDefinition<TResponse> =
 	ImplicitResponseContent<TResponse> &
 		([ImplicitHeaderNames<TResponse>] extends [never]
 			? unknown
-			: { headers: InferredSchema<ImplicitResponseHeaders<TResponse>> });
+			: { headers: StandardSchemaV1<ImplicitResponseHeaders<TResponse>> });
 
 type ResponseStatuses<TResponse> = TResponse extends {
 	status: infer TStatus extends number;

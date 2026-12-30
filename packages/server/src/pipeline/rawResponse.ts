@@ -2,7 +2,7 @@ import { addHeaders } from "./response.ts";
 import { respond } from "./respond.ts";
 
 type RawEnvelope = {
-	body: Response;
+	body: ConstructorParameters<typeof Response>[0];
 	status?: number;
 	headers?: Record<string, unknown>;
 	cookies?: readonly string[];
@@ -31,5 +31,5 @@ export const fromRawEnvelope = ({
 }: RawEnvelope): Response => {
 	const result = new Headers();
 	addHeaders({ headers, cookies }, (name, value) => result.append(name, value));
-	return new Response(body.body, { status, headers: result });
+	return new Response(body, { status, headers: result });
 };

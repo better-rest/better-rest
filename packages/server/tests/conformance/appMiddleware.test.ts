@@ -305,6 +305,44 @@ describe.each(runtimes)("$name app middleware", ({ serve }) => {
 		);
 	});
 
+	it("reads and changes the body that's sent, after validation", async () => {
+		const append = defineAppMiddleware(async ({ next }) => {
+			const response = await next();
+			const text = await new Response(response.body).text();
+			return { ...response, body: `${text}!` };
+		});
+		const tree = {
+			json: route
+				.get("/json")
+				.response(type((value: { id: string }) => ({ id: value.id })))
+				.handler(() => ({ id: "a", secret: "b" })),
+			events: routes.events,
+			raw: route
+				.get("/raw")
+				.handler(
+					() => new Response("raw", { headers: { "content-length": "3" } }),
+				),
+		};
+		await serve(tree, { middleware: [append] }, async (url) => {
+			const read = async (path: string) =>
+				(await fetch(`${url}/${path}`)).text();
+			expect(await read("json")).toBe('{"id":"a"}!');
+			expect(await read("events")).toBe("data: 1\n\ndata: 2\n\n!");
+			expect(await read("raw")).toBe("raw!");
+		});
+	});
+
+	it("answers with an error for a stream that it read and returned", async () => {
+		const readsStream = defineAppMiddleware(async ({ next }) => {
+			const response = await next();
+			await new Response(response.body).text();
+			return response;
+		});
+		await serve(routes, { middleware: [readsStream] }, async (url) => {
+			expect((await fetch(`${url}/events`)).status).toBe(500);
+		});
+	});
+
 	it("sends no body when it changes the status to one without", async () => {
 		const empty = defineAppMiddleware(async ({ next }) => ({
 			...(await next()),

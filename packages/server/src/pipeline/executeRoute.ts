@@ -171,7 +171,7 @@ const normalizeHandlerResult = (
 	const body = envelope ? envelope.body : handlerResult;
 	// After middleware, a `Response` body is sent with the envelope's other fields.
 	if (body instanceof Response) {
-		return fromRawEnvelope({ ...envelope, body });
+		return fromRawEnvelope({ ...envelope, body: body.body });
 	}
 	const { defaultStatus } = implementation;
 	if (defaultStatus === undefined) {

@@ -1,4 +1,5 @@
 import type { ResolvedRoute, RouteError } from "@better-rest/core";
+import { isAsyncIterable } from "@better-rest/core/body";
 import { isThenable, type MaybePromise } from "@better-rest/core/utils";
 import type { DefaultContext } from "../builder/context.ts";
 import type { HttpRequest } from "../builder/httpRequest.ts";
@@ -19,10 +20,12 @@ import {
 	encodeResult,
 	eventStreamType,
 	hasNoBody,
+	toBodyInit,
+	toResponse,
 	type EncodedResult,
 	type Sent,
 } from "../pipeline/response.ts";
-import type { SseOptions } from "../pipeline/sse.ts";
+import { frameSseStream, type SseOptions } from "../pipeline/sse.ts";
 
 /**
  * The response `next()` returns in app middleware.
@@ -35,8 +38,18 @@ export type AppResponse = {
 	readonly headers: Readonly<Record<string, string | undefined>>;
 	/** `Set-Cookie` header values. */
 	readonly cookies: readonly string[];
-	/** The encoded body. Return it as it is, or send another with `respond()`. */
-	readonly body: unknown;
+	/**
+	 * The body as it's sent, such as a string of JSON. Return a copy with another
+	 * to change it, which isn't validated. A stream can be read only once.
+	 */
+	readonly body:
+		| string
+		| ArrayBuffer
+		| Uint8Array<ArrayBuffer>
+		| Blob
+		| URLSearchParams
+		| ReadableStream<Uint8Array<ArrayBuffer>>
+		| undefined;
 	/** The error that the response was made from. It's never sent. */
 	readonly error?: RouteError | undefined;
 };
@@ -120,41 +133,115 @@ const splitHeaders = ({
 	return { headers: byName, cookies: allCookies };
 };
 
-type BodyValue = EncodedResult["body"] | Response;
-
 // What's sent, and the error it was made from.
 type Reply = { sent: Sent; error?: RouteError | undefined };
 
-const toAppResponse = ({ sent, error }: Reply): AppResponse => {
+// `stream` is set once middleware uses a body that's streamed.
+type Received = {
+	reply: Reply;
+	response: AppResponse;
+	stream?: ReadableStream<Uint8Array<ArrayBuffer>> | null;
+};
+
+// Opens the stream only when middleware uses it, since runtimes send the original
+// body faster.
+const receiveStream = (
+	reply: Reply,
+	response: Omit<AppResponse, "body">,
+	open: () => unknown,
+): Received => {
+	const received: Received = {
+		reply,
+		response: {
+			...response,
+			get body() {
+				received.stream ??= open() as ReadableStream<
+					Uint8Array<ArrayBuffer>
+				> | null;
+				return received.stream ?? undefined;
+			},
+		},
+	};
+	return received;
+};
+
+const receive = (reply: Reply): Received => {
+	const { sent, error } = reply;
 	if (sent instanceof Response) {
 		const { status, headers, cookies } = toRawEnvelope(sent) as AppResponse;
-		return { status, headers, cookies, body: sent, error };
+		const response = { status, headers, cookies, error };
+		return receiveStream(reply, response, () => sent.body);
 	}
 	const { status, body } = sent;
 	const { headers, cookies } = splitHeaders(sent);
-	if (body) {
-		headers["content-type"] =
-			"stream" in body ? eventStreamType : body.contentType;
+	const response = { status, headers, cookies, error };
+	if (!body) return { reply, response: { ...response, body: undefined } };
+	if ("stream" in body) {
+		headers["content-type"] = eventStreamType;
+		headers["cache-control"] ??= "no-cache";
+		return receiveStream(reply, response, () =>
+			toBodyInit(frameSseStream(body.stream, body.sse)),
+		);
 	}
-	return { status, headers, cookies, body, error };
+	const { data, contentType } = body;
+	// Only a `Response` has the boundary of a form.
+	if (data instanceof FormData) {
+		return receive({ sent: toResponse(sent), error });
+	}
+	headers["content-type"] = contentType;
+	if (isAsyncIterable(data)) {
+		return receiveStream(reply, response, () => toBodyInit(data));
+	}
+	const bytes = ArrayBuffer.isView(data)
+		? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+		: data;
+	return {
+		reply,
+		response: { ...response, body: bytes as AppResponse["body"] },
+	};
 };
 
-const fromAppResponse = (returned: AppResponse): Sent => {
-	const { status } = returned;
+// `new Response()` throws for a stream that was read, which has nothing to send.
+const assertUnread = (body: unknown) =>
+	body instanceof ReadableStream && new Response(body);
+
+const fromAppResponse = (
+	returned: AppResponse,
+	received: Received | undefined,
+): Sent => {
+	const { status, body } = returned;
 	const { headers, cookies } = splitHeaders(returned);
 	if (hasNoBody(status)) {
 		delete headers["content-type"];
 		return { status, headers, cookies };
 	}
-	let body = returned.body as BodyValue;
-	if (body instanceof Response) {
-		return fromRawEnvelope({ status, headers, cookies, body });
+	const sent =
+		received && body === received.response.body
+			? received.reply.sent
+			: undefined;
+	if (sent instanceof Response) {
+		return fromRawEnvelope({ status, headers, cookies, body: sent.body });
 	}
-	if (body && "data" in body) {
-		const contentType = headers["content-type"] ?? body.contentType;
-		body = { data: body.data, contentType };
+	assertUnread(body);
+	if (sent) {
+		let original = sent.body;
+		if (original && "data" in original) {
+			const contentType = headers["content-type"] ?? original.contentType;
+			original = { data: original.data, contentType };
+		}
+		return { status, headers, cookies, body: original };
 	}
-	return { status, headers, cookies, body };
+	// It's the length of the earlier body, unless middleware changed it too.
+	const length = received?.response.headers["content-length"];
+	if (headers["content-length"] === length) delete headers["content-length"];
+	if (body === undefined) {
+		delete headers["content-type"];
+		return { status, headers, cookies };
+	}
+	const contentType = headers["content-type"];
+	// Fetch knows the type of a string, and leaves out one that it can't know.
+	if (!contentType) return fromRawEnvelope({ status, headers, cookies, body });
+	return { status, headers, cookies, body: { data: body, contentType } };
 };
 
 // A class, since V8 is slow to create an object literal with a getter.
@@ -211,30 +298,32 @@ export const runAppMiddleware = (
 			return attempt(handle, (result) => ({ sent: encodeResult(result) }));
 		}
 		let called = false;
-		let received: Reply | undefined;
-		let response: AppResponse | undefined;
+		let received: Received | undefined;
 		// Only middleware that calls `next()` needs the response in this form.
-		const receive = (reply: Reply) => {
+		const toAppResponse = (reply: Reply) => {
 			try {
-				response = toAppResponse(reply);
-				received = reply;
+				received = receive(reply);
 			} catch (error) {
-				received = fail(error);
-				response = toAppResponse(received);
+				received = receive(fail(error));
 			}
-			return response;
+			return received.response;
 		};
 		const next = () => {
 			// The route can read the request's body only once.
 			if (called) throw new Error("App middleware can call next() only once.");
 			called = true;
 			const reply = run(index + 1);
-			return isThenable(reply) ? reply.then(receive) : receive(reply);
+			return isThenable(reply)
+				? reply.then(toAppResponse)
+				: toAppResponse(reply);
 		};
 		return attempt(
 			() => callback(new MiddlewareRequest(request, route, getContext, next)),
 			(returned) => {
-				if (received && returned === response) return received;
+				if (received && returned === received.response) {
+					assertUnread(received.stream);
+					return received.reply;
+				}
 				if (returned instanceof Response) return { sent: returned };
 				if (isResponseEnvelope(returned)) {
 					const { status = 200 } = returned;
@@ -242,7 +331,10 @@ export const runAppMiddleware = (
 					const result = toImplicitResult(status, returned, body, sse);
 					return { sent: encodeResult(result) };
 				}
-				return { sent: fromAppResponse(returned), error: returned.error };
+				return {
+					sent: fromAppResponse(returned, received),
+					error: returned.error,
+				};
 			},
 		);
 	};

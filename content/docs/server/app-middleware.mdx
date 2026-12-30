@@ -97,8 +97,18 @@ type AppResponse = {
 	headers: Record<string, string | undefined>;
 	/** `Set-Cookie` header values. */
 	cookies: string[];
-	/** The encoded body. Return it as it is, or send another with `respond()`. */
-	body: unknown;
+	/**
+	 * The body as it's sent, such as a string of JSON. Return a copy with another
+	 * to change it, which isn't validated. A stream can be read only once.
+	 */
+	body:
+		| string
+		| ArrayBuffer
+		| Uint8Array
+		| Blob
+		| URLSearchParams
+		| ReadableStream<Uint8Array>
+		| undefined;
 	/** The error that the response was made from. It's never sent. */
 	error?: RouteError;
 };
@@ -120,8 +130,9 @@ const securityHeaders = defineAppMiddleware(async ({ next }) => {
 - To send a response of your own, return `respond()` or a Fetch `Response`. Without
   calling `next()`, the route doesn't run. Answering while it runs, such as after a
   timeout, doesn't stop it.
-- Code that reads or changes a route's body, such as a cache, belongs to the route,
-  in [`.use()`](/docs/middleware-and-context#change-the-response).
+- To read any `body`, such as to compress it, use `new Response(response.body)`. To
+  work with the typed value before it's validated, use a route's
+  [`.use()`](/docs/middleware-and-context#change-the-response).
 - `next()` returns before a streamed body is sent.
 
 It doesn't run for [local calls](/docs/client/local-calls) and

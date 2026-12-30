@@ -77,8 +77,8 @@ const fetchRuntime: Runtime<Request, undefined, Response> = {
 	bodyChunks: (request) => request.body,
 	bodyUsed: (request) => request.bodyUsed,
 	toHttpRequest: (request) => request,
-	write: (result) => toResponse(result),
-	writeUnencoded: (result) => toUnencodedResponse(result),
+	write: toResponse,
+	writeUnencoded: toUnencodedResponse,
 };
 
 /**

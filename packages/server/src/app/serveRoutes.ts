@@ -32,6 +32,7 @@ import {
 	createRouteMatcher,
 	flattenRouteImplementations,
 	resolveImplementationPath,
+	type MatchedRoute,
 	type RuntimeImplementation,
 	type Router,
 } from "../routing/match.ts";
@@ -97,10 +98,7 @@ export type ServedRoute<TRequest> = {
 	readInput: InputReader<TRequest>;
 };
 
-export type RouteMatch<TRequest> = {
-	route: ServedRoute<TRequest>;
-	params: Record<string, string> | undefined;
-};
+type RouteMatch<TRequest> = MatchedRoute<ServedRoute<TRequest>>;
 
 // Passes an error's response to `send`. An error that can't be sent, such as with
 // a bigint in its data or a header the runtime rejects, is a server bug.

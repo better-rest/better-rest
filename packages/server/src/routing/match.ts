@@ -208,7 +208,7 @@ const decodePathSegment = (segment: string) => {
 	}
 };
 
-type MatchedRoute<TRoute> = {
+export type MatchedRoute<TRoute> = {
 	route: TRoute;
 	params: Record<string, string> | undefined;
 };

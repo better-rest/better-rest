@@ -13,6 +13,7 @@ import {
 	isObject,
 	resolveReference,
 	withStandardJsonSchema,
+	type JsonSchema,
 	type SchemaConverter,
 	type StandardSchemaV1,
 } from "@better-rest/core/standard-schema";
@@ -31,9 +32,6 @@ import type {
 	Router,
 	RouterContext,
 } from "../routing/match.ts";
-
-/** A JSON Schema object. */
-export type JsonSchema = Record<string, unknown>;
 
 /** A JSON value. */
 export type JsonValue =

@@ -1,7 +1,8 @@
 import type { IncomingBody } from "@better-rest/core/body";
-import type { IncomingHttpHeaders, IncomingMessage } from "node:http";
+import type { IncomingMessage } from "node:http";
 import type { TLSSocket } from "node:tls";
 import type { HttpRequestHead } from "../builder/httpRequest.ts";
+import { joinHeader, PlainHeaders } from "../pipeline/plainHeaders.ts";
 import {
 	bodyAlreadyRead,
 	type RequestReader,
@@ -98,38 +99,6 @@ class NodeBody implements IncomingBody {
 const wasRead = (request: IncomingMessage) =>
 	request.readableDidRead || request.readableEnded;
 
-// Node joins repeated headers itself, except `set-cookie`, which is an array.
-const joinHeader = (value: string | string[]) =>
-	typeof value === "string" ? value : value.join(", ");
-
-class NodeHeaders {
-	#values: IncomingHttpHeaders;
-
-	constructor(values: IncomingHttpHeaders) {
-		this.#values = values;
-	}
-
-	get(name: string): string | null {
-		const key = name.toLowerCase();
-		const value = Object.hasOwn(this.#values, key)
-			? this.#values[key]
-			: undefined;
-		return value === undefined ? null : joinHeader(value);
-	}
-
-	has(name: string): boolean {
-		return this.get(name) !== null;
-	}
-
-	*[Symbol.iterator](): IterableIterator<[string, string]> {
-		for (const name in this.#values) {
-			const value = this.#values[name];
-			// A framework can remove a header by setting it to `undefined`.
-			if (value !== undefined) yield [name, joinHeader(value)];
-		}
-	}
-}
-
 // Each part is read only when it's used.
 class NodeHttpRequest implements HttpRequestHead {
 	#request: IncomingMessage;
@@ -150,8 +119,8 @@ class NodeHttpRequest implements HttpRequestHead {
 		return `${protocol}://${headers.host ?? "localhost"}${target}`;
 	}
 
-	get headers(): NodeHeaders {
-		return new NodeHeaders(this.#request.headers);
+	get headers(): PlainHeaders {
+		return new PlainHeaders(this.#request.headers);
 	}
 }
 

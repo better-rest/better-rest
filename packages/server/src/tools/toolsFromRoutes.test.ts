@@ -378,6 +378,18 @@ describe("createToolsFromRoutes", () => {
 		});
 	});
 
+	it("keeps the headers that a model writes out of the request, which guards trust", async () => {
+		const [tool] = createToolsFromRoutes({
+			get: route
+				.get("/")
+				.handler(({ request }) => request.headers.get("x-user")),
+		});
+		const request = { headers: new Headers({ "x-user": "Ada" }) };
+		expect(
+			await tool!.call({ headers: { "x-user": "Eve" } }, { request }),
+		).toMatchObject({ structuredContent: "Ada" });
+	});
+
 	it("throws when two routes have the same tool name", () => {
 		const handler = route.get("/").handler(() => "ok");
 		expect(() =>

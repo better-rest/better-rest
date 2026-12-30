@@ -18,7 +18,7 @@ import {
 } from "@better-rest/core/standard-schema";
 import type { EmptyObject } from "@better-rest/core/utils";
 import { toToolResult } from "./toolResult.ts";
-import { call, type RequestOption } from "../pipeline/call.ts";
+import { callRoute, type RequestOption } from "../pipeline/call.ts";
 import {
 	asRouteError,
 	InternalServerError,
@@ -325,7 +325,7 @@ const createCall =
 		options: ToolCallOptions<object> = {},
 	) => {
 		try {
-			const result = await call(route, {
+			const result = await callRoute(route, {
 				params,
 				query,
 				headers: {
@@ -335,7 +335,7 @@ const createCall =
 				body,
 				context: options.context,
 				request: options.request,
-			} as never);
+			});
 			return await toToolResult(result, name);
 		} catch (error) {
 			// As over HTTP, the model doesn't receive what isn't a `RouteError`.

@@ -706,8 +706,8 @@ export async function loadPost(id: string) {
 ### Local Calls
 
 `call()` runs one route with its validation and middleware, without HTTP, such
-as in server code that uses what the browser calls over the API. Pass the headers
-that guards read as `request: { headers }`. Here a server component calls it.
+as in server code that uses what the browser calls over the API. Guards read the
+`headers` you pass, as over HTTP. Here a server component calls it.
 
 [Local Calls](https://better-rest.dev/docs/client/local-calls)
 

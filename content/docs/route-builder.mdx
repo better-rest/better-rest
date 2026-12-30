@@ -55,6 +55,9 @@ const update = route
 ```
 
 - Params, query and headers arrive as strings, so their schemas coerce.
+- `authorization` doesn't need a schema. Set it on the
+  [client](/docs/client/fetch-client#client-options), and read it from the `request`
+  in a [guard](/docs/middleware-and-context#guards).
 - Each `.params()` key needs a matching `:name` segment, and can't be
   optional.
 - `GET` routes have no `.body()`.
@@ -228,7 +231,6 @@ Routes built on the same base don't affect each other:
 const tenant = route
 	.prefix("/tenants/:tenant")
 	.params(z.object({ tenant: z.string() }))
-	.headers(z.object({ authorization: z.string() }))
 	.error("UNAUTHORIZED", { status: 401 });
 
 const list = tenant.get("/posts").handler(() => listPosts()); // GET /tenants/:tenant/posts

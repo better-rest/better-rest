@@ -140,6 +140,14 @@ describe("call", () => {
 		expect((await call(implementation, { request: { headers } })).body).toEqual(
 			{ user: "Ada", method: "POST", path: "/me" },
 		);
+		expect(
+			(
+				await call(implementation, {
+					request,
+					headers: { authorization: "Eve" },
+				})
+			).body,
+		).toEqual({ user: "Eve", method: "GET", path: "/served" });
 		expect((await call(implementation)).body).toEqual({
 			user: null,
 			method: "POST",

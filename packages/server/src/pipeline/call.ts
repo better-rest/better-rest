@@ -18,6 +18,7 @@ import {
 	validateRequestSegments,
 	type RequestSegments,
 } from "./validation.ts";
+import { PlainHeaders } from "./plainHeaders.ts";
 import { ServedRequest } from "./servedRequest.ts";
 import { toSseEvent } from "./sse.ts";
 
@@ -38,7 +39,8 @@ export type RequestOption = {
 	/**
 	 * The `request` that middleware and the handler receive, such as to pass on
 	 * the headers of the one being served. It isn't read as input, and has no body.
-	 * What it leaves out defaults to the route's method and path, without headers.
+	 * What it leaves out defaults to the route's method and path. `call()` sets its
+	 * own `headers` over these.
 	 */
 	request?: Partial<Pick<HttpRequest, "method" | "url" | "headers">>;
 };
@@ -86,7 +88,11 @@ const noBody = {
 	bodyUsed: () => false,
 };
 
-const callRoute = async (
+type AnyCallInput = RequestSegments & { context?: object } & RequestOption;
+
+// Agent tools use it instead of `call()`, so the headers that a model writes don't
+// reach the request, whose headers guards trust.
+export const callRoute = async (
 	route: ImplementedRoute,
 	input: object | undefined,
 ) => {
@@ -94,7 +100,7 @@ const callRoute = async (
 	const { requestSchemas, formArrayKeys, route: definition } = implementation;
 	const defined = definition.request;
 	const { context, params, body, query, headers, request } = (input ??
-		{}) as RequestSegments & { context?: object } & RequestOption;
+		{}) as AnyCallInput;
 	const result = await executeRoute(
 		implementation,
 		new ServedRequest(undefined, noBody, {
@@ -126,6 +132,24 @@ const callRoute = async (
 	return response;
 };
 
+// As over HTTP, guards read the headers of the call from the request.
+const callWithHeaders = async (
+	route: ImplementedRoute,
+	input: object | undefined,
+) => {
+	const { headers, request } = (input ?? {}) as AnyCallInput;
+	if (!headers) return callRoute(route, input);
+	const merged = Object.fromEntries(request?.headers ?? []);
+	for (const [name, value] of Object.entries(headers)) {
+		if (value !== undefined) merged[name.toLowerCase()] = String(value);
+	}
+	const { method, url } = request ?? {};
+	return callRoute(route, {
+		...input,
+		request: { method, url, headers: new PlainHeaders(merged) },
+	});
+};
+
 /**
  * Runs one route in the same process, without HTTP.
  *
@@ -139,5 +163,5 @@ export function call<TRoute extends ImplementedRoute>(
 	route: TRoute,
 	...[input]: CallArgs<TRoute>
 ): CallResult<TRoute> {
-	return callRoute(route, input) as CallResult<TRoute>;
+	return callWithHeaders(route, input) as CallResult<TRoute>;
 }

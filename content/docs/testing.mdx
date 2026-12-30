@@ -37,7 +37,7 @@ the headers that a guard reads:
 const { body } = await call(router.posts.create, {
 	body: { title: "Hello", body: "First post" },
 	context: { db: testDb },
-	request: { headers: new Headers({ authorization: "Bearer test-token" }) },
+	headers: { authorization: "Bearer test-token" },
 });
 ```
 

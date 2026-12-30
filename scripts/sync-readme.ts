@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import path from "node:path";
 import process from "node:process";
 import {
 	contentsHeading,
@@ -12,7 +11,6 @@ import {
 // its headings. Package READMEs are copies of it, and the docs cheatsheet page
 // is the same content with frontmatter, site-relative docs links, and no table
 // of contents, since the docs site renders its own.
-
 const cheatsheetPath = "content/docs/cheatsheet.mdx";
 
 const frontmatter = `---
@@ -22,9 +20,6 @@ sidebar:
   icon: scroll-text
 ---
 `;
-
-const formatPath = (root: string, filePath: string) =>
-	path.relative(root, filePath).replaceAll(path.sep, "/");
 
 const removeContents = (markdown: string) =>
 	markdown.replace(
@@ -61,53 +56,27 @@ const toCheatsheet = (readme: string) => {
 	return `${frontmatter}\n${body}`;
 };
 
-const getTargets = (root: string, readme: string) => {
-	const packagesDir = path.join(root, "packages");
-	const packageReadmes = fs
-		.readdirSync(packagesDir)
-		.map((name) => path.join(packagesDir, name))
-		.filter((packageDir) =>
-			fs.existsSync(path.join(packageDir, "package.json")),
-		)
-		.map((packageDir) => [path.join(packageDir, "README.md"), readme] as const);
+const readme = withContents(fs.readFileSync("README.md", "utf8"));
+const outdated = [
+	["README.md", readme],
+	...fs
+		.globSync("packages/*/package.json")
+		.map((file) => [file.replace("package.json", "README.md"), readme]),
+	[cheatsheetPath, toCheatsheet(readme)],
+].filter(
+	([file, content]) =>
+		!fs.existsSync(file) || fs.readFileSync(file, "utf8") !== content,
+);
 
-	return [
-		[path.join(root, "README.md"), readme] as const,
-		...packageReadmes,
-		[path.join(root, cheatsheetPath), toCheatsheet(readme)] as const,
-	];
-};
-
-const run = () => {
-	const root = process.cwd();
-	const check = process.argv.includes("--check");
-	const readme = withContents(
-		fs.readFileSync(path.join(root, "README.md"), "utf8"),
-	);
-	const outdated = getTargets(root, readme).filter(
-		([filePath, content]) =>
-			!fs.existsSync(filePath) || fs.readFileSync(filePath, "utf8") !== content,
-	);
-
-	if (check) {
-		if (outdated.length > 0) {
-			console.error("README sync check failed. Run `pnpm run readme:sync`:\n");
-			console.error(
-				outdated
-					.map(([filePath]) => `- ${formatPath(root, filePath)}`)
-					.join("\n"),
-			);
-			process.exitCode = 1;
-		} else {
-			console.log("README sync check passed.");
-		}
-		return;
+if (!process.argv.includes("--check")) {
+	for (const [file, content] of outdated) {
+		fs.writeFileSync(file, content);
+		console.log(`Updated ${file}`);
 	}
-
-	for (const [filePath, content] of outdated) {
-		fs.writeFileSync(filePath, content);
-		console.log(`Updated ${formatPath(root, filePath)}`);
-	}
-};
-
-run();
+} else if (outdated.length > 0) {
+	console.error("README sync check failed. Run `pnpm run readme:sync`:\n");
+	console.error(outdated.map(([file]) => `- ${file}`).join("\n"));
+	process.exitCode = 1;
+} else {
+	console.log("README sync check passed.");
+}

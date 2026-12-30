@@ -4,7 +4,6 @@ export type {
 	StandardTypedV1,
 } from "./standardSchema.ts";
 export { isUncheckedSchema } from "./type.ts";
-export { validateStandardSchema } from "./standardSchemaValidator.ts";
 export {
 	copySchema,
 	isObject,

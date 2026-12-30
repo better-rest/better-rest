@@ -296,11 +296,9 @@ export type IsStatusOutside<
 export type ErrorStatusCheck<TOptions> = TOptions extends {
 	status: infer TStatus extends number;
 }
-	? number extends TStatus
-		? unknown
-		: `${TStatus}` extends `${4 | 5}${Digit}${Digit}`
-			? unknown
-			: { "~error": "Error statuses are from 400 to 599." }
+	? true extends IsStatusOutside<TStatus, 4 | 5>
+		? { "~error": "Error statuses are from 400 to 599." }
+		: unknown
 	: unknown;
 
 export type WithError<

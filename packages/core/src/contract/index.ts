@@ -13,6 +13,7 @@ export type {
 	BuilderFor,
 	BuilderKind,
 	BuilderState,
+	DefaultMethod,
 	DefinitionFor,
 	DefinitionWithMethod,
 	NextState,

@@ -3,9 +3,9 @@ import {
 	type BuilderFor,
 	type BuilderKind,
 	type BuilderState,
+	type DefaultMethod,
 	type DefinitionFor,
 	type DefinitionWithMethod,
-	type HttpMethod,
 	type NextState,
 	type AvailableCheck,
 	type RootBuilderState,
@@ -32,10 +32,9 @@ import type {
 	ServerRouteBuilderState,
 	ValidHandlerResult,
 } from "./routeBuilder.types.ts";
-// The root defaults to POST.
 type HandlerRoute<TState extends BuilderState> = DefinitionWithMethod<
 	TState,
-	TState["method"] extends HttpMethod ? TState["method"] : "POST"
+	DefaultMethod<TState>
 >;
 
 // The input and errors that this builder's routes have.

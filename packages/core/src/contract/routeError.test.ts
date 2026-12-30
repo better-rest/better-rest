@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { type } from "../standard-schema/type.ts";
 import { InternalServerError, routeError } from "./routeError.ts";
 import { isRouteError, RouteError } from "./routeErrorClass.ts";
@@ -64,16 +65,7 @@ describe("routeError", () => {
 	});
 
 	it("throws an internal error for invalid data", () => {
-		const issues = [{ message: "invalid", path: ["id"] }];
-		const Invalid = routeError("INVALID", {
-			data: {
-				"~standard": {
-					version: 1,
-					vendor: "test",
-					validate: () => ({ issues }),
-				},
-			},
-		});
+		const Invalid = routeError("INVALID", { data: z.email() });
 		expect(() => new Invalid({ data: "value" })).toThrow(InternalServerError);
 	});
 

@@ -1,4 +1,3 @@
-import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import {
 	createApp,
 	type App,
@@ -83,14 +82,6 @@ export const runtimes = bun
 				),
 			},
 		];
-
-export const invalid: StandardSchemaV1<unknown, unknown> = {
-	"~standard": {
-		version: 1,
-		vendor: "test",
-		validate: () => ({ issues: [{ message: "invalid value" }] }),
-	},
-};
 
 export const postJson = (url: string, body: unknown) =>
 	fetch(url, {

@@ -1,5 +1,6 @@
 import { respond, route, sse } from "@better-rest/server";
-import { invalid, runtimes } from "./runtimes.ts";
+import { z } from "zod";
+import { runtimes } from "./runtimes.ts";
 
 const signal = () => {
 	let resolve!: () => void;
@@ -30,7 +31,7 @@ describe.each(runtimes)("$name streaming conformance", ({ serve }) => {
 		const routes = {
 			events: route
 				.get("/invalid-events")
-				.response(sse(invalid))
+				.response(sse(z.email()))
 				.handler(() =>
 					respond(
 						(async function* () {

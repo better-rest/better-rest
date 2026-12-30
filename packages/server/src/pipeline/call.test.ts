@@ -1,5 +1,5 @@
 import { form, RouteError, routeError, type } from "@better-rest/core";
-import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
+import { z } from "zod";
 import { call } from "./call.ts";
 import { respond } from "./respond.ts";
 import { sseEvent } from "./sse.ts";
@@ -98,18 +98,11 @@ describe("call", () => {
 			data: "1",
 		});
 
-		const rejecting: StandardSchemaV1 = {
-			"~standard": {
-				version: 1,
-				vendor: "test",
-				validate: () => ({ issues: [{ message: "invalid" }] }),
-			},
-		};
 		const invalid = route
 			.post("/")
-			.body(rejecting)
+			.body(z.email())
 			.handler(() => "ok");
-		await expect(call(invalid, { body: {} })).rejects.toMatchObject({
+		await expect(call(invalid, { body: "ada" })).rejects.toMatchObject({
 			code: "BAD_REQUEST",
 			status: 400,
 		});

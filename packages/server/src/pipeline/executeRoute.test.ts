@@ -1,18 +1,11 @@
 import { noBody, routeError, sse, type } from "@better-rest/core";
 import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
+import { z } from "zod";
 import { route } from "../builder/routeBuilder.ts";
 import type { Router } from "../routing/match.ts";
 import { createApp, type CreateAppOptions } from "../app/createApp.ts";
 import { respond } from "./respond.ts";
 import { sseEvent } from "./sse.ts";
-
-const rejected: StandardSchemaV1<unknown, Record<string, string>> = {
-	"~standard": {
-		version: 1,
-		vendor: "test",
-		validate: () => ({ issues: [{ message: "invalid" }] }),
-	},
-};
 
 const send = (
 	implementation: Router,
@@ -74,7 +67,7 @@ describe("route pipeline", () => {
 	it("rejects in a guard without reading the body", async () => {
 		const implementation = route
 			.post("/")
-			.body(rejected)
+			.body(z.string())
 			.error("UNAUTHORIZED", { status: 401 })
 			.guard(({ errors }) => {
 				throw errors.UNAUTHORIZED();
@@ -159,12 +152,12 @@ describe("route pipeline", () => {
 		expect(response.status).toBe(410);
 		expect(await response.json()).toMatchObject({ data: { id: "1" } });
 
-		const Invalid = routeError("INVALID", { status: 410, data: rejected });
+		const Invalid = routeError("INVALID", { status: 410, data: z.email() });
 		const invalid = route
 			.get("/")
 			.error(Invalid)
 			.handler(({ errors }): string => {
-				throw errors.INVALID({ data: 1 });
+				throw errors.INVALID({ data: "ada" });
 			});
 		const failed = await send(invalid);
 		expect(failed.status).toBe(500);
@@ -176,7 +169,7 @@ describe("route pipeline", () => {
 	it("rejects invalid requests without invoking the handler", async () => {
 		const handler = vi.fn(() => "ok");
 		const response = await send(
-			route.post("/").body(rejected).handler(handler),
+			route.post("/").body(z.string()).handler(handler),
 			{
 				method: "POST",
 				headers: { "content-type": "application/json" },
@@ -302,8 +295,8 @@ describe("route pipeline", () => {
 	it("sends a defined headers validation failure as an internal server error", async () => {
 		const implementation = route
 			.get("/")
-			.response(type<string>(), { headers: rejected })
-			.handler(() => respond("ok", { headers: {} }));
+			.response(type<string>(), { headers: z.object({ etag: z.email() }) })
+			.handler(() => respond("ok", { headers: { etag: "1" } }));
 		expect((await send(implementation)).status).toBe(500);
 	});
 

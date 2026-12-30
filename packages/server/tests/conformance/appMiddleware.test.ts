@@ -1,4 +1,3 @@
-import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import {
 	defineAppMiddleware,
 	respond,
@@ -7,7 +6,8 @@ import {
 	sse,
 	type,
 } from "@better-rest/server";
-import { invalid, runtimes } from "./runtimes.ts";
+import { z } from "zod";
+import { runtimes } from "./runtimes.ts";
 
 const RateLimited = routeError("RATE_LIMITED", { status: 429 });
 
@@ -80,11 +80,11 @@ describe.each(runtimes)("$name app middleware", ({ serve }) => {
 		}),
 		badRequest: route
 			.get("/bad-request")
-			.query(invalid as StandardSchemaV1<Record<string, string>>)
+			.query(z.object({ page: z.string() }))
 			.handler(() => "ok"),
 		badResponse: route
 			.get("/bad-response")
-			.response(invalid)
+			.response(z.email())
 			.handler(() => respond("unchecked")),
 		unsendable: route.get("/unsendable").handler(() => 1n as unknown),
 		badHeader: route

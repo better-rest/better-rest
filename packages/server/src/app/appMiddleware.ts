@@ -5,6 +5,7 @@ import type { DefaultContext } from "../builder/context.ts";
 import type { HttpRequest } from "../builder/httpRequest.ts";
 import type { RouteRespond } from "../builder/routeBuilder.types.ts";
 import {
+	isEventStream,
 	toImplicitResult,
 	type RouteResult,
 } from "../pipeline/executeRoute.ts";
@@ -18,14 +19,13 @@ import {
 import {
 	addHeaders,
 	encodeResult,
-	eventStreamType,
 	hasNoBody,
 	toBodyInit,
 	toResponse,
 	type EncodedResult,
 	type Sent,
 } from "../pipeline/response.ts";
-import { frameSseStream, type SseOptions } from "../pipeline/sse.ts";
+import type { SseOptions } from "../pipeline/sse.ts";
 
 /**
  * The response `next()` returns in app middleware.
@@ -187,13 +187,6 @@ const receive = (reply: Reply): Received => {
 	const { headers, cookies } = splitHeaders(sent);
 	const response = { status, headers, cookies, error };
 	if (!body) return { reply, response: { ...response, body: undefined } };
-	if ("stream" in body) {
-		headers["content-type"] = eventStreamType;
-		headers["cache-control"] ??= "no-cache";
-		return receiveStream(reply, response, () =>
-			toBodyInit(frameSseStream(body.stream, body.sse)),
-		);
-	}
 	const { data, contentType } = body;
 	// Only a `Response` has the boundary of a form.
 	if (data instanceof FormData) {
@@ -235,12 +228,19 @@ const fromAppResponse = (
 	}
 	assertUnread(body);
 	if (sent) {
-		let original = sent.body;
-		if (original && "data" in original) {
-			const contentType = headers["content-type"] ?? original.contentType;
-			original = { data: original.data, contentType };
-		}
-		return { status, headers, cookies, body: original };
+		if (!sent.body) return { status, headers, cookies };
+		const { data, contentType } = sent.body;
+		const declared = headers["content-type"] ?? contentType;
+		return {
+			status,
+			headers,
+			cookies,
+			// Events have only one type.
+			body: {
+				data,
+				contentType: isEventStream(data, contentType) ? contentType : declared,
+			},
+		};
 	}
 	// It's the length of the earlier body, unless middleware changed it too.
 	const length = received?.response.headers["content-length"];

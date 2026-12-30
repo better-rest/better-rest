@@ -22,6 +22,7 @@ import {
 	validateRequestSegments,
 	type RequestSegments,
 } from "./validation.ts";
+import { eventStreamType } from "./response.ts";
 import { PlainHeaders } from "./plainHeaders.ts";
 import { ServedRequest } from "./servedRequest.ts";
 import { toSseEvent } from "./sse.ts";
@@ -68,8 +69,7 @@ const toCallResult = ({
 	status,
 	headers: body
 		? {
-				"content-type":
-					"stream" in body ? "text/event-stream" : body.contentType,
+				"content-type": "stream" in body ? eventStreamType : body.contentType,
 				...headers,
 			}
 		: headers,

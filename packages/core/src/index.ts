@@ -2,6 +2,7 @@ export type {
 	ClientFor,
 	CreateClientOptions,
 	ClientHeaders,
+	ClientRouteValue,
 	InferClientError,
 	InferClientErrors,
 	InferClientRequest,
@@ -41,4 +42,3 @@ export { noBody, type NoBodyResponse } from "./contract/noBody.ts";
 export { raw, type RawResponse } from "./contract/raw.ts";
 export { sse, type SseEvent, type SseResponse } from "./contract/sse.ts";
 export { type } from "./standard-schema/type.ts";
-export type { ClientRouteValue } from "./client/index.ts";

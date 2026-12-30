@@ -19,7 +19,6 @@ export type {
 	NextState,
 	IsStatusOutside,
 	AvailableCheck,
-	OmittedMethods,
 	RootBuilderState,
 	WithBody,
 	WithError,
@@ -45,7 +44,6 @@ export {
 	joinPrefix,
 	mountPrefix,
 	replacePathParams,
-	type PathParamNames,
 } from "./path.ts";
 export { hasNoBody } from "./noBody.ts";
 export type { RawResponses } from "./raw.ts";

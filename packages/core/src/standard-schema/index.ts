@@ -1,8 +1,4 @@
-export type {
-	StandardJSONSchemaV1,
-	StandardSchemaV1,
-	StandardTypedV1,
-} from "./standardSchema.ts";
+export type { StandardSchemaV1 } from "./standardSchema.ts";
 export { isUncheckedSchema } from "./type.ts";
 export {
 	copySchema,

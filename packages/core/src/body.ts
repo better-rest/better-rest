@@ -133,17 +133,20 @@ const isSentAsIs = (value: unknown) =>
 export const isJsonBody = (value: unknown, contentType: string): boolean =>
 	isJsonType(normalizeMediaType(contentType)) && !isSentAsIs(value);
 
+export const encodeJson = (value: unknown): string => {
+	const json = JSON.stringify(value);
+	// `JSON.stringify()` throws for other values it can't encode, such as a bigint.
+	if (json === undefined) throw new TypeError("Expected a JSON value");
+	return json;
+};
+
 // Takes the content type from `contentTypeFor()`. Senders leave out the header
 // of `FormData`, since the runtime sets one with the boundary it generates.
 export const encodeBody = (value: unknown, contentType: string): BodyValue => {
 	// Plain text is common, and comparing is faster than parsing.
 	if (typeof value === "string" && contentType === "text/plain") return value;
 	if (isSentAsIs(value)) return value as BodyValue;
-	if (isJsonType(normalizeMediaType(contentType))) {
-		const json = JSON.stringify(value);
-		if (json === undefined) throw new TypeError("Expected a JSON body");
-		return json;
-	}
+	if (isJsonType(normalizeMediaType(contentType))) return encodeJson(value);
 	if (typeof value === "string") return value;
 	throw new TypeError(
 		`Cannot send ${value === null ? "null" : typeof value} as ${contentType}.`,

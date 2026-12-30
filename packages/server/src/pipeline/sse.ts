@@ -1,3 +1,4 @@
+import { encodeJson } from "@better-rest/core/body";
 import type { SseEvent } from "@better-rest/core";
 
 const sseBrand = Symbol("better-rest.sse");
@@ -5,21 +6,6 @@ const sseBrand = Symbol("better-rest.sse");
 /** An event created with {@link sseEvent}. */
 export type SseServerEvent<T> = SseEvent<T> & {
 	readonly [sseBrand]: true;
-};
-
-const serializeData = (data: unknown) => {
-	let serialized: string | undefined;
-	try {
-		serialized = JSON.stringify(data);
-	} catch (error) {
-		throw new TypeError("SSE event data must be JSON serializable.", {
-			cause: error,
-		});
-	}
-	if (serialized === undefined) {
-		throw new TypeError("SSE event data must have a JSON representation.");
-	}
-	return serialized;
 };
 
 export const isSseServerEvent = (
@@ -51,13 +37,13 @@ export type SseOptions = {
 };
 
 const formatSseEvent = (value: unknown) => {
-	if (!isSseServerEvent(value)) return `data: ${serializeData(value)}\n\n`;
+	if (!isSseServerEvent(value)) return `data: ${encodeJson(value)}\n\n`;
 	const { id, event, retry, data } = value;
 	let frame = "";
 	if (id !== undefined) frame += `id: ${id}\n`;
 	if (event !== undefined) frame += `event: ${event}\n`;
 	if (retry !== undefined) frame += `retry: ${retry}\n`;
-	return `${frame}data: ${serializeData(data)}\n\n`;
+	return `${frame}data: ${encodeJson(data)}\n\n`;
 };
 
 async function* withKeepAlive(

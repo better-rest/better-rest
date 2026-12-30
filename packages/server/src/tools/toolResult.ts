@@ -1,4 +1,5 @@
 import {
+	encodeJson,
 	isAsyncIterable,
 	isJsonBody,
 	normalizeMediaType,
@@ -80,10 +81,7 @@ const toContent = async (
 };
 
 const toJsonResult = (body: unknown): ToolResult => {
-	const text = JSON.stringify(body);
-	if (text === undefined) {
-		throw new TypeError("The route returned a body that JSON can't encode.");
-	}
+	const text = encodeJson(body);
 	// The JSON form, so a value with `toJSON()`, such as a `Date`, is what it
 	// serializes to.
 	const json = JSON.parse(text) as JsonValue;

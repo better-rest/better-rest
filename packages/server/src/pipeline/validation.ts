@@ -6,7 +6,7 @@ import {
 import { isThenable, type MaybePromise } from "@better-rest/core/utils";
 import type { RouteRequestDefinition } from "@better-rest/core/contract";
 import type { ResponseSchemas } from "../routing/match.ts";
-import { NullObject } from "../routing/nullObject.ts";
+import { setKey } from "../routing/setKey.ts";
 import { isSseServerEvent } from "./sse.ts";
 import {
 	BadRequest,
@@ -34,12 +34,12 @@ const setValue = (
 	value: unknown,
 ) => {
 	if (!arrayKeys.has(key)) {
-		data[key] = value;
+		setKey(data, key, value);
 		return;
 	}
 	const current = data[key];
 	if (Array.isArray(current)) current.push(value);
-	else data[key] = [value];
+	else setKey(data, key, [value]);
 };
 
 // Decodes like `URLSearchParams`, which is slower to create than most names and
@@ -59,7 +59,7 @@ export function parseQuery(
 	url: string,
 	arrayKeys = noArrayKeys,
 ): Record<string, unknown> {
-	const data = new NullObject<unknown>();
+	const data: Record<string, unknown> = {};
 	const queryStart = url.indexOf("?");
 	if (queryStart === -1) return data;
 
@@ -97,7 +97,7 @@ export const readFormFields = (
 	arrayKeys: ReadonlySet<string>,
 ): unknown => {
 	if (body instanceof FormData || body instanceof URLSearchParams) {
-		const data = new NullObject<unknown>();
+		const data: Record<string, unknown> = {};
 		for (const [key, value] of body) setValue(data, arrayKeys, key, value);
 		return data;
 	}

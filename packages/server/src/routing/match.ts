@@ -14,7 +14,7 @@ import {
 	type StandardSchemaV1,
 } from "@better-rest/core/standard-schema";
 import type { RuntimeRouteHandler } from "../builder/routeBuilder.types.ts";
-import { NullObject } from "./nullObject.ts";
+import { setKey } from "./setKey.ts";
 import { readRequestPathname } from "./requestUrl.ts";
 
 const splitPath = (path: string) => path.split("/").filter(Boolean);
@@ -303,9 +303,9 @@ export function createRouteMatcher<
 		if (!leaf) return undefined;
 		const { route, paramNames } = leaf;
 		if (paramNames.length === 0) return { route, params: undefined };
-		const params = new NullObject<string>();
+		const params: Record<string, string> = {};
 		paramNames.forEach((name, index) => {
-			params[name] = decodePathSegment(values[index]!);
+			setKey(params, name, decodePathSegment(values[index]!));
 		});
 		return { route, params };
 	};

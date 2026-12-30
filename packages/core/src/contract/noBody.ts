@@ -14,5 +14,9 @@ export function noBody(): NoBodyResponse {
 	return { [noBodyBrand]: true };
 }
 
+// Fetch refuses to create a response with a body for these.
+export const hasNoBody = (status: number) =>
+	status === 204 || status === 205 || status === 304;
+
 export const isNoBodyResponse = (value: object): value is NoBodyResponse =>
 	noBodyBrand in value;

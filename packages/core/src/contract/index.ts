@@ -47,6 +47,7 @@ export {
 	replacePathParams,
 	type PathParamNames,
 } from "./path.ts";
+export { hasNoBody } from "./noBody.ts";
 export type { RawResponses } from "./raw.ts";
 export type { ExtraHeaders, ServerRequest } from "./request.ts";
 export { contentTypesOf, type LowercaseHeadersOptionCheck } from "./headers.ts";

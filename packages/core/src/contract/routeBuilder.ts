@@ -17,7 +17,7 @@ import type {
 } from "./routeDefinition.ts";
 import { formSchema, isFormBody, type FormBody } from "./form.ts";
 import type { RecordSchema } from "./request.ts";
-import { isNoBodyResponse, type NoBodyResponse } from "./noBody.ts";
+import { hasNoBody, isNoBodyResponse, type NoBodyResponse } from "./noBody.ts";
 import { isRawResponse, type RawResponse } from "./raw.ts";
 import type { ResponseDefinition, ResponseOptions } from "./response.ts";
 import { isSseResponse, sseSchema, type SseResponse } from "./sse.ts";
@@ -110,8 +110,7 @@ const addResponse = (
 			`Response status "${status}" must be from 200 to 599.`,
 		);
 	}
-	const hasNoBody = status === 204 || status === 205 || status === 304;
-	if (hasNoBody && (schema.body || schema.sse)) {
+	if (hasNoBody(status) && (schema.body || schema.sse)) {
 		throw new TypeError(`Response status "${status}" can't have a body.`);
 	}
 	if (responses?.[status]) {

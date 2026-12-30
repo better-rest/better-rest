@@ -1,4 +1,5 @@
 import { contentTypeFor, isAsyncIterable } from "@better-rest/core/body";
+import { hasNoBody } from "@better-rest/core/contract";
 import type {
 	RuntimeImplementation,
 	RuntimeResponse,
@@ -24,7 +25,7 @@ import { fromRawEnvelope } from "./rawResponse.ts";
 import type { SseOptions } from "./sse.ts";
 import { isThenable, type MaybePromise } from "@better-rest/core/utils";
 import type { AppOptions } from "../app/serveRoutes.ts";
-import { hasNoBody, isEventStreamType } from "./response.ts";
+import { isEventStreamType } from "./response.ts";
 
 export type PipelineOptions = Pick<
 	AppOptions,

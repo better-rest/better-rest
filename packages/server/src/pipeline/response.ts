@@ -25,10 +25,6 @@ const encodeChunks = async function* (
 	}
 };
 
-// Fetch refuses to create a response with a body for these.
-export const hasNoBody = (status: number) =>
-	status === 204 || status === 205 || status === 304;
-
 type EncodedBody = { data: BodyValue; contentType: string };
 
 // A route's result, ready to send.

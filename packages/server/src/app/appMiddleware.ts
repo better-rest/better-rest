@@ -1,5 +1,6 @@
 import type { ResolvedRoute, RouteError } from "@better-rest/core";
 import { isAsyncIterable } from "@better-rest/core/body";
+import { hasNoBody } from "@better-rest/core/contract";
 import { isThenable, type MaybePromise } from "@better-rest/core/utils";
 import type { DefaultContext } from "../builder/context.ts";
 import type { HttpRequest } from "../builder/httpRequest.ts";
@@ -19,7 +20,6 @@ import {
 import {
 	addHeaders,
 	encodeResult,
-	hasNoBody,
 	toBodyInit,
 	toResponse,
 	type EncodedResult,

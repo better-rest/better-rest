@@ -32,8 +32,8 @@ flowchart LR
 
 ## Request Pipeline
 
-`createApp` runs the same pipeline on every runtime. Only reading the request and writing the response differ per
-runtime. The core of it is
+`createApp` runs the same pipeline on every runtime, which only read the request
+and write the response differently. The core of it is
 [`requestHandler.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/requestHandler.ts),
 which reads the request and decodes its body, and
 [`executeRoute.ts`](https://github.com/better-rest/better-rest/blob/main/packages/server/src/pipeline/executeRoute.ts),
@@ -96,8 +96,8 @@ When a route has a body schema:
 1. A headers schema is validated first, since it can declare which content
    types the route accepts. A request it rejects gets `BAD_REQUEST`, and its
    body is never read.
-2. Without a declared `content-type`, the route accepts JSON, or a form with
-   [`form()`](/docs/route-builder#forms). Any other type gets
+2. A content type that the route
+   [doesn't accept](/docs/http-behavior/wire-format#accepted-content-types) gets
    `UNSUPPORTED_MEDIA_TYPE`.
 3. The body is decoded by its content type. A body that can't be decoded gets
    `BAD_REQUEST`.
@@ -106,8 +106,7 @@ When a route has a body schema:
 
 Params, query and body are validated together, along with the headers when
 there's no body schema. One `BAD_REQUEST` error holds the issues of all of them
-as its `cause`. The client doesn't receive them.
-Stacked schemas for the same part run in order, and their outputs merge.
+as its `cause`, which isn't sent. Stacked schemas for the same part run in order, and their outputs merge.
 
 ### Middleware and Handler
 
@@ -138,13 +137,9 @@ pipeline works out ahead of time what each request needs and skips the rest:
 - Routes are matched by walking a tree of path segments, where static segments
   come before params. Matching takes about as long with thousands of routes as
   with ten.
-- A route reads only what it declares. The query is parsed only when there's
-  a `.query()` schema, and headers are read only when there's a `.headers()`
-  schema.
-- The body is decoded only when there's a `.body()` schema. Other routes
-  ignore the body and its content type.
-- Params are read only for `:name` segments. When a router, such as Bun's,
-  has already matched them, they're reused.
+- A route reads only what it declares: the query, the headers and the body each
+  need a schema, and params a `:name` segment. Params that a router, such as
+  Bun's, has already matched are reused.
 - A step waits only when it returns a promise. A route without a body schema,
   whose schemas, guards, middleware and handler are all synchronous, runs without
   waiting at all.

@@ -17,8 +17,6 @@ validation, responses, typed errors, and a client that knows all of them.
 
 An API inspired by oRPC, about as light and fast as Hono.
 
-### Included
-
 - **Just HTTP.** Methods, paths, params, query, headers and statuses are
   declared on the route, so there's no RPC model to learn and any HTTP client
   can call it.
@@ -34,13 +32,6 @@ An API inspired by oRPC, about as light and fast as Hono.
   OpenAPI and agent tools stay out of a server's bundle unless you import them.
 - **Fast.** A request does only the work its route needs, so better-rest keeps up
   with the fastest frameworks on Bun and Node.
-
-### Not Included
-
-Authentication, caching and rate limiting are
-[left to the project](/docs/design/scope), as your own code or a specialized
-library. WebSockets and rich types such as `Date` and `Map` on the wire aren't
-supported.
 
 ## oRPC
 
@@ -149,6 +140,7 @@ excessively deep" from about 450 routes. better-rest's and oRPC's are one flat o
   them.
 - You want `Date`, `Map` and other rich types to reach the client intact on every
   route. oRPC and tRPC support it.
-- You want ready-made middleware for authentication or rate limiting. Hono ships
+- You want ready-made middleware for authentication or rate limiting, which
+  better-rest [leaves to the project](/docs/design/scope). Hono ships
   authentication middleware, Elysia has official plugins for bearer tokens and JWTs,
   and oRPC has rate limiting.

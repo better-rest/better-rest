@@ -1,13 +1,12 @@
 ---
 // Wrapped the way Blume wraps Markdown tables, so they look the same.
-import { type BenchmarkName, type Cell, loadBenchmarks } from "../benchmarks.ts";
+import { type BenchmarkName, loadBenchmarks } from "../benchmarks.ts";
 
 interface Props {
 	name: BenchmarkName;
 }
 
 const tables = (await loadBenchmarks())[Astro.props.name];
-const text = (cell: Cell) => (typeof cell === "string" ? cell : cell.code);
 ---
 
 {
@@ -20,7 +19,7 @@ const text = (cell: Cell) => (typeof cell === "string" ? cell : cell.code);
 						<tr>
 							{headers.map((cell, i) => (
 								<th style={`text-align: ${align[i]}`}>
-									{typeof cell === "string" ? text(cell) : <code>{text(cell)}</code>}
+									{typeof cell === "string" ? cell : <code>{cell.code}</code>}
 								</th>
 							))}
 						</tr>
@@ -30,7 +29,7 @@ const text = (cell: Cell) => (typeof cell === "string" ? cell : cell.code);
 							<tr>
 								{row.map((cell, i) => (
 									<td style={`text-align: ${align[i]}`}>
-										{typeof cell === "string" ? text(cell) : <code>{text(cell)}</code>}
+										{typeof cell === "string" ? cell : <code>{cell.code}</code>}
 									</td>
 								))}
 							</tr>

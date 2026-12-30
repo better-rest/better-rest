@@ -251,8 +251,7 @@ const get = tenant
 - Guards run first, then `.use()` middleware, each in the order they're added.
 - `.meta()` values merge, and a later value for the same key wins.
 - A route sets its method once, and defines each `.response()` status and
-  `.error()` code once. You can add the same error definition twice, such as
-  on a base and on a route.
+  `.error()` code once.
 
 ## Handler Arguments
 

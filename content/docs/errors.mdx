@@ -53,8 +53,7 @@ throw errors.POST_NOT_FOUND({
 
 - Creating an error validates its `data` and headers. If they're invalid, an
   `INTERNAL_SERVER_ERROR` is thrown instead.
-- Error schemas must be synchronous. Errors are validated even with
-  `disableResponseValidation`.
+- Error schemas must be synchronous.
 
 ### Outside Handlers
 
@@ -97,7 +96,6 @@ Content-Type: application/json
 
 - `data` is left out when the error has none.
 - The error's headers and cookies are sent as response headers.
-- `cause` is never sent.
 
 ## Defined and Undefined Errors
 

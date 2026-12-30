@@ -52,40 +52,28 @@ const createUtilsForRoute = ({
 
 	return {
 		fetch: call,
-		mutationOptions: (options) => {
-			const { fetchOptions, ...mutationOptions } = options ?? {};
-			return {
-				mutationKey: routePath,
-				mutationFn: (request: unknown) => fetchData(request, fetchOptions),
-				...mutationOptions,
-			};
-		},
-		queryOptions: (options) => {
-			const { fetchOptions, request, queryKey, ...tanstackOptions } =
-				options ?? {};
-			return {
-				queryKey: queryKey ?? keyFor(routePath, request),
-				queryFn:
-					request === skipToken
-						? skipToken
-						: ({ signal }: { signal?: AbortSignal }) =>
-								fetchData(request, { ...fetchOptions, signal }),
-				...tanstackOptions,
-			};
-		},
-		infiniteQueryOptions: (options) => {
-			const { fetchOptions, request, queryKey, ...tanstackOptions } = options;
+		mutationOptions: ({ fetchOptions, ...options } = {}) => ({
+			mutationKey: routePath,
+			mutationFn: (request: unknown) => fetchData(request, fetchOptions),
+			...options,
+		}),
+		queryOptions: ({ fetchOptions, request, queryKey, ...options } = {}) => ({
+			queryKey: queryKey ?? keyFor(routePath, request),
+			queryFn:
+				request === skipToken
+					? skipToken
+					: ({ signal }: { signal?: AbortSignal }) =>
+							fetchData(request, { ...fetchOptions, signal }),
+			...options,
+		}),
+		infiniteQueryOptions: ({ fetchOptions, request, queryKey, ...options }) => {
+			const requestOf = (pageParam: unknown) =>
+				typeof request === "function" ? request(pageParam) : undefined;
 			return {
 				// The request of the initial page identifies the query, so infinite
 				// queries with different inputs are cached separately.
 				queryKey:
-					queryKey ??
-					keyFor(
-						infinitePath,
-						typeof request === "function"
-							? request(tanstackOptions.initialPageParam)
-							: undefined,
-					),
+					queryKey ?? keyFor(infinitePath, requestOf(options.initialPageParam)),
 				queryFn:
 					request === skipToken
 						? skipToken
@@ -96,13 +84,8 @@ const createUtilsForRoute = ({
 								pageParam: unknown;
 								signal?: AbortSignal;
 							}) =>
-								fetchData(
-									typeof request === "function"
-										? request(pageParam)
-										: undefined,
-									{ ...fetchOptions, signal },
-								),
-				...tanstackOptions,
+								fetchData(requestOf(pageParam), { ...fetchOptions, signal }),
+				...options,
 			};
 		},
 		key: () => routePath,

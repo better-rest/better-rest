@@ -93,7 +93,8 @@ export type AppMiddlewareRequest = LazyContext & {
 	respond: RouteRespond;
 	/**
 	 * Runs later middleware and the route, and returns the response. An error is
-	 * already an error response, so it isn't thrown. Call it only once.
+	 * already an error response, so it isn't thrown. Call it only once, since the
+	 * route reads the request's body.
 	 */
 	next: () => MaybePromise<AppResponse>;
 };

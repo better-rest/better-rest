@@ -16,7 +16,7 @@ type TypeMapper = (input: never) => unknown;
  * Creates a schema that types a value and accepts it as it is, or passes it
  * through `map`, which can check or convert it.
  *
- * @see {@link http-behavior/validation#types-without-validation}
+ * @see {@link https://better-rest.dev/docs/http-behavior/validation#types-without-validation}
  */
 export function type<TInput>(): StandardSchemaV1<TInput, TInput>;
 export function type<TMapper extends TypeMapper>(

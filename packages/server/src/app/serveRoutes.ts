@@ -57,7 +57,7 @@ export type AppOptions = {
 	 * @remarks Coercions, transforms and defaults don't apply, so disable
 	 * validation only with schemas that don't change values.
 	 *
-	 * @see {@link http-behavior/validation#disabling-validation}
+	 * @see {@link https://better-rest.dev/docs/http-behavior/validation#disabling-validation}
 	 */
 	disableRequestValidation?: boolean;
 	/**
@@ -67,7 +67,7 @@ export type AppOptions = {
 	 * validation only with schemas that don't change values. Errors are still
 	 * validated when they're created.
 	 *
-	 * @see {@link http-behavior/validation#disabling-validation}
+	 * @see {@link https://better-rest.dev/docs/http-behavior/validation#disabling-validation}
 	 */
 	disableResponseValidation?: boolean;
 	/** Options of event streams. */

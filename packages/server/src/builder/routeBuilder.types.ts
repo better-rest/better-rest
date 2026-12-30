@@ -438,7 +438,7 @@ type UnknownRequest = UnknownInput & {
 	errors: Readonly<Record<string, unknown>>;
 };
 
-export type RequestFields = Partial<UnknownRequest>;
+type RequestFields = Partial<UnknownRequest>;
 
 export type MetaShapeOf<TRoute> = TRoute extends {
 	readonly metaShape?: infer TShape;

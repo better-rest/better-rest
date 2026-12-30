@@ -181,7 +181,7 @@ const buildUrl = (
 	return `${origin}${joinPrefix(mountPath, path)}${serializeQuery(input?.query)}`;
 };
 
-export type ExecuteRequestOptions = {
+type ExecuteRequestOptions = {
 	origin?: string;
 	// Without a trailing slash.
 	mountPath?: AbsolutePath;

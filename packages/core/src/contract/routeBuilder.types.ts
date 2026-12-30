@@ -47,7 +47,7 @@ export type DefaultMethod<TState extends BuilderState> =
 	TState["method"] extends HttpMethod ? TState["method"] : "POST";
 
 // `.meta()` needs a declared metadata shape.
-export type OmittedMethods<TState extends BuilderState> =
+type OmittedMethods<TState extends BuilderState> =
 	| TState["omit"]
 	| (keyof TState["metaShape"] extends never ? "meta" : never);
 

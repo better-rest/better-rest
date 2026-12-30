@@ -91,7 +91,7 @@ type ServeOptions<TRequest> = AppOptions & {
 	context?: object | ((request: TRequest, ...args: unknown[]) => unknown);
 };
 
-export type ServedRoute<TRequest> = {
+type ServedRoute<TRequest> = {
 	method: HttpMethod;
 	path: string;
 	implementation: RuntimeImplementation;

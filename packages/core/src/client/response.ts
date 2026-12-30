@@ -6,7 +6,7 @@ import type {
 	ClientRouteError,
 	DefinedClientResponse,
 } from "../contract/response.ts";
-import { RouteError } from "../contract/routeError.ts";
+import { RouteError } from "../contract/routeErrorClass.ts";
 import { parseSseStream } from "./stream.ts";
 
 type ClientRouteFunction = (...args: never[]) => Promise<unknown>;

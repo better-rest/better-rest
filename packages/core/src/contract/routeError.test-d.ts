@@ -1,5 +1,6 @@
 import { type } from "../standard-schema/type.ts";
-import { RouteError, routeError } from "./routeError.ts";
+import { routeError } from "./routeError.ts";
+import { RouteError } from "./routeErrorClass.ts";
 
 describe("routeError types", () => {
 	it("requires data and headers inputs only when their schemas are defined", () => {

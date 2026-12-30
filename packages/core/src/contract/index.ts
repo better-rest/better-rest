@@ -37,11 +37,11 @@ export {
 } from "./routeBuilder.ts";
 export {
 	InternalServerError,
-	RouteError,
 	routeError,
 	type RouteErrorClassFor,
 	type RouteErrorDefinition,
 } from "./routeError.ts";
+export { RouteError } from "./routeErrorClass.ts";
 export {
 	getPathParamNames,
 	getPathParamSegmentName,

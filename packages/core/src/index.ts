@@ -27,12 +27,14 @@ export type {
 export { contractFromJson, extractContract } from "./contract/extract.ts";
 export { route } from "./contract/routeBuilder.ts";
 export {
-	isRouteError,
-	RouteError,
 	routeError,
 	type RouteErrorDefinitionOptions,
-	type RouteErrorOptions,
 } from "./contract/routeError.ts";
+export {
+	isRouteError,
+	RouteError,
+	type RouteErrorOptions,
+} from "./contract/routeErrorClass.ts";
 export type { ResponseOptions } from "./contract/response.ts";
 export { form, type FormBody } from "./contract/form.ts";
 export { noBody, type NoBodyResponse } from "./contract/noBody.ts";

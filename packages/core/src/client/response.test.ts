@@ -1,4 +1,4 @@
-import { RouteError } from "../contract/routeError.ts";
+import { RouteError } from "../contract/routeErrorClass.ts";
 import { readResponse } from "./response.ts";
 
 // Responses that aren't route errors reject with a plain Error.

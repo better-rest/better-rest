@@ -1,10 +1,6 @@
 import { type } from "../standard-schema/type.ts";
-import {
-	InternalServerError,
-	isRouteError,
-	RouteError,
-	routeError,
-} from "./routeError.ts";
+import { InternalServerError, routeError } from "./routeError.ts";
+import { isRouteError, RouteError } from "./routeErrorClass.ts";
 
 describe("routeError", () => {
 	it("creates RouteError subclasses that carry their definition", () => {

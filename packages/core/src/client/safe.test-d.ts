@@ -1,6 +1,6 @@
 import type { ClientRouteError } from "../contract/response.ts";
 import { route } from "../contract/routeBuilder.ts";
-import { isRouteError, RouteError } from "../contract/routeError.ts";
+import { isRouteError, RouteError } from "../contract/routeErrorClass.ts";
 import { type } from "../standard-schema/type.ts";
 import { createClient } from "./createClient.ts";
 import { safe } from "./safe.ts";

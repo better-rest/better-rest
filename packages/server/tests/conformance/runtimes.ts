@@ -8,7 +8,7 @@ import { createServer, type RequestListener } from "node:http";
 import type { AddressInfo } from "node:net";
 import { toNodeHandler as toSrvxHandler } from "srvx/node";
 import { createApp as createNodeApp } from "../../src/node/index.ts";
-import type { RuntimeImplementationTree } from "../../src/routing/match.ts";
+import type { Router } from "../../src/routing/match.ts";
 
 type Run = (url: string) => Promise<void>;
 
@@ -52,11 +52,7 @@ const serveBun = async (options: Partial<App>, run: Run) => {
 
 const createServe =
 	(serveApp: (app: App, run: Run) => Promise<void>) =>
-	(
-		routes: RuntimeImplementationTree,
-		options: CreateAppOptions<[], object>,
-		run: Run,
-	) =>
+	(routes: Router, options: CreateAppOptions<[], object>, run: Run) =>
 		// The cases use initial context that the generic route tree type omits.
 		serveApp(createApp(routes, options as never), run);
 
@@ -74,7 +70,7 @@ export const runtimes = bun
 			{
 				name: "Node",
 				serve: (
-					routes: RuntimeImplementationTree,
+					routes: Router,
 					options: CreateAppOptions<[], object>,
 					run: Run,
 				) => serveNode(createNodeApp(routes, options as never), run),

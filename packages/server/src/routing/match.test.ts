@@ -3,11 +3,11 @@ import {
 	createRouteMatcher,
 	flattenRouteImplementations,
 	resolveImplementationPath,
-	type RuntimeImplementationTree,
+	type Router,
 } from "./match.ts";
 import { route } from "../builder/routeBuilder.ts";
 
-const compile = (tree: RuntimeImplementationTree) =>
+const compile = (tree: Router) =>
 	flattenRouteImplementations(tree).map((implementation) => ({
 		method: implementation.route.method,
 		path: resolveImplementationPath(implementation.route.path),

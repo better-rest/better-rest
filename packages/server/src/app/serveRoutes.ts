@@ -32,7 +32,7 @@ import {
 	flattenRouteImplementations,
 	resolveImplementationPath,
 	type RuntimeImplementation,
-	type RuntimeImplementationTree,
+	type Router,
 } from "../routing/match.ts";
 import { runAppMiddleware, type AppMiddleware } from "./appMiddleware.ts";
 
@@ -116,7 +116,7 @@ const sendError = <T>(
 };
 
 export const serveRoutes = <TRequest, TTarget, TOutput>(
-	router: RuntimeImplementationTree,
+	router: Router,
 	{ mountPath, context, middleware, ...options }: ServeOptions<TRequest>,
 	runtime: Runtime<TRequest, TTarget, TOutput>,
 ) => {

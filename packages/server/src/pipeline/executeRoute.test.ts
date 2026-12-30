@@ -1,7 +1,7 @@
 import { noBody, routeError, sse, type } from "@better-rest/core";
 import type { StandardSchemaV1 } from "@better-rest/core/standard-schema";
 import { route } from "../builder/routeBuilder.ts";
-import type { RuntimeImplementationTree } from "../routing/match.ts";
+import type { Router } from "../routing/match.ts";
 import { createApp, type CreateAppOptions } from "../app/createApp.ts";
 import { respond } from "./respond.ts";
 import { sseEvent } from "./sse.ts";
@@ -15,7 +15,7 @@ const rejected: StandardSchemaV1<unknown, Record<string, string>> = {
 };
 
 const send = (
-	implementation: RuntimeImplementationTree,
+	implementation: Router,
 	init?: RequestInit,
 	options?: CreateAppOptions<[], object>,
 ) =>

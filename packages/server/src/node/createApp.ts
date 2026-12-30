@@ -1,10 +1,7 @@
 import type { EmptyObject } from "@better-rest/core/utils";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { serveRoutes, type AppOptions } from "../app/serveRoutes.ts";
-import type {
-	RuntimeImplementationTree,
-	TreeInitialContext,
-} from "../routing/match.ts";
+import type { Router, RouterContext } from "../routing/match.ts";
 import { nodeReader } from "./request.ts";
 import { writeResult } from "./response.ts";
 
@@ -53,11 +50,11 @@ export type NodeApp<TArgs extends unknown[] = []> = (
  * @see {@link https://better-rest.dev/docs/server/serving-routes#node}
  */
 export function createApp<
-	TRouter extends RuntimeImplementationTree<EmptyObject>,
+	TRouter extends Router<EmptyObject>,
 	TArgs extends unknown[] = [],
 >(
 	router: TRouter,
-	options?: CreateNodeAppOptions<TArgs, TreeInitialContext<TRouter>>,
+	options?: CreateNodeAppOptions<TArgs, RouterContext<TRouter>>,
 ): NodeApp<TArgs>;
 /**
  * Creates a request listener for routes that require initial context, so
@@ -65,17 +62,14 @@ export function createApp<
  *
  * @see {@link https://better-rest.dev/docs/server/serving-routes#node}
  */
-export function createApp<
-	TRouter extends RuntimeImplementationTree,
-	TArgs extends unknown[] = [],
->(
+export function createApp<TRouter extends Router, TArgs extends unknown[] = []>(
 	router: TRouter,
-	options: CreateNodeAppOptions<TArgs, TreeInitialContext<TRouter>> & {
-		context: NodeAppContext<TArgs, TreeInitialContext<TRouter>>;
+	options: CreateNodeAppOptions<TArgs, RouterContext<TRouter>> & {
+		context: NodeAppContext<TArgs, RouterContext<TRouter>>;
 	},
 ): NodeApp<TArgs>;
 export function createApp(
-	router: RuntimeImplementationTree,
+	router: Router,
 	options: CreateNodeAppOptions<unknown[], object> = {},
 ): NodeApp<unknown[]> {
 	const app = serveRoutes(router, options, {

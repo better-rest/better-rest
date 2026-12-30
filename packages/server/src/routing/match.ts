@@ -56,9 +56,15 @@ export type ImplementedRoute<TContext extends object = never> = {
 	};
 };
 
-export type RuntimeImplementationTree<TContext extends object = never> =
+/**
+ * A route tree, as `createApp()` takes it. By default, its routes may require any
+ * initial context.
+ *
+ * @see {@link https://better-rest.dev/docs/server/serving-routes#create-an-app}
+ */
+export type Router<TContext extends object = never> =
 	| ImplementedRoute<TContext>
-	| { readonly [key: string]: RuntimeImplementationTree<TContext> };
+	| { readonly [key: string]: Router<TContext> };
 
 type InitialContextParameters<T> = T extends {
 	readonly "~betterrest": { readonly initialContext?: infer TParameter };
@@ -68,10 +74,15 @@ type InitialContextParameters<T> = T extends {
 		? { [K in keyof T]: InitialContextParameters<T[K]> }[keyof T]
 		: never;
 
-// Inferring from a parameter turns the union of the routes' contexts into an
-// intersection.
-export type TreeInitialContext<T> =
-	InitialContextParameters<T> extends (context: infer TContext) => void
+/**
+ * The initial context that the routes of a {@link Router} require.
+ *
+ * @see {@link https://better-rest.dev/docs/middleware-and-context#context}
+ */
+export type RouterContext<TRouter> =
+	// Inferring from a parameter turns the union of the routes' contexts into an
+	// intersection.
+	InitialContextParameters<TRouter> extends (context: infer TContext) => void
 		? [TContext] extends [never]
 			? EmptyObject
 			: Extract<Merge<TContext>, object>
@@ -172,7 +183,7 @@ const assertUniqueRoutes = (routes: readonly RuntimeImplementation[]) => {
 };
 
 export function flattenRouteImplementations(
-	implementation: RuntimeImplementationTree,
+	implementation: Router,
 ): RuntimeImplementation[] {
 	const routes = [...contractRouteEntries(implementation)].map(({ route }) =>
 		toRuntimeImplementation(route as ImplementedRoute["~betterrest"]),

@@ -68,6 +68,7 @@ export {
 	type AppResponse,
 } from "./app/appMiddleware.ts";
 export type { AppOptions } from "./app/serveRoutes.ts";
+export type { Router, RouterContext } from "./routing/match.ts";
 export type { HttpRequest } from "./builder/httpRequest.ts";
 export { call, type CallInput, type RequestOption } from "./pipeline/call.ts";
 export {

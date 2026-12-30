@@ -28,8 +28,8 @@ import {
 import type { ContextOption } from "../builder/context.ts";
 import type {
 	ImplementedRoute,
-	RuntimeImplementationTree,
-	TreeInitialContext,
+	Router,
+	RouterContext,
 } from "../routing/match.ts";
 
 /** A JSON Schema object. */
@@ -356,13 +356,11 @@ const createCall =
  *
  * @see {@link https://better-rest.dev/docs/agents/tools}
  */
-export function createToolsFromRoutes<
-	TRouter extends RuntimeImplementationTree,
->(
+export function createToolsFromRoutes<TRouter extends Router>(
 	router: TRouter,
 	options: CreateToolsFromRoutesOptions = {},
 ): Array<
-	AgentTool<TreeInitialContext<TRouter>> & {
+	AgentTool<RouterContext<TRouter>> & {
 		/** The route's definition, with its metadata. */
 		route: Omit<RouteDefinition, "meta"> & {
 			path: string;

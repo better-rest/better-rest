@@ -160,7 +160,7 @@ const createRequestBody = (
 		required: true,
 		content: toContent(
 			contentTypesOf(
-				request.headers ?? [],
+				request.headers,
 				schemas.converter,
 				"input",
 				form ? formTypes : undefined,
@@ -218,11 +218,7 @@ const createResponse = (
 	return {
 		...response,
 		content: toContent(
-			contentTypesOf(
-				responseDefinition.headers ? [responseDefinition.headers] : [],
-				schemas.converter,
-				"output",
-			),
+			contentTypesOf(responseDefinition.headers, schemas.converter, "output"),
 			schemas.toSchema(body, "output"),
 		),
 	};

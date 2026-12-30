@@ -201,9 +201,7 @@ const toOutputSchema = (
 ) => {
 	const [response, ...otherResponses] = responses;
 	if (!response?.body || otherResponses.length > 0) return;
-	const contentTypes = response.headers
-		? contentTypesOf([response.headers], converter, "output")
-		: ["application/json"];
+	const contentTypes = contentTypesOf(response.headers, converter, "output");
 	if (!contentTypes.every((type) => isJsonType(normalizeMediaType(type))))
 		return;
 	const schema = converter?.(response.body, "output");
@@ -225,7 +223,7 @@ const createToolDefinition = (
 	// Tool arguments are JSON, so a route must accept a JSON body.
 	if (route.form) return;
 	if (body) {
-		const accepted = contentTypesOf(headers ?? [], converter, "input");
+		const accepted = contentTypesOf(headers, converter, "input");
 		if (!accepted.includes("application/json") && !accepted.includes("*/*")) {
 			return;
 		}

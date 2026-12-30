@@ -163,18 +163,14 @@ export const readResponse = async (
 ) => {
 	const { status } = rawResponse;
 	const mediaType = normalizeMediaType(rawResponse.headers.get("content-type"));
-	if (!rawResponse.ok || mediaType !== "text/event-stream") {
-		const body = await readBody(rawResponse, mediaType);
-		const response = { status, ...readHeaders(rawResponse), body };
-		if (!rawResponse.ok) throw toResponseError(response);
-		return response;
-	}
-	if (rawResponse.body === null) {
+	const isStream = rawResponse.ok && mediaType === "text/event-stream";
+	if (isStream && rawResponse.body === null) {
 		throw new Error("Server returned no stream body.");
 	}
-	const body = parseSseStream(
-		rawResponse as Response & { body: ReadableStream<Uint8Array<ArrayBuffer>> },
-		lastEventId,
-	);
-	return { status, ...readHeaders(rawResponse), body };
+	const body = isStream
+		? parseSseStream(rawResponse.body!, lastEventId)
+		: await readBody(rawResponse, mediaType);
+	const response = { status, ...readHeaders(rawResponse), body };
+	if (!rawResponse.ok) throw toResponseError(response);
+	return response;
 };

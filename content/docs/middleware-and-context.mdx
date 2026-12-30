@@ -100,7 +100,8 @@ const cached = route.use(async ({ next }) => {
 ```
 
 A changed `body` must keep its type. The client is typed by the handler or
-`.response()`, not by what middleware returns.
+`.response()`, not by what middleware returns. With a `headers` schema, only the
+headers it outputs are sent, so define the ones that middleware adds.
 
 ### Respond and Catch
 

@@ -1,5 +1,4 @@
 import {
-	defaultRouteState,
 	RouteBuilder,
 	type BuilderFor,
 	type BuilderKind,
@@ -120,8 +119,11 @@ export class ServerRouteBuilder<
 		super(state);
 	}
 
-	protected override clone(state: ServerRouteBuilderState): never {
-		return new ServerRouteBuilder(state) as never;
+	protected override clone(changes: ServerRouteBuilderState): never {
+		return new ServerRouteBuilder({
+			...this["~betterrest"],
+			...changes,
+		}) as never;
 	}
 
 	/** Attaches the server handler that completes the route. @see {@link https://better-rest.dev/docs/route-builder#responses} */
@@ -129,7 +131,7 @@ export class ServerRouteBuilder<
 		handler: HandlerFor<HandlerRoute<TState>, TContext, TResult> &
 			ValidHandlerResult<HandlerRoute<TState>, TResult>,
 	): HandledRoute<HandlerRoute<TState>, TInitial, TContext, TResult> {
-		return this.clone({ ...defaultRouteState(this["~betterrest"]), handler });
+		return this.clone({ handler });
 	}
 
 	/** Adds a guard, which decides whether the caller can use the route before the request's input is read. It throws to reject, and can return `{ context }` to add values. Add it before `.use()`. @see {@link https://better-rest.dev/docs/middleware-and-context#guards} */

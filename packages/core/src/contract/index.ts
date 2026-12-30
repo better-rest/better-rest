@@ -30,11 +30,7 @@ export type {
 	WithRequest,
 	WithResponse,
 } from "./routeBuilder.types.ts";
-export {
-	defaultRouteState,
-	RouteBuilder,
-	type RouteBuilderKind,
-} from "./routeBuilder.ts";
+export { RouteBuilder, type RouteBuilderKind } from "./routeBuilder.ts";
 export {
 	InternalServerError,
 	routeError,

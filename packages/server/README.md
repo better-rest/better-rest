@@ -859,7 +859,8 @@ import {
 	fromJsonSchema,
 	McpServer,
 } from "@modelcontextprotocol/server";
-import { createApp, createToolsFromRoutes, route } from "@better-rest/server";
+import { createApp, route } from "@better-rest/server";
+import { createToolsFromRoutes } from "@better-rest/server/tools";
 import * as z from "zod";
 
 const posts = [{ id: "1", title: "Hello", body: "First post" }];

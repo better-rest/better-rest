@@ -6,10 +6,8 @@ import {
 import {
 	defineAppMiddleware,
 	createApp,
-	createToolsFromRoutes,
 	form,
 	implement,
-	mergeTools,
 	noBody,
 	raw,
 	route,
@@ -19,6 +17,7 @@ import {
 	toSentIssues,
 	type,
 } from "@better-rest/server";
+import { createToolsFromRoutes, mergeTools } from "@better-rest/server/tools";
 import { createTanstackQueryUtils } from "@better-rest/tanstack-query";
 
 const Unauthorized = routeError("UNAUTHORIZED", { status: 401 });

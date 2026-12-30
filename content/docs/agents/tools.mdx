@@ -9,7 +9,7 @@ already has a name, schemas and a handler, so its tool needs no extra code,
 and each tool call runs the route with its validation and middleware.
 
 ```ts tools.ts
-import { createToolsFromRoutes } from "@better-rest/server";
+import { createToolsFromRoutes } from "@better-rest/server/tools";
 import { router } from "./router.ts";
 
 export const tools = createToolsFromRoutes(router);

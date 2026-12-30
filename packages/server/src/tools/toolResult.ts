@@ -1,4 +1,3 @@
-import { Buffer } from "node:buffer";
 import {
 	isAsyncIterable,
 	isJsonBody,
@@ -43,6 +42,17 @@ const filenameOf = (disposition: string | undefined) => {
 	return plain?.[1]?.replace(/\\(.)/g, "$1") ?? plain?.[2]?.trim();
 };
 
+// Runtimes without `toBase64()`, such as Node 24, use `btoa()`, which is slower.
+// The chunks keep the number of arguments under the engine's limit.
+const encodeBase64 = (bytes: Uint8Array & { toBase64?: () => string }) => {
+	if (bytes.toBase64) return bytes.toBase64();
+	let binary = "";
+	for (let start = 0; start < bytes.length; start += 0x8000) {
+		binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
+	}
+	return btoa(binary);
+};
+
 const toContent = async (
 	body: unknown,
 	mediaType: string,
@@ -56,7 +66,7 @@ const toContent = async (
 			? { type: "text", text }
 			: { type: "resource", resource: { uri, mimeType: mediaType, text } };
 	}
-	const data = Buffer.from(await blob.arrayBuffer()).toString("base64");
+	const data = encodeBase64(new Uint8Array(await blob.arrayBuffer()));
 	if (mediaType.startsWith("image/")) {
 		return { type: "image", data, mimeType: mediaType };
 	}

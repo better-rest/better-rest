@@ -112,16 +112,3 @@ export type {
 	SseEvent,
 	SseResponse,
 } from "@better-rest/core";
-export {
-	createToolsFromRoutes,
-	type AgentTool,
-	type CreateToolsFromRoutesOptions,
-	type JsonSchema,
-	type JsonValue,
-	type ToolAnnotations,
-	type ToolCallOptions,
-	type ToolContent,
-	type ToolDefinition,
-	type ToolResult,
-} from "./tools/toolsFromRoutes.ts";
-export { mergeTools } from "./tools/mergeTools.ts";

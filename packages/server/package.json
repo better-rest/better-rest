@@ -43,7 +43,8 @@
 		"./body-limit": "./src/app/bodyLimit.ts",
 		"./cors": "./src/app/cors.ts",
 		"./csrf": "./src/app/csrf.ts",
-		"./node": "./src/node/index.ts"
+		"./node": "./src/node/index.ts",
+		"./tools": "./src/tools/index.ts"
 	},
 	"publishConfig": {
 		"main": "./dist/index.js",
@@ -73,6 +74,11 @@
 				"types": "./dist/node/index.d.ts",
 				"import": "./dist/node/index.js",
 				"default": "./dist/node/index.js"
+			},
+			"./tools": {
+				"types": "./dist/tools/index.d.ts",
+				"import": "./dist/tools/index.js",
+				"default": "./dist/tools/index.js"
 			}
 		}
 	},

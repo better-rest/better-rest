@@ -68,7 +68,7 @@ const create = useMutation(queryUtils.posts.create.mutationOptions());
 
 create.mutate({ body: { title: "Hello", body: "First post" } });`;
 
-export const tools = `import { createToolsFromRoutes } from "@better-rest/server";
+export const tools = `import { createToolsFromRoutes } from "@better-rest/server/tools";
 import { router } from "./router.ts";
 
 // posts_create and posts_get, to register on an MCP server or an agent SDK.

@@ -24,7 +24,7 @@ export type CreateAppOptions<
 	context?: AppContext<TArgs, TContext>;
 };
 
-export type AppContext<TArgs extends unknown[], TContext extends object> =
+type AppContext<TArgs extends unknown[], TContext extends object> =
 	| TContext
 	| ((request: Request, ...args: TArgs) => TContext | Promise<TContext>);
 

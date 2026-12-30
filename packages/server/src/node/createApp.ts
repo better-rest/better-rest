@@ -5,8 +5,7 @@ import type { Router, RouterContext } from "../routing/match.ts";
 import { NodeHttpRequest, nodeReader } from "./request.ts";
 import { writeResult } from "./response.ts";
 
-/** The `context` option of the Node {@link createApp}. */
-export type NodeAppContext<TArgs extends unknown[], TContext extends object> =
+type NodeAppContext<TArgs extends unknown[], TContext extends object> =
 	| TContext
 	| ((
 			request: IncomingMessage,

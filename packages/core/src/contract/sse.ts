@@ -37,8 +37,8 @@ export function sse<const TSchema extends StandardSchemaV1>(
 	return { [sseResponseBrand]: schema };
 }
 
-export const isSseResponse = (value: unknown): value is SseResponse =>
-	typeof value === "object" && value !== null && sseResponseBrand in value;
+export const isSseResponse = (value: object): value is SseResponse =>
+	sseResponseBrand in value;
 
 export const sseSchema = (value: SseResponse): StandardSchemaV1 =>
 	value[sseResponseBrand];

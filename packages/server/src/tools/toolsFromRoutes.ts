@@ -164,8 +164,6 @@ export type CreateToolsFromRoutesOptions = {
 	onError?: (error: RouteError) => void;
 };
 
-type Converter = NonNullable<CreateToolsFromRoutesOptions["schemaConverter"]>;
-
 // The schema of one argument, such as `body`. A `$ref` such as `#/$defs/Post`
 // starts at the root of the tool's schema, so it's extended with the place the
 // converted schema is put at.
@@ -197,14 +195,14 @@ const hasRequired = (root: JsonSchema, schema = root): boolean => {
 // responses, the body depends on the status.
 const toOutputSchema = (
 	responses: readonly ResponseDefinition[],
-	converter: Converter | undefined,
+	converter: SchemaConverter,
 ) => {
 	const [response, ...otherResponses] = responses;
 	if (!response?.body || otherResponses.length > 0) return;
 	const contentTypes = contentTypesOf(response.headers, converter, "output");
 	if (!contentTypes.every((type) => isJsonType(normalizeMediaType(type))))
 		return;
-	const schema = converter?.(response.body, "output");
+	const schema = converter(response.body, "output");
 	// A schema without a type can allow bodies that aren't JSON, such as a `Blob`.
 	return schema && resolveReference(schema, schema).type ? schema : undefined;
 };
@@ -212,13 +210,13 @@ const toOutputSchema = (
 const createToolDefinition = (
 	route: RouteDefinition & { path: string },
 	routePath: readonly string[],
-	converter: Converter | undefined,
+	converter: SchemaConverter,
 ): ToolDefinition | undefined => {
 	const responses = Object.values(route.responses);
 	if (responses.some((response) => response.sse)) return;
 
 	const convert = (schemas: readonly StandardSchemaV1[]) =>
-		schemas.map((schema) => converter?.(schema, "input") ?? {});
+		schemas.map((schema) => converter(schema, "input") ?? {});
 	const { params, query, headers, body } = route.request ?? {};
 	// Tool arguments are JSON, so a route must accept a JSON body.
 	if (route.form) return;
@@ -253,15 +251,11 @@ const createToolDefinition = (
 			true,
 		);
 	}
-	if (query) {
-		const schemas = convert(query);
+	for (const [name, defined] of Object.entries({ query, headers })) {
+		if (!defined) continue;
+		const schemas = convert(defined);
 		const isRequired = schemas.some((schema) => hasRequired(schema));
-		add("query", toArgumentSchema("query", schemas), isRequired);
-	}
-	if (headers) {
-		const schemas = convert(headers);
-		const isRequired = schemas.some((schema) => hasRequired(schema));
-		add("headers", toArgumentSchema("headers", schemas), isRequired);
+		add(name, toArgumentSchema(name, schemas), isRequired);
 	}
 	if (body) add("body", toArgumentSchema("body", convert(body)), true);
 

@@ -75,11 +75,7 @@ const toContent = async (
 	}
 	return {
 		type: "resource",
-		resource: {
-			uri,
-			mimeType: mediaType || "application/octet-stream",
-			blob: data,
-		},
+		resource: { uri, mimeType: mediaType, blob: data },
 	};
 };
 

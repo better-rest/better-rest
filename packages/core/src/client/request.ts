@@ -1,8 +1,11 @@
 import { contentTypeFor, encodeBody } from "../body.ts";
-import type { RouteDefinition } from "../contract/routeDefinition.ts";
 import { joinPrefix, replacePathParams } from "../contract/path.ts";
 import type { ClientTypeSource } from "./response.ts";
-import type { AbsolutePath, CalledRoute } from "../contract/routeDefinition.ts";
+import type {
+	AbsolutePath,
+	CalledRoute,
+	RouteDefinition,
+} from "../contract/routeDefinition.ts";
 import type { ClientRequestForDefinition } from "../contract/request.ts";
 
 /**
@@ -117,7 +120,7 @@ type GroupedRequestInput = {
 };
 
 // Names are lowercase, so a call's header replaces the client's.
-const setHeaders = (
+export const setHeaders = (
 	headers: Record<string, string>,
 	values: Record<string, unknown> | undefined,
 ) => {

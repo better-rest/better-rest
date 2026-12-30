@@ -1,5 +1,9 @@
 import type { ClientPromise, InferClientRequest } from "@better-rest/core";
-import { readResponse, toResponseError } from "@better-rest/core/client";
+import {
+	readResponse,
+	setHeaders,
+	toResponseError,
+} from "@better-rest/core/client";
 import type {
 	ClientRouteError,
 	LocalResponse,
@@ -143,9 +147,7 @@ const callWithHeaders = async (
 	const { headers, request } = (input ?? {}) as AnyCallInput;
 	if (!headers) return callRoute(route, input);
 	const merged = Object.fromEntries(request?.headers ?? []);
-	for (const [name, value] of Object.entries(headers)) {
-		if (value !== undefined) merged[name.toLowerCase()] = String(value);
-	}
+	setHeaders(merged, headers);
 	const { method, url, signal } = request ?? {};
 	return callRoute(route, {
 		...input,

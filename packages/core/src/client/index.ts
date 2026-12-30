@@ -5,6 +5,7 @@ export {
 	type ClientRouteValue,
 } from "./createClient.ts";
 export {
+	setHeaders,
 	type ClientHeaders,
 	type FetchArgs,
 	type FetchLike,
